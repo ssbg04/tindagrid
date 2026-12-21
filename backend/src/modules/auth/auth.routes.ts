@@ -1,5 +1,7 @@
 import { Hono } from 'hono';
+import { notFound } from '../../lib/errors.js';
 import { parseJsonBody } from '../../lib/http.js';
+import { requireMerchantAuth } from '../../middleware/auth.js';
 import type { AppDeps, AppEnv } from '../../types.js';
 import {
   loginSchema,
@@ -9,9 +11,46 @@ import {
 } from './auth.schema.js';
 import { createAuthService } from './auth.service.js';
 
-export function createAuthRoutes({ db, config }: AppDeps) {
+export function createAuthRoutes({
+  db,
+  config,
+  auth,
+}: AppDeps & { auth: NonNullable<AppDeps['auth']> }) {
   const app = new Hono<AppEnv>();
   const authService = createAuthService(db, config);
+  const authMiddleware = requireMerchantAuth({
+    jwtSecret: config.JWT_SECRET,
+    db,
+    auth,
+  });
+
+  app.get('/me', authMiddleware, async (c) => {
+    const merchantCtx = c.get('merchant');
+    const authUser = c.get('authUser');
+
+    const merchant = await db.merchant.findUnique({
+      where: { id: merchantCtx.sub },
+      include: { stores: true },
+    });
+
+    if (!merchant) {
+      throw notFound('Hindi nahanap ang tindahan');
+    }
+
+    return c.json({
+      authType: authUser ? 'better-auth' : 'jwt',
+      user: authUser ?? null,
+      merchant: {
+        id: merchant.id,
+        phone: merchant.phone,
+        fullName: merchant.fullName,
+        role: merchant.role,
+        backupEmail: merchant.backupEmail,
+        hasSecurityQuestion: Boolean(merchant.securityQuestion),
+      },
+      stores: merchant.stores,
+    });
+  });
 
   app.post('/register', async (c) => {
     const dto = await parseJsonBody(c, registerSchema);

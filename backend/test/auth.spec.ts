@@ -159,4 +159,56 @@ describe('Auth routes (/auth)', () => {
     expect(body.accessToken).toBeTruthy();
     expect(body.refreshToken).toBeTruthy();
   });
+
+  it('forwards /api/auth/* requests to Better Auth handler', async () => {
+    const { app, auth } = createTestApp();
+    const res = await app.request('/api/auth/get-session');
+    expect(res.status).toBe(200);
+    expect(auth.handler).toHaveBeenCalledOnce();
+  });
+
+  it('authenticates /auth/me and /sync/pull via Better Auth session and auto-creates merchant', async () => {
+    const { app, db, auth } = createTestApp();
+    auth.api.getSession.mockResolvedValue({
+      user: {
+        id: 'ba-user-1',
+        email: 'nena@example.com',
+        name: 'Aling Nena',
+      },
+      session: {
+        id: 'sess-1',
+        userId: 'ba-user-1',
+        token: 'ba_session_token_abc',
+        expiresAt: new Date(Date.now() + 3600_000),
+      },
+    });
+
+    const createdMerchant = {
+      id: 'merchant-ba-1',
+      userId: 'ba-user-1',
+      phone: null,
+      fullName: 'Aling Nena',
+      role: 'MERCHANT',
+      backupEmail: 'nena@example.com',
+      securityQuestion: null,
+      stores: [{ id: 'store-ba-1', name: "Aling Nena's Tindahan", slug: 'aling-nena-1234' }],
+    };
+
+    // First findUnique (by userId in resolveOrCreateMerchantForUser) returns null -> creates merchant
+    // Second findUnique (by id in /auth/me) returns createdMerchant
+    db.merchant.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(createdMerchant);
+    db.merchant.create.mockResolvedValueOnce(createdMerchant);
+
+    const meRes = await app.request('/auth/me', {
+      headers: { Authorization: 'Bearer ba_session_token_abc' },
+    });
+    expect(meRes.status).toBe(200);
+    const meBody = (await meRes.json()) as any;
+    expect(meBody.authType).toBe('better-auth');
+    expect(meBody.user.email).toBe('nena@example.com');
+    expect(meBody.merchant.id).toBe('merchant-ba-1');
+    expect(meBody.stores).toHaveLength(1);
+  });
 });

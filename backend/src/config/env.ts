@@ -10,6 +10,13 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   JWT_SECRET: z.string().min(1).default(DEFAULT_JWT_SECRET),
   JWT_EXPIRES_IN: z.string().min(1).default('30d'),
+  BETTER_AUTH_SECRET: z.string().optional(),
+  BETTER_AUTH_URL: z.string().url().default('http://localhost:3000'),
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+  TRUSTED_ORIGINS: z
+    .string()
+    .default('https://tindagrid.us.ci,https://tindagrid-api.fly.dev,http://localhost:3000'),
   CLOUDFLARE_R2_ACCOUNT_ID: z.string().optional(),
   CLOUDFLARE_R2_ACCESS_KEY_ID: z.string().optional(),
   CLOUDFLARE_R2_SECRET_ACCESS_KEY: z.string().optional(),

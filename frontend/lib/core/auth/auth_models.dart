@@ -1,6 +1,7 @@
 class MerchantUser {
   final String id;
   final String phone;
+  final String? email;
   final String fullName;
   final String role;
   final bool hasSecurityQuestion;
@@ -8,16 +9,21 @@ class MerchantUser {
   const MerchantUser({
     required this.id,
     required this.phone,
+    this.email,
     required this.fullName,
     required this.role,
     this.hasSecurityQuestion = false,
   });
 
+  String get displayContact =>
+      (email != null && email!.isNotEmpty) ? email! : phone;
+
   factory MerchantUser.fromJson(Map<String, dynamic> json) {
     return MerchantUser(
       id: json['id'] as String,
-      phone: json['phone'] as String,
-      fullName: json['fullName'] as String,
+      phone: json['phone'] as String? ?? '',
+      email: json['backupEmail'] as String? ?? json['email'] as String?,
+      fullName: json['fullName'] as String? ?? 'Merchant',
       role: json['role'] as String? ?? 'MERCHANT',
       hasSecurityQuestion: json['hasSecurityQuestion'] as bool? ?? false,
     );
@@ -26,6 +32,7 @@ class MerchantUser {
   Map<String, dynamic> toJson() => {
         'id': id,
         'phone': phone,
+        'email': email,
         'fullName': fullName,
         'role': role,
         'hasSecurityQuestion': hasSecurityQuestion,

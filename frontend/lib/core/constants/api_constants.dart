@@ -19,6 +19,12 @@ class ApiConstants {
     return localBaseUrl;
   }
 
+  /// Google OAuth Web Client ID passed via --dart-define=GOOGLE_WEB_CLIENT_ID=...
+  static const String googleWebClientId = String.fromEnvironment(
+    'GOOGLE_WEB_CLIENT_ID',
+    defaultValue: '',
+  );
+
   /// Frontstore web page base URL for a given store slug
   static String storefrontUrl(String slug) => 'https://$rootDomain/$slug';
 }

@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../core/auth/auth_provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/localization/language_provider.dart';
 import '../../core/sync/sync_provider.dart';
@@ -17,6 +19,7 @@ class SettingsScreen extends ConsumerWidget {
     final tr = ref.watch(stringsProvider);
     final currentLang = ref.watch(languageProvider);
     final currentTheme = ref.watch(themeModeProvider);
+    final authState = ref.watch(authProvider);
     final syncState = ref.watch(syncProvider);
     final isLight = Theme.of(context).brightness == Brightness.light;
     final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
@@ -310,6 +313,15 @@ class SettingsScreen extends ConsumerWidget {
                     fontSize: 12,
                     color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
                   ),
+                ),
+                const SizedBox(height: 12),
+
+                // Cloud Account Sign-In / Status Banner (Better Auth: Google + Email)
+                _CloudAccountSection(
+                  authState: authState,
+                  isTaglish: tr.isTaglish,
+                  isLight: isLight,
+                  borderColor: borderColor,
                 ),
                 const SizedBox(height: 12),
 
@@ -611,5 +623,264 @@ class SettingsScreen extends ConsumerWidget {
     ),
   ),
 );
+  }
+}
+
+class _CloudAccountSection extends ConsumerWidget {
+  final dynamic authState;
+  final bool isTaglish;
+  final bool isLight;
+  final Color borderColor;
+
+  const _CloudAccountSection({
+    required this.authState,
+    required this.isTaglish,
+    required this.isLight,
+    required this.borderColor,
+  });
+
+  bool get _supportsGoogleSignIn =>
+      kIsWeb ||
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isAuthenticated = authState.isAuthenticated == true;
+    final isLoading = authState.isLoading == true;
+
+    if (isAuthenticated && authState.user != null) {
+      return Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: AppColors.primaryLight.withValues(alpha: 0.22),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
+        ),
+        child: Row(
+          children: [
+            const CircleAvatar(
+              radius: 18,
+              backgroundColor: AppColors.primary,
+              child: Icon(Icons.verified_user_rounded, color: Colors.white, size: 18),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    authState.user.fullName as String,
+                    style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 13),
+                  ),
+                  Text(
+                    '${authState.user.displayContact}${authState.store != null ? ' • ${authState.store.name}' : ''}',
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            TextButton(
+              onPressed: () async {
+                await ref.read(authProvider.notifier).logout();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        isTaglish ? 'Naka-sign out na sa cloud account.' : 'Signed out of cloud account.',
+                      ),
+                    ),
+                  );
+                }
+              },
+              child: Text(
+                isTaglish ? 'Sign out' : 'Sign out',
+                style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: isLight ? AppColors.backgroundLight : AppColors.backgroundDark,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: borderColor, width: 0.8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            isTaglish
+                ? 'Mag-sign in para mai-save at ma-sync ang paninda sa cloud:'
+                : 'Sign in to save and sync your store data to the cloud:',
+            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 10),
+          if (_supportsGoogleSignIn) ...[
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: isLight ? Colors.white : AppColors.surfaceDark,
+                foregroundColor: isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark,
+                side: BorderSide(color: borderColor),
+                elevation: 0,
+                minimumSize: const Size.fromHeight(44),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              onPressed: isLoading
+                  ? null
+                  : () async {
+                      final scaffold = ScaffoldMessenger.of(context);
+                      try {
+                        await ref.read(authProvider.notifier).signInWithGoogle();
+                        scaffold.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              isTaglish
+                                  ? 'Matagumpay na naka-sign in gamit ang Google!'
+                                  : 'Signed in with Google! Cloud sync active.',
+                            ),
+                            backgroundColor: AppColors.primary,
+                          ),
+                        );
+                      } catch (e) {
+                        scaffold.showSnackBar(
+                          SnackBar(
+                            content: Text('Google Sign-In: $e'),
+                            backgroundColor: Colors.red.shade700,
+                          ),
+                        );
+                      }
+                    },
+              icon: isLoading
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.g_mobiledata_rounded, size: 24, color: AppColors.primary),
+              label: Text(
+                isTaglish ? 'Mag-sign in gamit ang Google' : 'Continue with Google',
+                style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 13),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(40),
+              side: BorderSide(color: borderColor),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            onPressed: isLoading ? null : () => _showEmailAuthDialog(context, ref),
+            icon: const Icon(Icons.email_outlined, size: 16),
+            label: Text(
+              isTaglish ? 'Gumamit ng Email at Password' : 'Sign in / Register with Email',
+              style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 12),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showEmailAuthDialog(BuildContext context, WidgetRef ref) async {
+    final nameCtrl = TextEditingController();
+    final emailCtrl = TextEditingController();
+    final passwordCtrl = TextEditingController();
+    bool isRegister = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(
+            isRegister
+                ? (isTaglish ? 'Gumawa ng Cloud Account' : 'Create Cloud Account')
+                : (isTaglish ? 'Mag-sign in sa Cloud' : 'Sign in to Cloud'),
+            style: GoogleFonts.outfit(fontWeight: FontWeight.w700),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (isRegister) ...[
+                TextField(
+                  controller: nameCtrl,
+                  decoration: InputDecoration(
+                    labelText: isTaglish ? 'Pangalan' : 'Full Name',
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+              TextField(
+                controller: emailCtrl,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(labelText: 'Email'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: passwordCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Password'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => setDialogState(() => isRegister = !isRegister),
+              child: Text(
+                isRegister
+                    ? (isTaglish ? 'May account na? Sign in' : 'Have an account? Sign in')
+                    : (isTaglish ? 'Walang account? Register' : 'New here? Register'),
+              ),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final navigator = Navigator.of(ctx);
+                final scaffold = ScaffoldMessenger.of(context);
+                try {
+                  if (isRegister) {
+                    await ref.read(authProvider.notifier).signUpWithEmail(
+                          name: nameCtrl.text,
+                          email: emailCtrl.text,
+                          password: passwordCtrl.text,
+                        );
+                  } else {
+                    await ref.read(authProvider.notifier).signInWithEmail(
+                          email: emailCtrl.text,
+                          password: passwordCtrl.text,
+                        );
+                  }
+                  navigator.pop();
+                  scaffold.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        isTaglish ? 'Naka-sign in na! Nagsi-sync sa cloud.' : 'Signed in! Syncing to cloud.',
+                      ),
+                      backgroundColor: AppColors.primary,
+                    ),
+                  );
+                } catch (e) {
+                  scaffold.showSnackBar(
+                    SnackBar(
+                      content: Text('Auth Error: $e'),
+                      backgroundColor: Colors.red.shade700,
+                    ),
+                  );
+                }
+              },
+              child: Text(isRegister ? 'Register' : 'Sign in'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

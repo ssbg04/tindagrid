@@ -1,10 +1,12 @@
+import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 
 let sharedClient: PrismaClient | null = null;
 
-export function getDbClient(): PrismaClient {
+export function getDbClient(connectionString = process.env.DATABASE_URL): PrismaClient {
   if (!sharedClient) {
-    sharedClient = new PrismaClient();
+    const adapter = new PrismaPg({ connectionString });
+    sharedClient = new PrismaClient({ adapter });
   }
   return sharedClient;
 }

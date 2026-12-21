@@ -10,10 +10,14 @@ import {
 } from './sync.schema.js';
 import { createSyncService } from './sync.service.js';
 
-export function createSyncRoutes({ db, config }: AppDeps) {
+export function createSyncRoutes({ db, config, auth }: AppDeps & { auth: NonNullable<AppDeps['auth']> }) {
   const app = new Hono<AppEnv>();
   const syncService = createSyncService(db);
-  const authMiddleware = requireMerchantAuth(config.JWT_SECRET);
+  const authMiddleware = requireMerchantAuth({
+    jwtSecret: config.JWT_SECRET,
+    db,
+    auth,
+  });
 
   app.get('/', (c) =>
     c.json({

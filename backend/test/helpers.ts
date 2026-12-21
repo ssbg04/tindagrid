@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import type { AppConfig } from '../src/config/env.js';
+import type { BetterAuthInstance } from '../src/lib/better-auth.js';
 import type { DatabaseClient } from '../src/lib/db.js';
 import type { R2Storage } from '../src/lib/r2.js';
 
@@ -10,6 +11,9 @@ export const testConfig: AppConfig = {
   DATABASE_URL: 'postgresql://test:test@localhost:5432/tindagrid_test',
   JWT_SECRET: 'test_secret_key_for_vitest',
   JWT_EXPIRES_IN: '30d',
+  BETTER_AUTH_SECRET: 'test_better_auth_secret_32_characters_min',
+  BETTER_AUTH_URL: 'http://localhost:3000',
+  TRUSTED_ORIGINS: 'https://tindagrid.us.ci,http://localhost:3000',
   CLOUDFLARE_R2_BUCKET_NAME: 'tindagrid-storefronts',
   CLOUDFLARE_R2_PUBLIC_URL: 'https://cdn.tindagrid.test',
 };
@@ -77,18 +81,35 @@ export function createMockR2(): R2Storage {
   };
 }
 
+export function createMockAuth() {
+  return {
+    handler: vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    ),
+    api: {
+      getSession: vi.fn().mockResolvedValue(null),
+    },
+  };
+}
+
 export function createTestApp(overrides?: {
   db?: ReturnType<typeof createMockDb>;
   r2?: R2Storage;
+  auth?: ReturnType<typeof createMockAuth>;
   config?: Partial<AppConfig>;
 }) {
   const db = overrides?.db ?? createMockDb();
   const r2 = overrides?.r2 ?? createMockR2();
+  const auth = overrides?.auth ?? createMockAuth();
   const config: AppConfig = { ...testConfig, ...overrides?.config };
   const app = createApp({
     db: db as unknown as DatabaseClient,
     r2,
+    auth: auth as unknown as BetterAuthInstance,
     config,
   });
-  return { app, db, r2, config };
+  return { app, db, r2, auth, config };
 }

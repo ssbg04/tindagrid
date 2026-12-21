@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:local_auth/local_auth.dart';
 import '../constants/api_constants.dart';
@@ -202,8 +204,147 @@ class AuthService {
     return const AuthState(isAuthenticated: false);
   }
 
+  /// Sign in with Google OAuth via Better Auth (/api/auth/sign-in/social)
+  Future<AuthState> signInWithGoogle({GoogleSignIn? googleSignIn}) async {
+    final gsi = googleSignIn ??
+        GoogleSignIn(
+          scopes: const ['email', 'profile'],
+          clientId: kIsWeb && ApiConstants.googleWebClientId.isNotEmpty
+              ? ApiConstants.googleWebClientId
+              : null,
+          serverClientId: !kIsWeb && ApiConstants.googleWebClientId.isNotEmpty
+              ? ApiConstants.googleWebClientId
+              : null,
+        );
+
+    final account = await gsi.signIn();
+    if (account == null) {
+      throw Exception('Kinansela ang Google Sign-In');
+    }
+
+    final googleAuth = await account.authentication;
+    final idToken = googleAuth.idToken;
+    if (idToken == null || idToken.isEmpty) {
+      throw Exception(
+        'Walang Google ID token. I-check ang GOOGLE_WEB_CLIENT_ID configuration.',
+      );
+    }
+
+    final response = await _client.post(
+      Uri.parse('$baseUrl/api/auth/sign-in/social'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'provider': 'google',
+        'idToken': {
+          'token': idToken,
+          if (googleAuth.accessToken != null)
+            'accessToken': googleAuth.accessToken,
+        },
+      }),
+    );
+
+    final token = _extractBetterAuthToken(response);
+    return _fetchMeAndPersist(token);
+  }
+
+  /// Sign in with Email & Password via Better Auth (/api/auth/sign-in/email)
+  Future<AuthState> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    final response = await _client.post(
+      Uri.parse('$baseUrl/api/auth/sign-in/email'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'email': email.trim(),
+        'password': password,
+      }),
+    );
+
+    final token = _extractBetterAuthToken(response);
+    return _fetchMeAndPersist(token);
+  }
+
+  /// Register with Email & Password via Better Auth (/api/auth/sign-up/email)
+  Future<AuthState> signUpWithEmail({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    final response = await _client.post(
+      Uri.parse('$baseUrl/api/auth/sign-up/email'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'name': name.trim(),
+        'email': email.trim(),
+        'password': password,
+      }),
+    );
+
+    final token = _extractBetterAuthToken(response);
+    return _fetchMeAndPersist(token);
+  }
+
+  String _extractBetterAuthToken(http.Response response) {
+    final Map<String, dynamic> data = response.body.isNotEmpty
+        ? jsonDecode(response.body) as Map<String, dynamic>
+        : <String, dynamic>{};
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(
+        data['message'] ?? data['error'] ?? 'Nabigo ang pag-sign in',
+      );
+    }
+
+    final headerToken = response.headers['set-auth-token'];
+    final bodyToken = data['token'] as String?;
+    final token = (headerToken != null && headerToken.isNotEmpty)
+        ? headerToken
+        : bodyToken;
+
+    if (token == null || token.isEmpty) {
+      throw Exception('Walang session token mula sa Better Auth server');
+    }
+    return token;
+  }
+
+  Future<AuthState> _fetchMeAndPersist(String sessionToken) async {
+    final meResponse = await _client.get(
+      Uri.parse('$baseUrl/auth/me'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $sessionToken',
+      },
+    );
+
+    final meData = jsonDecode(meResponse.body) as Map<String, dynamic>;
+    if (meResponse.statusCode < 200 || meResponse.statusCode >= 300) {
+      throw Exception(meData['message'] ?? 'Hindi makuha ang detalye ng tindahan');
+    }
+
+    final user = MerchantUser.fromJson(
+      meData['merchant'] as Map<String, dynamic>,
+    );
+    final storesList = (meData['stores'] as List<dynamic>?) ?? const [];
+    final store = storesList.isNotEmpty
+        ? StoreInfo.fromJson(storesList.first as Map<String, dynamic>)
+        : null;
+
+    await _persistSession(sessionToken, sessionToken, user, store);
+
+    return AuthState(
+      isAuthenticated: true,
+      user: user,
+      store: store,
+      accessToken: sessionToken,
+    );
+  }
+
   /// Logout and clear secure device storage
   Future<void> logout() async {
+    try {
+      await GoogleSignIn().signOut();
+    } catch (_) {}
     await _storage.delete(key: _keyAccessToken);
     await _storage.delete(key: _keyRefreshToken);
     await _storage.delete(key: _keyMerchant);

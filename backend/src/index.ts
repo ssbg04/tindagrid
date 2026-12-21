@@ -1,14 +1,16 @@
 import { serve } from '@hono/node-server';
 import { createApp } from './app.js';
 import { loadDotEnv, validateEnv } from './config/env.js';
+import { createBetterAuth } from './lib/better-auth.js';
 import { disconnectDb, getDbClient } from './lib/db.js';
 import { createR2Storage } from './lib/r2.js';
 
 loadDotEnv();
 const config = validateEnv();
-const db = getDbClient();
+const db = getDbClient(config.DATABASE_URL);
 const r2 = createR2Storage(config);
-const app = createApp({ db, r2, config });
+const auth = createBetterAuth(db, config);
+const app = createApp({ db, r2, config, auth });
 
 const server = serve(
   {

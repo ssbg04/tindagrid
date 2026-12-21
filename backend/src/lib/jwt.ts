@@ -17,7 +17,7 @@ export interface TokenPair {
 }
 
 export function generateTokenPair(
-  merchant: { id: string; phone: string; role: string },
+  merchant: { id: string; phone?: string | null; role: string },
   secret: string = DEFAULT_JWT_SECRET,
   expiresIn: string = '30d',
 ): TokenPair {
@@ -29,7 +29,7 @@ export function generateTokenPair(
   };
 
   const accessToken = jwt.sign(
-    { sub: merchant.id, phone: merchant.phone, role: merchant.role },
+    { sub: merchant.id, phone: merchant.phone ?? undefined, role: merchant.role },
     secret,
     accessOptions,
   );

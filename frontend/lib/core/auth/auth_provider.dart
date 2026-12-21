@@ -11,14 +11,18 @@ class AuthNotifier extends Notifier<AuthState> {
   @override
   AuthState build() {
     _loadSession();
-    return const AuthState(isLoading: true);
+    return const AuthState(isLoading: false);
   }
 
   AuthService get _authService => ref.read(authServiceProvider);
 
   Future<void> _loadSession() async {
-    final session = await _authService.loadPersistedSession();
-    state = session;
+    try {
+      final session = await _authService.loadPersistedSession();
+      state = session;
+    } catch (_) {
+      state = const AuthState(isAuthenticated: false);
+    }
   }
 
   Future<void> register({
@@ -81,6 +85,65 @@ class AuthNotifier extends Notifier<AuthState> {
       );
       state = state.copyWith(isLoading: false);
       return result;
+    } catch (e) {
+      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+      rethrow;
+    }
+  }
+
+  Future<void> signInWithGoogle() async {
+    state = state.copyWith(isLoading: true, errorMessage: null);
+    try {
+      final newState = await _authService.signInWithGoogle();
+      state = newState;
+
+      try {
+        await ref.read(syncProvider.notifier).syncNow(isSilent: true);
+      } catch (_) {}
+    } catch (e) {
+      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+      rethrow;
+    }
+  }
+
+  Future<void> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    state = state.copyWith(isLoading: true, errorMessage: null);
+    try {
+      final newState = await _authService.signInWithEmail(
+        email: email,
+        password: password,
+      );
+      state = newState;
+
+      try {
+        await ref.read(syncProvider.notifier).syncNow(isSilent: true);
+      } catch (_) {}
+    } catch (e) {
+      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+      rethrow;
+    }
+  }
+
+  Future<void> signUpWithEmail({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    state = state.copyWith(isLoading: true, errorMessage: null);
+    try {
+      final newState = await _authService.signUpWithEmail(
+        name: name,
+        email: email,
+        password: password,
+      );
+      state = newState;
+
+      try {
+        await ref.read(syncProvider.notifier).syncNow(isSilent: true);
+      } catch (_) {}
     } catch (e) {
       state = state.copyWith(isLoading: false, errorMessage: e.toString());
       rethrow;

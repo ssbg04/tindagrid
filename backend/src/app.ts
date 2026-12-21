@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { createBetterAuth } from './lib/better-auth.js';
 import { AppError } from './lib/errors.js';
 import { requestLogger } from './middleware/logger.js';
 import { createAuthRoutes } from './modules/auth/auth.routes.js';
@@ -11,6 +12,8 @@ import type { AppDeps, AppEnv } from './types.js';
 
 export function createApp(deps: AppDeps) {
   const app = new Hono<AppEnv>();
+  const auth = deps.auth ?? createBetterAuth(deps.db, deps.config);
+  const resolvedDeps = { ...deps, auth };
 
   app.use(
     '*',
@@ -18,7 +21,12 @@ export function createApp(deps: AppDeps) {
       origin: (origin) => origin || '*',
       allowMethods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
       allowHeaders: ['Content-Type', 'Authorization', 'X-API-Key'],
-      exposeHeaders: ['X-RateLimit-Limit', 'X-RateLimit-Remaining', 'Retry-After'],
+      exposeHeaders: [
+        'X-RateLimit-Limit',
+        'X-RateLimit-Remaining',
+        'Retry-After',
+        'set-auth-token',
+      ],
       credentials: true,
     }),
   );
@@ -44,6 +52,7 @@ export function createApp(deps: AppDeps) {
       database: dbStatus,
       modules: {
         auth: 'active (/auth)',
+        betterAuth: 'active (/api/auth/*)',
         sync: 'active (/sync)',
         catalog: 'active (/catalog)',
         storefront: 'active (/storefront)',
@@ -53,11 +62,14 @@ export function createApp(deps: AppDeps) {
     });
   });
 
-  app.route('/auth', createAuthRoutes(deps));
-  app.route('/sync', createSyncRoutes(deps));
-  app.route('/catalog', createCatalogRoutes(deps));
-  app.route('/storefront', createStorefrontRoutes(deps));
-  app.route('/b2b', createB2bRoutes(deps));
+  // Better Auth OAuth + Email/Password endpoints (/api/auth/*)
+  app.on(['POST', 'GET'], '/api/auth/*', (c) => auth.handler(c.req.raw));
+
+  app.route('/auth', createAuthRoutes(resolvedDeps));
+  app.route('/sync', createSyncRoutes(resolvedDeps));
+  app.route('/catalog', createCatalogRoutes(resolvedDeps));
+  app.route('/storefront', createStorefrontRoutes(resolvedDeps));
+  app.route('/b2b', createB2bRoutes(resolvedDeps));
 
   app.notFound((c) =>
     c.json(
