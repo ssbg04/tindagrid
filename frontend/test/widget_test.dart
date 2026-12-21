@@ -18,9 +18,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 1. Verify Brand name and default English state on POS
+    // 1. Verify Brand name and default English state on POS (without quick theme/lang/sync buttons)
     expect(find.text('TindaGrid'), findsOneWidget);
-    expect(find.text('Synced'), findsOneWidget);
+    expect(find.byIcon(Icons.dark_mode_outlined), findsNothing);
+    expect(find.text('Synced'), findsNothing);
 
     // 2. Verify Android Navigation Bar destinations are present in English
     expect(find.text('POS'), findsOneWidget);
@@ -29,32 +30,7 @@ void main() {
     expect(find.text('GCash'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
 
-    // 3. Test 1-Tap Theme Toggle in AppBar (default Light -> Dark)
-    final darkToggleIcon = find.byIcon(Icons.dark_mode_outlined);
-    expect(darkToggleIcon, findsOneWidget);
-    await tester.tap(darkToggleIcon);
-    await tester.pumpAndSettle();
-
-    // 4. Test 1-Tap Language Toggle in AppBar (English -> Taglish -> English)
-    final langToggle = find.text('English');
-    expect(langToggle, findsOneWidget);
-    await tester.tap(langToggle);
-    await tester.pumpAndSettle();
-
-    expect(find.text('Naka-sync'), findsOneWidget);
-    expect(find.text('Taglish'), findsOneWidget);
-    expect(find.text('Paninda'), findsOneWidget);
-    expect(find.text('Utang'), findsOneWidget);
-
-    await tester.tap(find.text('Taglish'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Synced'), findsOneWidget);
-    expect(find.text('English'), findsOneWidget);
-    expect(find.text('Inventory'), findsOneWidget);
-    expect(find.text('Debts'), findsOneWidget);
-
-    // 5. Test Navigation Bar Switch to Settings Screen
+    // 3. Test Navigation Bar Switch to Settings Screen
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
 
@@ -73,7 +49,7 @@ void main() {
     await tester.tap(find.text('Light'));
     await tester.pumpAndSettle();
 
-    // 6. Test Switching back to Taglish via Settings button
+    // 4. Test Switching to Taglish via Settings button
     await tester.tap(find.text('Taglish'));
     await tester.pumpAndSettle();
 
@@ -84,11 +60,10 @@ void main() {
     expect(find.text('Paninda'), findsOneWidget);
     expect(find.text('Utang'), findsOneWidget);
 
-    // 7. Navigate back to POS
+    // 5. Navigate back to POS
     await tester.tap(find.text('POS'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Naka-sync'), findsOneWidget);
     expect(find.text('MABILISANG TINGI (Walang Barcode — Pindutin Agad):'), findsOneWidget);
   });
 }

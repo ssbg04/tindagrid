@@ -5,6 +5,8 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/database/app_database.dart';
 import '../../core/localization/language_provider.dart';
+import '../../core/theme/frost_surface.dart';
+import '../../core/theme/responsive_layout.dart';
 import '../../core/utils/feedback_helper.dart';
 import 'offline_assistant_engine.dart';
 
@@ -23,14 +25,34 @@ class ChatMessage {
 }
 
 class AssistantDrawer extends ConsumerStatefulWidget {
-  const AssistantDrawer({super.key});
+  final bool isModal;
+
+  const AssistantDrawer({super.key, this.isModal = false});
 
   static void show(BuildContext context) {
+    final useModal = ResponsiveLayout.isLandscape(context) ||
+        ResponsiveLayout.isDesktop(context);
+
+    if (useModal) {
+      showDialog(
+        context: context,
+        barrierColor: Colors.black.withAlpha(110),
+        builder: (_) => const Dialog(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          insetPadding: EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+          child: AssistantDrawer(isModal: true),
+        ),
+      );
+      return;
+    }
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => const AssistantDrawer(),
+      elevation: 0,
+      builder: (_) => const AssistantDrawer(isModal: false),
     );
   }
 
@@ -120,23 +142,44 @@ class _AssistantDrawerState extends ConsumerState<AssistantDrawer> {
     final isLight = Theme.of(context).brightness == Brightness.light;
     final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
 
-    final isShort = MediaQuery.of(context).size.height < 520;
+    final media = MediaQuery.of(context);
+    final isShort = media.size.height < 520;
+    final sheetRadius = widget.isModal
+        ? BorderRadius.circular(22)
+        : const BorderRadius.vertical(top: Radius.circular(24));
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640),
-        child: Container(
-          height: MediaQuery.of(context).size.height * (isShort ? 0.95 : 0.85),
-          padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-          decoration: BoxDecoration(
-            color: isLight ? Colors.white : AppColors.surfaceDark,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-            boxShadow: isLight ? AppColors.softShadowLight : AppColors.softShadowDark,
+    final maxHeight = widget.isModal
+        ? media.size.height * (isShort ? 0.90 : 0.82)
+        : media.size.height * (isShort ? 0.94 : 0.85);
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: widget.isModal ? 620 : double.infinity,
+        maxHeight: maxHeight,
+      ),
+      child: FrostSurface(
+        borderRadius: sheetRadius,
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: widget.isModal ? 0 : media.viewInsets.bottom,
           ),
           child: SafeArea(
-        child: Column(
-          children: [
-            // Handle Bar & Header
+            top: false,
+            child: Column(
+              children: [
+                if (!widget.isModal)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10, bottom: 2),
+                    child: Container(
+                      width: 38,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: borderColor,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                // Handle Bar & Header
             Container(
               padding: const EdgeInsets.fromLTRB(20, 12, 12, 12),
               decoration: BoxDecoration(
@@ -283,13 +326,13 @@ class _AssistantDrawerState extends ConsumerState<AssistantDrawer> {
                 ],
               ),
             ),
-          ],
+              ],
+            ),
+          ),
         ),
       ),
-    ),
-  ),
-);
-}
+    );
+  }
 
   Widget _buildMessageBubble(BuildContext context, ChatMessage msg, bool isLight, Color borderColor) {
     if (msg.isUser) {

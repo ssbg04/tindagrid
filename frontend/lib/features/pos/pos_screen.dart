@@ -7,10 +7,8 @@ import '../../core/constants/app_colors.dart';
 import '../../core/database/app_database.dart';
 import '../../core/localization/language_provider.dart';
 import '../../core/sync/companion_scanner_service.dart';
-import '../../core/sync/sync_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/responsive_layout.dart';
-import '../../core/theme/theme_provider.dart';
 import '../../core/utils/barcode_keyboard_listener.dart';
 import '../../core/utils/feedback_helper.dart';
 import '../assistant/assistant_drawer.dart';
@@ -295,8 +293,6 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final tr = ref.watch(stringsProvider);
-    final currentLang = ref.watch(languageProvider);
-    final syncState = ref.watch(syncProvider);
     final isLight = Theme.of(context).brightness == Brightness.light;
     final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
     final screenWidth = MediaQuery.of(context).size.width;
@@ -318,145 +314,6 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
           ),
         ),
         actions: [
-          InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: () => ref.read(themeModeProvider.notifier).toggleTheme(),
-            child: Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: borderColor, width: 0.8),
-              ),
-              child: Icon(
-                isLight ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
-                size: 16,
-                color: isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark,
-              ),
-            ),
-          ),
-          const SizedBox(width: 5),
-          InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: () => ref.read(languageProvider.notifier).toggleLanguage(),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-              decoration: BoxDecoration(
-                color: isLight ? AppColors.primaryLight : AppColors.primaryDark.withAlpha(35),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.primary.withAlpha(50), width: 0.8),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    currentLang == AppLanguage.taglish ? '🇵🇭' : '🇺🇸',
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    currentLang == AppLanguage.taglish ? 'Taglish' : 'English',
-                    style: GoogleFonts.inter(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 11,
-                      color: isLight ? AppColors.primary : AppColors.primaryDark,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 5),
-          InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: syncState.isSyncing
-                ? null
-                : () async {
-                    final scaffold = ScaffoldMessenger.of(context);
-                    try {
-                      final success = await ref.read(syncProvider.notifier).syncNow();
-                      scaffold.showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            success
-                                ? (tr.isTaglish
-                                    ? 'Naka-sync sa Neon Cloud!'
-                                    : 'Cloud Sync Complete!')
-                                : (tr.isTaglish
-                                    ? 'Naka-offline. Ligtas ang lahat sa lokal SQLite.'
-                                    : 'Offline. All data safely saved locally.'),
-                          ),
-                          backgroundColor: success ? AppColors.primary : Colors.amber.shade800,
-                          duration: const Duration(seconds: 2),
-                        ),
-                      );
-                    } catch (e) {
-                      scaffold.showSnackBar(
-                        SnackBar(
-                          content: Text('Sync Error: $e'),
-                          backgroundColor: Colors.red.shade700,
-                        ),
-                      );
-                    }
-                  },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-              decoration: BoxDecoration(
-                color: syncState.isSyncing
-                    ? AppColors.primaryLight.withValues(alpha: 0.5)
-                    : (syncState.pendingCount > 0
-                        ? Colors.amber.withValues(alpha: 0.2)
-                        : (isLight
-                            ? AppColors.primaryLight
-                            : AppColors.primaryDark.withAlpha(35))),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: syncState.pendingCount > 0
-                      ? Colors.amber.shade700.withValues(alpha: 0.5)
-                      : AppColors.primary.withAlpha(50),
-                  width: 0.8,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (syncState.isSyncing)
-                    const SizedBox(
-                      width: 12,
-                      height: 12,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 1.8,
-                        color: AppColors.primary,
-                      ),
-                    )
-                  else if (syncState.pendingCount > 0)
-                    Icon(Icons.cloud_upload_rounded, color: Colors.amber.shade900, size: 13)
-                  else
-                    Icon(
-                      Icons.cloud_done_rounded,
-                      color: isLight ? AppColors.primary : AppColors.primaryDark,
-                      size: 13,
-                    ),
-                  const SizedBox(width: 4),
-                  Text(
-                    syncState.isSyncing
-                        ? (tr.isTaglish ? 'Nagsi-sync...' : 'Syncing...')
-                        : (syncState.pendingCount > 0
-                            ? '${syncState.pendingCount} ${tr.isTaglish ? "bago" : "pending"}'
-                            : (tr.isTaglish ? 'Naka-sync' : 'Synced')),
-                    style: GoogleFonts.inter(
-                      color: syncState.pendingCount > 0
-                          ? Colors.amber.shade900
-                          : (isLight ? AppColors.primary : AppColors.primaryDark),
-                      fontWeight: FontWeight.w700,
-                      fontSize: 10,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 5),
           InkWell(
             borderRadius: BorderRadius.circular(10),
             onTap: () => AssistantDrawer.show(context),
