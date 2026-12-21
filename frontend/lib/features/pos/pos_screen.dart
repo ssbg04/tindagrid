@@ -35,6 +35,10 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
   final List<({DateTime heldAt, List<CartItem> items})> _heldCarts = [];
   bool _hideProfit = false;
   bool _isMobileCartExpanded = false;
+  int _catalogTabIndex = 0; // 0 = Quick Tingi, 1 = All Items
+  String _catalogCategory = 'All';
+  int _catalogPage = 0;
+  static const int _catalogPageSize = 20;
 
   late final BarcodeKeyboardListener _hardwareKeyboardListener;
   final CompanionScannerService _companionService = CompanionScannerService();
@@ -81,6 +85,9 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
 
   void _onSearchChanged() async {
     final query = _searchController.text.trim();
+    if (_catalogPage != 0 && mounted) {
+      setState(() => _catalogPage = 0);
+    }
     if (query.isEmpty) {
       if (mounted) {
         setState(() {
@@ -847,13 +854,8 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                 const SizedBox(height: 8),
                 _buildPredictiveSuggestions(tr),
               ],
-              const SizedBox(height: 18),
-              TingiVisualGrid(
-                isTaglish: tr.isTaglish,
-                cartQuantities: _cartQuantityMap,
-                onAddTingi: (name, price, qty) => _addTingiItem(name, price, qty),
-                onDecrementTingi: _decrementTingiItem,
-              ),
+              const SizedBox(height: 14),
+              _buildCatalogSwitcher(tr, borderColor),
               SizedBox(height: _cart.isEmpty ? 16 : 24),
             ],
           ),
@@ -896,13 +898,8 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                       const SizedBox(height: 8),
                       _buildPredictiveSuggestions(tr),
                     ],
-                    SizedBox(height: isShort ? 12 : 20),
-                    TingiVisualGrid(
-                      isTaglish: tr.isTaglish,
-                      cartQuantities: _cartQuantityMap,
-                      onAddTingi: (name, price, qty) => _addTingiItem(name, price, qty),
-                      onDecrementTingi: _decrementTingiItem,
-                    ),
+                    SizedBox(height: isShort ? 10 : 14),
+                    _buildCatalogSwitcher(tr, borderColor),
                   ],
                 ),
               ),
@@ -1029,6 +1026,408 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                 ],
               ),
             ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildCatalogSwitcher(AppStrings tr, Color borderColor) {
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final subTextColor =
+        isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: borderColor, width: 0.8),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(11),
+                  onTap: () => setState(() => _catalogTabIndex = 0),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    decoration: BoxDecoration(
+                      color: _catalogTabIndex == 0
+                          ? (isLight ? AppColors.surfaceLight : AppColors.surfaceDark)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.grid_view_rounded,
+                          size: 15,
+                          color: _catalogTabIndex == 0 ? AppColors.primary : subTextColor,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          tr.isTaglish ? 'Mabilisang Tingi' : 'Quick Tingi',
+                          style: AppTheme.heading(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: _catalogTabIndex == 0 ? AppColors.primary : subTextColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(11),
+                  onTap: () => setState(() => _catalogTabIndex = 1),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    decoration: BoxDecoration(
+                      color: _catalogTabIndex == 1
+                          ? (isLight ? AppColors.surfaceLight : AppColors.surfaceDark)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.inventory_2_outlined,
+                          size: 15,
+                          color: _catalogTabIndex == 1 ? AppColors.primary : subTextColor,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          tr.isTaglish ? 'Lahat ng Paninda' : 'All Items',
+                          style: AppTheme.heading(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: _catalogTabIndex == 1 ? AppColors.primary : subTextColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (_catalogTabIndex == 0)
+          TingiVisualGrid(
+            isTaglish: tr.isTaglish,
+            cartQuantities: _cartQuantityMap,
+            onAddTingi: (name, price, qty) => _addTingiItem(name, price, qty),
+            onDecrementTingi: _decrementTingiItem,
+          )
+        else
+          _buildPaginatedInventoryCatalog(tr, borderColor),
+      ],
+    );
+  }
+
+  Widget _buildPaginatedInventoryCatalog(AppStrings tr, Color borderColor) {
+    final db = ref.watch(databaseProvider);
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final subTextColor =
+        isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
+    final query = _searchController.text.trim().toLowerCase();
+
+    return StreamBuilder<List<Product>>(
+      stream: db.watchAllProducts(),
+      builder: (context, snapshot) {
+        final allProducts = snapshot.data ?? const <Product>[];
+        if (allProducts.isEmpty) {
+          return Container(
+            padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+            decoration: SoftDecorations.card(context, radius: 14),
+            child: Column(
+              children: [
+                Icon(Icons.inventory_2_outlined, size: 32, color: subTextColor),
+                const SizedBox(height: 8),
+                Text(
+                  tr.isTaglish
+                      ? 'Wala pang paninda sa imbentaryo.'
+                      : 'No products in inventory yet.',
+                  style: AppTheme.body(fontSize: 13, color: subTextColor),
+                ),
+              ],
+            ),
+          );
+        }
+
+        final categories = <String>{'All'};
+        for (final p in allProducts) {
+          if (p.category.trim().isNotEmpty) categories.add(p.category.trim());
+        }
+        final sortedCategories = ['All', ...categories.where((c) => c != 'All').toList()..sort()];
+        final activeCategory =
+            sortedCategories.contains(_catalogCategory) ? _catalogCategory : 'All';
+
+        final filtered = allProducts.where((p) {
+          if (activeCategory != 'All' && p.category.trim() != activeCategory) {
+            return false;
+          }
+          if (query.isNotEmpty) {
+            final matchName = p.name.toLowerCase().contains(query);
+            final matchBarcode = (p.barcode ?? '').toLowerCase().contains(query);
+            final matchCat = p.category.toLowerCase().contains(query);
+            return matchName || matchBarcode || matchCat;
+          }
+          return true;
+        }).toList();
+
+        final totalPages = filtered.isEmpty
+            ? 1
+            : ((filtered.length - 1) ~/ _catalogPageSize) + 1;
+        final safePage = _catalogPage.clamp(0, totalPages - 1);
+        final start = safePage * _catalogPageSize;
+        final end = (start + _catalogPageSize).clamp(0, filtered.length);
+        final pageItems = filtered.sublist(start, end);
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Category Filter Chips
+            SizedBox(
+              height: 34,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: sortedCategories.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 6),
+                itemBuilder: (_, idx) {
+                  final cat = sortedCategories[idx];
+                  final selected = cat == activeCategory;
+                  return ChoiceChip(
+                    label: Text(
+                      cat,
+                      style: AppTheme.body(
+                        fontSize: 11.5,
+                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                        color: selected ? Colors.white : null,
+                      ),
+                    ),
+                    selected: selected,
+                    selectedColor: AppColors.primary,
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    side: BorderSide(color: selected ? AppColors.primary : borderColor),
+                    onSelected: (_) => setState(() {
+                      _catalogCategory = cat;
+                      _catalogPage = 0;
+                    }),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            if (pageItems.isEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+                decoration: SoftDecorations.card(context, radius: 14),
+                child: Text(
+                  tr.isTaglish ? 'Walang tumugmang paninda.' : 'No matching products.',
+                  textAlign: TextAlign.center,
+                  style: AppTheme.body(fontSize: 13, color: subTextColor),
+                ),
+              )
+            else
+              ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: pageItems.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (_, idx) {
+                  final p = pageItems[idx];
+                  final qtyInCart = _cartQuantityMap[p.name] ?? 0;
+                  final isOut = p.currentStock <= 0;
+                  final isLow = !isOut && p.currentStock <= 5;
+                  final stockText = isOut
+                      ? (tr.isTaglish ? 'Ubos' : 'Out')
+                      : '${p.currentStock == p.currentStock.roundToDouble() ? p.currentStock.toInt() : p.currentStock.toStringAsFixed(1)} ${p.unit}';
+
+                  return Container(
+                    decoration: SoftDecorations.card(
+                      context,
+                      radius: 13,
+                      borderColor: qtyInCart > 0
+                          ? AppColors.primary.withValues(alpha: 0.65)
+                          : null,
+                    ),
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(13),
+                        onTap: () {
+                          _addTingiItem(
+                            p.name,
+                            p.sellingPrice,
+                            1,
+                            productId: p.id,
+                            costPrice: p.costPrice,
+                          );
+                          FeedbackHelper.triggerSuccessFeedback();
+                        },
+                        onLongPress: qtyInCart > 0
+                            ? () {
+                                _decrementTingiItem(p.name);
+                                FeedbackHelper.triggerSuccessFeedback();
+                              }
+                            : null,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            p.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: AppTheme.body(
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 13.5,
+                                            ),
+                                          ),
+                                        ),
+                                        if (qtyInCart > 0) ...[
+                                          const SizedBox(width: 6),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                              vertical: 1.5,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: AppColors.primary,
+                                              borderRadius: BorderRadius.circular(10),
+                                            ),
+                                            child: Text(
+                                              'x$qtyInCart',
+                                              style: AppTheme.heading(
+                                                color: Colors.white,
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Row(
+                                      children: [
+                                        Text(
+                                          p.category,
+                                          style: AppTheme.body(
+                                            fontSize: 11,
+                                            color: subTextColor,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 1,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: isOut
+                                                ? AppColors.alert.withValues(alpha: 0.12)
+                                                : (isLow
+                                                    ? AppColors.warning.withValues(alpha: 0.12)
+                                                    : AppColors.success.withValues(alpha: 0.1)),
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          child: Text(
+                                            stockText,
+                                            style: AppTheme.body(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w700,
+                                              color: isOut
+                                                  ? AppColors.alert
+                                                  : (isLow
+                                                      ? AppColors.warning
+                                                      : AppColors.success),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                '₱${p.sellingPrice.toStringAsFixed(2)}',
+                                style: AppTheme.heading(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+
+            // Pagination Bar
+            if (totalPages > 1) ...[
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                    ),
+                    onPressed: safePage > 0
+                        ? () => setState(() => _catalogPage = safePage - 1)
+                        : null,
+                    icon: const Icon(Icons.chevron_left_rounded, size: 18),
+                    label: Text(tr.isTaglish ? 'Nakaraan' : 'Prev'),
+                  ),
+                  Text(
+                    'Page ${safePage + 1} / $totalPages (${filtered.length})',
+                    style: AppTheme.body(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: subTextColor,
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                    ),
+                    onPressed: safePage < totalPages - 1
+                        ? () => setState(() => _catalogPage = safePage + 1)
+                        : null,
+                    icon: const Icon(Icons.chevron_right_rounded, size: 18),
+                    label: Text(tr.isTaglish ? 'Susunod' : 'Next'),
+                  ),
+                ],
+              ),
+            ],
           ],
         );
       },
