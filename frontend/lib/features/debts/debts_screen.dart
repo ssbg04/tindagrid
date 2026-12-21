@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
@@ -10,6 +9,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/database/app_database.dart';
 import '../../core/localization/language_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/frost_surface.dart';
 import '../../core/utils/feedback_helper.dart';
 
 class DebtsScreen extends ConsumerStatefulWidget {
@@ -57,10 +57,10 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
     final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: FrostAppBar(
         title: Text(
           tr.debtsTitle,
-          style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 20),
+          style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 20),
         ),
         bottom: TabBar(
           controller: _tabController,
@@ -160,7 +160,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                     children: [
                       Text(
                         tr.totalCollectibles.toUpperCase(),
-                        style: GoogleFonts.inter(
+                        style: AppTheme.body(
                           color: isLight ? AppColors.warning : AppColors.warningDark,
                           fontWeight: FontWeight.w700,
                           fontSize: 12,
@@ -177,7 +177,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                   const SizedBox(height: 8),
                   Text(
                     '₱ ${totalCollectibles.toStringAsFixed(2)}',
-                    style: GoogleFonts.outfit(
+                    style: AppTheme.heading(
                       color: isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark,
                       fontWeight: FontWeight.w800,
                       fontSize: 30,
@@ -186,7 +186,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                   const SizedBox(height: 4),
                   Text(
                     '${activeDebts.length} ${tr.activeDebtors}${overdueCount > 0 ? ' • $overdueCount overdue' : ''}',
-                    style: GoogleFonts.inter(
+                    style: AppTheme.body(
                       color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
@@ -235,7 +235,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
               icon: const Icon(Icons.add_rounded, size: 20),
               label: Text(
                 tr.isTaglish ? '+ Maglista ng Bagong Utang' : '+ Record New Customer Debt',
-                style: GoogleFonts.outfit(fontWeight: FontWeight.w700),
+                style: AppTheme.heading(fontWeight: FontWeight.w700),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
@@ -259,7 +259,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                         _debtFilter == 'PAID'
                             ? (tr.isTaglish ? 'Wala pang bayad na talaan.' : 'No settled debts yet.')
                             : (tr.isTaglish ? 'Walang aktibong pautang. Bayad lahat!' : 'No matching customer debts.'),
-                        style: GoogleFonts.inter(fontSize: 14, color: Colors.grey.shade600),
+                        style: AppTheme.body(fontSize: 14, color: Colors.grey.shade600),
                       ),
                     ],
                   ),
@@ -277,7 +277,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
 
   Widget _buildDebtFilterChip(String key, String label) {
     return ChoiceChip(
-      label: Text(label, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600)),
+      label: Text(label, style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600)),
       selected: _debtFilter == key,
       selectedColor: AppColors.primary.withValues(alpha: 0.18),
       onSelected: (_) => setState(() => _debtFilter = key),
@@ -316,7 +316,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                         Flexible(
                           child: Text(
                             debt.customerName,
-                            style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 16),
+                            style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 16),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -330,7 +330,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                             ),
                             child: Text(
                               'OVERDUE',
-                              style: GoogleFonts.inter(
+                              style: AppTheme.body(
                                 fontSize: 9,
                                 fontWeight: FontWeight.w800,
                                 color: Colors.red.shade800,
@@ -347,7 +347,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                             ),
                             child: Text(
                               'PAID',
-                              style: GoogleFonts.inter(
+                              style: AppTheme.body(
                                 fontSize: 9,
                                 fontWeight: FontWeight.w800,
                                 color: Colors.green.shade800,
@@ -361,14 +361,14 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                       const SizedBox(height: 2),
                       Text(
                         debt.customerPhone!,
-                        style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade600),
+                        style: AppTheme.body(fontSize: 12, color: Colors.grey.shade600),
                       ),
                     ],
                     if (debt.dueDate != null) ...[
                       const SizedBox(height: 2),
                       Text(
                         '${tr.dueDate}: ${debt.dueDate!.month}/${debt.dueDate!.day}/${debt.dueDate!.year}',
-                        style: GoogleFonts.inter(
+                        style: AppTheme.body(
                           fontSize: 11,
                           color: isOverdue ? Colors.red.shade700 : Colors.grey.shade600,
                           fontWeight: isOverdue ? FontWeight.w700 : FontWeight.w500,
@@ -385,7 +385,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                     isPaid
                         ? '₱ ${debt.totalAmount.toStringAsFixed(2)}'
                         : '₱ ${debt.remainingBalance.toStringAsFixed(2)}',
-                    style: GoogleFonts.outfit(
+                    style: AppTheme.heading(
                       fontWeight: FontWeight.w800,
                       fontSize: 18,
                       color: isPaid
@@ -398,7 +398,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                       tr.isTaglish
                           ? 'Bayad na: ₱${paidAmount.toStringAsFixed(0)} / ₱${debt.totalAmount.toStringAsFixed(0)}'
                           : 'Paid ₱${paidAmount.toStringAsFixed(0)} / ₱${debt.totalAmount.toStringAsFixed(0)}',
-                      style: GoogleFonts.inter(
+                      style: AppTheme.body(
                         fontSize: 10,
                         color: Colors.orange.shade700,
                         fontWeight: FontWeight.w600,
@@ -424,7 +424,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
             const SizedBox(height: 6),
             Text(
               debt.notes!,
-              style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade600),
+              style: AppTheme.body(fontSize: 12, color: Colors.grey.shade600),
             ),
           ],
           const SizedBox(height: 12),
@@ -436,7 +436,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
               tr.isTaglish
                   ? 'Kumpletong nabayaran (${debt.updatedAt.month}/${debt.updatedAt.day}/${debt.updatedAt.year})'
                   : 'Settled on ${debt.updatedAt.month}/${debt.updatedAt.day}/${debt.updatedAt.year}',
-              style: GoogleFonts.inter(
+              style: AppTheme.body(
                 fontSize: 11,
                 color: Colors.green.shade700,
                 fontWeight: FontWeight.w600,
@@ -451,7 +451,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                   icon: const Icon(Icons.send_rounded, size: 16),
                   label: Text(
                     tr.isTaglish ? 'I-remind' : 'Remind',
-                    style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w700),
+                    style: AppTheme.heading(fontSize: 12, fontWeight: FontWeight.w700),
                   ),
                 ),
                 ElevatedButton(
@@ -464,7 +464,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                   ),
                   child: Text(
                     tr.isTaglish ? 'Tingnan / Maningil' : 'Items & Settle',
-                    style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w700),
+                    style: AppTheme.heading(fontSize: 12, fontWeight: FontWeight.w700),
                   ),
                 ),
               ],
@@ -536,14 +536,14 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                               tr.isTaglish
                                   ? 'BABALA: Utang sa Bodega Due sa Loob ng 48 Oras!'
                                   : 'URGENT: Supplier Debts Due within 48 Hours!',
-                              style: GoogleFonts.outfit(fontWeight: FontWeight.w800, fontSize: 13, color: Colors.red.shade900),
+                              style: AppTheme.heading(fontWeight: FontWeight.w800, fontSize: 13, color: Colors.red.shade900),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               tr.isTaglish
                                   ? '${urgentPayables.length} delivery van / bodega ang dapat bayaran (Kabuuang ₱${urgentTotal.toStringAsFixed(2)})'
                                   : '${urgentPayables.length} suppliers due (Total ₱${urgentTotal.toStringAsFixed(2)})',
-                              style: GoogleFonts.inter(fontSize: 11, color: Colors.red.shade800),
+                              style: AppTheme.body(fontSize: 11, color: Colors.red.shade800),
                             ),
                           ],
                         ),
@@ -574,7 +574,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                     children: [
                       Text(
                         tr.isTaglish ? 'KABUUANG UTANG SA BODEGA' : 'TOTAL SUPPLIER PAYABLES',
-                        style: GoogleFonts.inter(
+                        style: AppTheme.body(
                           color: Colors.blue.shade800,
                           fontWeight: FontWeight.w700,
                           fontSize: 12,
@@ -587,7 +587,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                   const SizedBox(height: 8),
                   Text(
                     '₱ ${totalPayables.toStringAsFixed(2)}',
-                    style: GoogleFonts.outfit(
+                    style: AppTheme.heading(
                       color: isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark,
                       fontWeight: FontWeight.w800,
                       fontSize: 30,
@@ -596,7 +596,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                   const SizedBox(height: 4),
                   Text(
                     '${payablesList.length} ${tr.isTaglish ? "nakabinbing bayarin sa ahente/bodega" : "pending supplier invoices"}',
-                    style: GoogleFonts.inter(fontSize: 13, color: Colors.grey.shade600),
+                    style: AppTheme.body(fontSize: 13, color: Colors.grey.shade600),
                   ),
                 ],
               ),
@@ -625,7 +625,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
               icon: const Icon(Icons.add_rounded, size: 20),
               label: Text(
                 tr.isTaglish ? '+ Maglista ng Utang sa Bodega' : '+ Add Supplier / Bodega Payable',
-                style: GoogleFonts.outfit(fontWeight: FontWeight.w700),
+                style: AppTheme.heading(fontWeight: FontWeight.w700),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.blue.shade700,
@@ -647,7 +647,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                       const SizedBox(height: 10),
                       Text(
                         tr.isTaglish ? 'Walang nakabinbing utang sa bodega!' : 'No pending supplier payables!',
-                        style: GoogleFonts.inter(fontSize: 14, color: Colors.grey.shade600),
+                        style: AppTheme.body(fontSize: 14, color: Colors.grey.shade600),
                       ),
                     ],
                   ),
@@ -696,7 +696,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                         Flexible(
                           child: Text(
                             payable.supplierName,
-                            style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 16),
+                            style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 16),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -710,7 +710,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                             ),
                             child: Text(
                               isOverdue ? 'OVERDUE' : '48H DUE',
-                              style: GoogleFonts.inter(
+                              style: AppTheme.body(
                                 fontSize: 9,
                                 fontWeight: FontWeight.w800,
                                 color: isOverdue ? Colors.white : Colors.red.shade800,
@@ -724,7 +724,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                       const SizedBox(height: 2),
                       Text(
                         payable.contactNumber!,
-                        style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade600),
+                        style: AppTheme.body(fontSize: 12, color: Colors.grey.shade600),
                       ),
                     ],
                   ],
@@ -735,7 +735,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                 children: [
                   Text(
                     '₱ ${remaining.toStringAsFixed(2)}',
-                    style: GoogleFonts.outfit(
+                    style: AppTheme.heading(
                       fontWeight: FontWeight.w800,
                       fontSize: 18,
                       color: isUrgent ? Colors.red.shade700 : AppColors.primary,
@@ -743,7 +743,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                   ),
                   Text(
                     'Due: ${payable.dueDate.month}/${payable.dueDate.day}/${payable.dueDate.year}',
-                    style: GoogleFonts.inter(
+                    style: AppTheme.body(
                       fontSize: 10,
                       color: isUrgent ? Colors.red.shade700 : Colors.grey.shade600,
                       fontWeight: isUrgent ? FontWeight.w700 : FontWeight.w500,
@@ -757,7 +757,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
             const SizedBox(height: 6),
             Text(
               payable.reminderNotes!,
-              style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade600),
+              style: AppTheme.body(fontSize: 12, color: Colors.grey.shade600),
             ),
           ],
           const SizedBox(height: 12),
@@ -803,7 +803,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                 ),
                 child: Text(
                   tr.isTaglish ? 'Magbayad sa Bodega' : 'Settle Supplier Payment',
-                  style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w700),
+                  style: AppTheme.heading(fontSize: 12, fontWeight: FontWeight.w700),
                 ),
               ),
             ],
@@ -845,7 +845,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                   children: [
                     Text(
                       tr.isTaglish ? 'Maglista ng Bagong Utang (Pautang)' : 'Record New Customer Debt',
-                      style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w700),
+                      style: AppTheme.heading(fontSize: 18, fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 14),
                     TextField(
@@ -887,7 +887,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                       leading: const Icon(Icons.calendar_today_rounded, color: AppColors.primary),
                       title: Text(
                         tr.isTaglish ? 'Petsa ng Bayaran (Due Date)' : 'Due Date',
-                        style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
+                        style: AppTheme.body(fontSize: 13, fontWeight: FontWeight.w600),
                       ),
                       subtitle: Text(
                         selectedDueDate != null
@@ -1003,7 +1003,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                   children: [
                     Text(
                       tr.isTaglish ? 'Maglista ng Utang sa Bodega / Supplier' : 'Add Supplier / Bodega Payable',
-                      style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w700),
+                      style: AppTheme.heading(fontSize: 18, fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 14),
                     TextField(
@@ -1045,7 +1045,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                       leading: const Icon(Icons.event_rounded, color: Colors.blue),
                       title: Text(
                         tr.isTaglish ? 'Petsa ng Pagkolekta ng Ahente' : 'Due Date for Delivery Van',
-                        style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
+                        style: AppTheme.body(fontSize: 13, fontWeight: FontWeight.w600),
                       ),
                       subtitle: Text(
                         '${selectedDueDate.month}/${selectedDueDate.day}/${selectedDueDate.year}',
@@ -1146,12 +1146,12 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                     children: [
                       Text(
                         tr.isTaglish ? 'Singilin / Bawasan ang Utang' : 'Settle Customer Debt',
-                        style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w700),
+                        style: AppTheme.heading(fontSize: 18, fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 6),
                       Text(
                         '${debt.customerName} • ${tr.isTaglish ? 'Natitira' : 'Remaining'}: ₱${debt.remainingBalance.toStringAsFixed(2)}',
-                        style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade600),
+                        style: AppTheme.body(fontSize: 12, color: Colors.grey.shade600),
                       ),
                       const SizedBox(height: 12),
 
@@ -1173,7 +1173,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                               children: [
                                 Text(
                                   tr.isTaglish ? 'Mga Inutang na Paninda:' : 'Itemized Goods:',
-                                  style: GoogleFonts.inter(
+                                  style: AppTheme.body(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
                                     color: Colors.grey.shade700,
@@ -1189,13 +1189,13 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                                         Expanded(
                                           child: Text(
                                             '${item.quantity == item.quantity.roundToDouble() ? item.quantity.toInt() : item.quantity}x ${item.description}',
-                                            style: GoogleFonts.inter(fontSize: 12),
+                                            style: AppTheme.body(fontSize: 12),
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                         ),
                                         Text(
                                           '₱${item.amount.toStringAsFixed(2)}',
-                                          style: GoogleFonts.outfit(
+                                          style: AppTheme.heading(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w700,
                                           ),
@@ -1308,12 +1308,12 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
             children: [
               Text(
                 tr.isTaglish ? 'Magbayad sa Bodega / Delivery Van' : 'Pay Supplier Invoice',
-                style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w700),
+                style: AppTheme.heading(fontSize: 18, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 6),
               Text(
                 '${payable.supplierName} • ${tr.isTaglish ? 'Natitirang Bayarin' : 'Remaining'}: ₱${remaining.toStringAsFixed(2)}',
-                style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade600),
+                style: AppTheme.body(fontSize: 12, color: Colors.grey.shade600),
               ),
               const SizedBox(height: 14),
               TextField(
@@ -1403,7 +1403,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
             children: [
               Text(
                 tr.isTaglish ? 'I-share ang Paalala ng Bayarin' : 'Share Debt Reminder',
-                style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 18),
+                style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 18),
               ),
               const SizedBox(height: 10),
               Container(
@@ -1414,7 +1414,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                 ),
                 child: Text(
                   fullMessage,
-                  style: GoogleFonts.inter(fontSize: 12),
+                  style: AppTheme.body(fontSize: 12),
                   maxLines: 6,
                   overflow: TextOverflow.ellipsis,
                 ),

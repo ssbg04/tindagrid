@@ -1,13 +1,13 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../core/catalog/catalog_client.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/database/app_database.dart';
 import '../../core/localization/language_provider.dart';
 import '../../core/sync/companion_scanner_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/frost_surface.dart';
 import '../../core/theme/responsive_layout.dart';
 import '../../core/utils/barcode_keyboard_listener.dart';
 import '../../core/utils/feedback_helper.dart';
@@ -298,7 +298,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
     final screenWidth = MediaQuery.of(context).size.width;
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: FrostAppBar(
         titleSpacing: 0,
         leadingWidth: 36,
         leading: const Padding(
@@ -307,7 +307,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
         ),
         title: Text(
           tr.appName,
-          style: GoogleFonts.outfit(
+          style: AppTheme.heading(
             fontWeight: FontWeight.w800,
             fontSize: 18,
             letterSpacing: -0.3,
@@ -332,7 +332,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                     const SizedBox(width: 4),
                     Text(
                       'AI Bot',
-                      style: GoogleFonts.inter(
+                      style: AppTheme.body(
                         fontWeight: FontWeight.w700,
                         fontSize: 11,
                         color: Colors.purple.shade700,
@@ -383,7 +383,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                   children: [
                     Text(
                       tr.isTaglish ? 'Benta Ngayon ($txCount)' : "Today's Sales ($txCount)",
-                      style: GoogleFonts.inter(
+                      style: AppTheme.body(
                         fontSize: 11,
                         color: isLight
                             ? AppColors.textSecondaryLight
@@ -392,7 +392,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                     ),
                     Text(
                       '₱${revenue.toStringAsFixed(2)}',
-                      style: GoogleFonts.outfit(
+                      style: AppTheme.heading(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
                         color: AppColors.primary,
@@ -409,7 +409,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                   children: [
                     Text(
                       tr.isTaglish ? 'Tinatayang Tubo' : 'Est. Profit',
-                      style: GoogleFonts.inter(
+                      style: AppTheme.body(
                         fontSize: 11,
                         color: isLight
                             ? AppColors.textSecondaryLight
@@ -418,7 +418,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                     ),
                     Text(
                       _hideProfit ? '₱ ••••' : '₱${profit.toStringAsFixed(2)}',
-                      style: GoogleFonts.outfit(
+                      style: AppTheme.heading(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
                         color: Colors.green.shade700,
@@ -530,7 +530,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                       Expanded(
                         child: Text(
                           tr.liveTicketTitle,
-                          style: GoogleFonts.outfit(
+                          style: AppTheme.heading(
                             fontSize: isShort ? 14 : 16,
                             fontWeight: FontWeight.w700,
                           ),
@@ -547,7 +547,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                           onPressed: () => _clearCartWithUndo(tr),
                           child: Text(
                             tr.isTaglish ? 'Clear' : 'Clear',
-                            style: GoogleFonts.inter(
+                            style: AppTheme.body(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: AppColors.alert,
@@ -557,7 +557,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                       else
                         Text(
                           '$_totalItems ${tr.itemsCountLabel}',
-                          style: GoogleFonts.inter(
+                          style: AppTheme.body(
                             fontSize: isShort ? 12 : 13,
                             fontWeight: FontWeight.w500,
                           ),
@@ -576,7 +576,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                     children: [
                       Text(
                         '${tr.totalLabel}:',
-                        style: GoogleFonts.inter(
+                        style: AppTheme.body(
                           fontSize: isShort ? 13 : 14,
                           fontWeight: FontWeight.w700,
                         ),
@@ -584,7 +584,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                       Flexible(
                         child: Text(
                           '₱ ${_totalPrice.toStringAsFixed(2)}',
-                          style: GoogleFonts.outfit(
+                          style: AppTheme.heading(
                             color: AppColors.primary,
                             fontWeight: FontWeight.w800,
                             fontSize: isShort ? 20 : 24,
@@ -603,7 +603,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                     icon: const Icon(Icons.point_of_sale_rounded, size: 20),
                     label: Text(
                       tr.checkoutButton,
-                      style: GoogleFonts.outfit(
+                      style: AppTheme.heading(
                         fontSize: isShort ? 13 : 14,
                         fontWeight: FontWeight.w700,
                       ),
@@ -733,7 +733,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                   Expanded(
                     child: Text(
                       'PLU ${_searchController.text}: ${_matchedPlu!.name} — ₱${_matchedPlu!.price.toStringAsFixed(2)}',
-                      style: GoogleFonts.outfit(
+                      style: AppTheme.heading(
                         color: Colors.brown.shade900,
                         fontWeight: FontWeight.w700,
                         fontSize: 13,
@@ -762,7 +762,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
               padding: const EdgeInsets.only(left: 4, bottom: 6),
               child: Text(
                 tr.isTaglish ? 'Mungkahing Paninda (Hit Enter):' : 'Suggested Items (Hit Enter):',
-                style: GoogleFonts.inter(
+                style: AppTheme.body(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   color: Colors.grey.shade600,
@@ -782,7 +782,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                   leading: const Icon(Icons.inventory_2_rounded, color: AppColors.primary, size: 20),
                   title: Text(
                     p.name,
-                    style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
+                    style: AppTheme.body(fontWeight: FontWeight.w600, fontSize: 13),
                   ),
                   subtitle: Text(
                     '${p.category} • Stock: ${p.currentStock.toInt()}',
@@ -793,7 +793,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                     children: [
                       Text(
                         '₱${p.sellingPrice.toStringAsFixed(2)}',
-                        style: GoogleFonts.outfit(
+                        style: AppTheme.heading(
                           fontWeight: FontWeight.w700,
                           color: AppColors.primary,
                         ),
@@ -849,7 +849,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
             Expanded(
               child: Text(
                 tr.recentCartTitle,
-                style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.w700),
+                style: AppTheme.heading(fontSize: 14, fontWeight: FontWeight.w700),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -863,7 +863,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                 onPressed: () => _clearCartWithUndo(tr),
                 child: Text(
                   tr.isTaglish ? 'Clear' : 'Clear',
-                  style: GoogleFonts.inter(
+                  style: AppTheme.body(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: AppColors.alert,
@@ -885,7 +885,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
           padding: const EdgeInsets.symmetric(vertical: 24),
           child: Text(
             tr?.emptyCartPrompt ?? 'Cart is empty. Select products.',
-            style: GoogleFonts.inter(color: Colors.grey, fontStyle: FontStyle.italic),
+            style: AppTheme.body(color: Colors.grey, fontStyle: FontStyle.italic),
           ),
         ),
       );
@@ -909,18 +909,18 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
               contentPadding: const EdgeInsets.only(left: 12, right: 4),
               title: Text(
                 item.name,
-                style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
+                style: AppTheme.body(fontWeight: FontWeight.w600, fontSize: 13),
               ),
               subtitle: Text(
                 '${item.quantity}x @ ₱${item.price.toStringAsFixed(2)} ${tr?.eachPrice ?? ''}',
-                style: GoogleFonts.inter(fontSize: 11),
+                style: AppTheme.body(fontSize: 11),
               ),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     '₱${item.subtotal.toStringAsFixed(2)}',
-                    style: GoogleFonts.outfit(
+                    style: AppTheme.heading(
                       fontWeight: FontWeight.w800,
                       color: AppColors.primary,
                       fontSize: 14,
@@ -995,11 +995,11 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                 children: [
                   Text(
                     itemsSummary,
-                    style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600),
+                    style: AppTheme.body(fontSize: 11, fontWeight: FontWeight.w600),
                   ),
                   Text(
                     '₱ ${_totalPrice.toStringAsFixed(2)}',
-                    style: GoogleFonts.outfit(
+                    style: AppTheme.heading(
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
                       color: AppColors.primary,
@@ -1018,7 +1018,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                 onPressed: () => _showCheckoutDialog(tr),
                 child: Text(
                   tr.checkoutButton,
-                  style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.w700),
+                  style: AppTheme.heading(fontSize: 14, fontWeight: FontWeight.w700),
                 ),
               ),
             ),

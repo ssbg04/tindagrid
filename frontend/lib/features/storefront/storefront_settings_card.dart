@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -92,7 +91,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
               Expanded(
                 child: Text(
                   tr.isTaglish ? 'Web Storefront (Cloudflare)' : 'Public Web Storefront',
-                  style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 16),
+                  style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 16),
                 ),
               ),
               Container(
@@ -119,7 +118,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                       state.isPublic
                           ? (tr.isTaglish ? 'LIVE SA WEB' : 'LIVE PUBLIC')
                           : (tr.isTaglish ? 'DRAFT (Tago)' : 'DRAFT (Private)'),
-                      style: GoogleFonts.inter(
+                      style: AppTheme.body(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                         color: state.isPublic ? AppColors.primary : Colors.grey.shade700,
@@ -135,7 +134,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
             tr.isTaglish
                 ? 'Magkaroon ng sariling website ang tindahan mo nang walang buwanang bayad.'
                 : 'Free web link on Cloudflare Pages where customers can browse your goods.',
-            style: GoogleFonts.inter(
+            style: AppTheme.body(
               fontSize: 12,
               color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
             ),
@@ -186,7 +185,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                         icon: const Icon(Icons.camera_alt_rounded, size: 14),
                         label: Text(
                           tr.isTaglish ? 'Kumuha ng Litrato' : 'Take Store Photo',
-                          style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600),
+                          style: AppTheme.body(fontSize: 11, fontWeight: FontWeight.w600),
                         ),
                       ),
                     ),
@@ -214,7 +213,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                   children: [
                     Text(
                       tr.isTaglish ? 'Iyong Storefront URL:' : 'Your Storefront URL:',
-                      style: GoogleFonts.inter(
+                      style: AppTheme.body(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                         color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
@@ -230,7 +229,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                                 title: Text(
                                   state.name,
                                   textAlign: TextAlign.center,
-                                  style: GoogleFonts.outfit(fontWeight: FontWeight.w700),
+                                  style: AppTheme.heading(fontWeight: FontWeight.w700),
                                 ),
                                 content: Column(
                                   mainAxisSize: MainAxisSize.min,
@@ -251,7 +250,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                                     Text(
                                       state.publicUrl,
                                       textAlign: TextAlign.center,
-                                      style: GoogleFonts.inter(
+                                      style: AppTheme.body(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
                                         color: AppColors.primary,
@@ -274,7 +273,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                               const SizedBox(width: 3),
                               Text(
                                 'QR',
-                                style: GoogleFonts.inter(
+                                style: AppTheme.body(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.primary,
@@ -303,7 +302,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                               const SizedBox(width: 4),
                               Text(
                                 tr.isTaglish ? 'Kopyahin' : 'Copy',
-                                style: GoogleFonts.inter(
+                                style: AppTheme.body(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.primary,
@@ -319,7 +318,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                 const SizedBox(height: 4),
                 SelectableText(
                   state.publicUrl,
-                  style: GoogleFonts.firaCode(
+                  style: AppTheme.mono(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AppColors.primary,
@@ -337,13 +336,13 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
               contentPadding: EdgeInsets.zero,
               title: Text(
                 tr.isTaglish ? 'I-publish sa Publiko' : 'Public Storefront Visible',
-                style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 14),
+                style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 14),
               ),
               subtitle: Text(
                 tr.isTaglish
                     ? 'Kung naka-ON, makikita ng kapitbahay ang paninda mo sa tindagrid.us.ci/${state.slug}'
                     : 'Allows neighbors to view your in-stock goods online.',
-                style: GoogleFonts.inter(fontSize: 11),
+                style: AppTheme.body(fontSize: 11),
               ),
               value: state.isPublic,
               activeThumbColor: AppColors.primary,
@@ -372,7 +371,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                   icon: const Icon(Icons.edit_outlined, size: 16),
                   label: Text(
                     tr.isTaglish ? 'I-edit Info' : 'Edit Info',
-                    style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+                    style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600),
                   ),
                 ),
               ),
@@ -387,7 +386,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                   icon: const Icon(Icons.share_rounded, size: 16),
                   label: Text(
                     tr.isTaglish ? 'I-share ang Link' : 'Share Link',
-                    style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700),
+                    style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w700),
                   ),
                 ),
               ),
@@ -411,14 +410,14 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
           const SizedBox(height: 6),
           Text(
             tr.isTaglish ? 'Wala pang litrato ang iyong storefront' : 'No storefront photo uploaded yet',
-            style: GoogleFonts.inter(
+            style: AppTheme.body(
               fontSize: 12,
               color: isLight ? Colors.grey.shade600 : Colors.grey.shade400,
             ),
           ),
           Text(
             tr.isTaglish ? 'Kumuha ng litrato ng iyong karatula o harapan' : 'Capture your physical store signage',
-            style: GoogleFonts.inter(fontSize: 10, color: Colors.grey.shade500),
+            style: AppTheme.body(fontSize: 10, color: Colors.grey.shade500),
           ),
         ],
       ),
@@ -467,7 +466,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
       builder: (ctx) => AlertDialog(
         title: Text(
           'Storefront Profile',
-          style: GoogleFonts.outfit(fontWeight: FontWeight.w700),
+          style: AppTheme.heading(fontWeight: FontWeight.w700),
         ),
         content: SingleChildScrollView(
           child: Column(

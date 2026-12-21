@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../core/theme/app_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/database/app_database.dart';
@@ -201,7 +201,7 @@ class _AssistantDrawerState extends ConsumerState<AssistantDrawer> {
                           children: [
                             Text(
                               'TindaBot AI',
-                              style: GoogleFonts.outfit(fontWeight: FontWeight.w800, fontSize: 16),
+                              style: AppTheme.heading(fontWeight: FontWeight.w800, fontSize: 16),
                             ),
                             const SizedBox(width: 6),
                             Container(
@@ -212,14 +212,14 @@ class _AssistantDrawerState extends ConsumerState<AssistantDrawer> {
                               ),
                               child: Text(
                                 '100% OFFLINE',
-                                style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.green.shade700),
+                                style: AppTheme.body(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.green.shade700),
                               ),
                             ),
                           ],
                         ),
                         Text(
                           tr.isTaglish ? 'Walang internet kailangan • 0ms Latency' : 'No internet needed • 0ms Latency',
-                          style: GoogleFonts.inter(fontSize: 11, color: Colors.grey.shade600),
+                          style: AppTheme.body(fontSize: 11, color: Colors.grey.shade600),
                         ),
                       ],
                     ),
@@ -246,7 +246,7 @@ class _AssistantDrawerState extends ConsumerState<AssistantDrawer> {
                   return ActionChip(
                     label: Text(
                       chip,
-                      style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+                      style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600),
                     ),
                     backgroundColor: isLight ? Colors.grey.shade100 : Colors.grey.shade900,
                     side: BorderSide(color: borderColor),
@@ -284,7 +284,7 @@ class _AssistantDrawerState extends ConsumerState<AssistantDrawer> {
                     const SizedBox(width: 10),
                     Text(
                       tr.isTaglish ? 'Kinakalkula ang sagot mula sa local database...' : 'Calculating answer from local database...',
-                      style: GoogleFonts.inter(fontSize: 11, color: Colors.grey.shade600, fontStyle: FontStyle.italic),
+                      style: AppTheme.body(fontSize: 11, color: Colors.grey.shade600, fontStyle: FontStyle.italic),
                     ),
                   ],
                 ),
@@ -352,7 +352,7 @@ class _AssistantDrawerState extends ConsumerState<AssistantDrawer> {
           ),
           child: Text(
             msg.text,
-            style: GoogleFonts.inter(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500),
+            style: AppTheme.body(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500),
           ),
         ),
       );
@@ -380,13 +380,13 @@ class _AssistantDrawerState extends ConsumerState<AssistantDrawer> {
             if (resp != null) ...[
               Text(
                 resp.title,
-                style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.primary),
+                style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.primary),
               ),
               const SizedBox(height: 6),
             ],
             Text(
               msg.text,
-              style: GoogleFonts.inter(fontSize: 13),
+              style: AppTheme.body(fontSize: 13),
             ),
             if (resp != null && resp.bulletPoints.isNotEmpty) ...[
               const SizedBox(height: 8),
@@ -400,7 +400,7 @@ class _AssistantDrawerState extends ConsumerState<AssistantDrawer> {
                       Expanded(
                         child: Text(
                           b,
-                          style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500),
+                          style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w500),
                         ),
                       ),
                     ],

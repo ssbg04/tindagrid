@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../../core/theme/app_theme.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/feedback_helper.dart';
@@ -80,7 +80,7 @@ class _WebcamScannerDialogState extends State<WebcamScannerDialog> {
                       const SizedBox(width: 8),
                       Text(
                         tr ? 'Webcam / Laptop Scanner' : 'Webcam Barcode Scanner',
-                        style: GoogleFonts.outfit(
+                        style: AppTheme.heading(
                           color: Colors.white,
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
@@ -132,7 +132,7 @@ class _WebcamScannerDialogState extends State<WebcamScannerDialog> {
                               const SizedBox(height: 12),
                               Text(
                                 tr ? 'Hindi ma-access ang webcam ng laptop.' : 'Cannot access laptop webcam.',
-                                style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.w700),
+                                style: AppTheme.heading(color: Colors.white, fontWeight: FontWeight.w700),
                                 textAlign: TextAlign.center,
                               ),
                               const SizedBox(height: 6),
@@ -140,7 +140,7 @@ class _WebcamScannerDialogState extends State<WebcamScannerDialog> {
                                 tr
                                     ? 'Kadalasan, malabo ang webcam ng laptop para sa barcode. Gamitin ang smartphone bilang wireless scanner gun!'
                                     : 'Laptop webcams often struggle with barcode focus. Use your smartphone as a wireless scanner gun instead!',
-                                style: GoogleFonts.inter(color: Colors.grey.shade400, fontSize: 12),
+                                style: AppTheme.body(color: Colors.grey.shade400, fontSize: 12),
                                 textAlign: TextAlign.center,
                               ),
                               const SizedBox(height: 16),
@@ -198,7 +198,7 @@ class _WebcamScannerDialogState extends State<WebcamScannerDialog> {
                   ),
                   Text(
                     tr ? 'Itapat ang barcode sa kahon' : 'Aim barcode at target frame',
-                    style: GoogleFonts.inter(color: Colors.grey.shade400, fontSize: 12),
+                    style: AppTheme.body(color: Colors.grey.shade400, fontSize: 12),
                   ),
                 ],
               ),

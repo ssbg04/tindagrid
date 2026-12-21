@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../../core/theme/app_theme.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/sync/companion_scanner_service.dart';
@@ -128,14 +128,14 @@ class _CompanionScannerDialogState extends State<CompanionScannerDialog> {
                               children: [
                                 Text(
                                   tr ? 'Smartphone Scanner Gun' : 'Smartphone Companion',
-                                  style: GoogleFonts.outfit(
+                                  style: AppTheme.heading(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 Text(
                                   tr ? 'I-pair ang telepono sa POS' : 'Pair phone camera with web POS',
-                                  style: GoogleFonts.inter(
+                                  style: AppTheme.body(
                                     fontSize: 12,
                                     color: Colors.grey.shade600,
                                   ),
@@ -199,7 +199,7 @@ class _CompanionScannerDialogState extends State<CompanionScannerDialog> {
                             const SizedBox(width: 8),
                             Text(
                               'Code: ${_session!.pairingCode}',
-                              style: GoogleFonts.outfit(
+                              style: AppTheme.heading(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w800,
                                 color: AppColors.primary,
@@ -228,7 +228,7 @@ class _CompanionScannerDialogState extends State<CompanionScannerDialog> {
                             tr
                                 ? 'Naka-antabay sa camera ng phone...'
                                 : 'Listening for phone camera scans...',
-                            style: GoogleFonts.inter(
+                            style: AppTheme.body(
                               fontSize: 12,
                               color: Colors.grey.shade600,
                               fontWeight: FontWeight.w500,
@@ -288,7 +288,7 @@ class _CompanionScannerDialogState extends State<CompanionScannerDialog> {
                         alignment: Alignment.centerLeft,
                         child: Text(
                           tr ? 'Kamakailang Scans (${_scans.length}):' : 'Recent Scans (${_scans.length}):',
-                          style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700),
+                          style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w700),
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -309,7 +309,7 @@ class _CompanionScannerDialogState extends State<CompanionScannerDialog> {
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text('📦 ${s.barcode}', style: GoogleFonts.sourceCodePro(fontSize: 12, fontWeight: FontWeight.w600)),
+                                  Text('📦 ${s.barcode}', style: AppTheme.mono(fontSize: 12, fontWeight: FontWeight.w600)),
                                   Text('✅ Pumasok', style: TextStyle(color: Colors.green.shade700, fontSize: 11)),
                                 ],
                               ),

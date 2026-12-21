@@ -1,7 +1,7 @@
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
+import '../../core/theme/app_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/catalog/catalog_client.dart';
 import '../../core/constants/app_colors.dart';
@@ -170,11 +170,11 @@ class _QuickAddProductDialogState extends ConsumerState<QuickAddProductDialog> {
                           children: [
                             Text(
                               tr ? 'Mabilisang Dagdag-Paninda' : 'Quick-Add Product',
-                              style: GoogleFonts.outfit(fontSize: 17, fontWeight: FontWeight.w700),
+                              style: AppTheme.heading(fontSize: 17, fontWeight: FontWeight.w700),
                             ),
                             Text(
                               tr ? 'Pre-filled mula sa na-scan na barcode' : 'Auto-filled from scanned barcode',
-                              style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade600),
+                              style: AppTheme.body(fontSize: 12, color: Colors.grey.shade600),
                             ),
                           ],
                         ),
@@ -202,12 +202,12 @@ class _QuickAddProductDialogState extends ConsumerState<QuickAddProductDialog> {
                       const SizedBox(width: 10),
                       Text(
                         'Barcode: ',
-                        style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.grey.shade700),
+                        style: AppTheme.body(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.grey.shade700),
                       ),
                       Expanded(
                         child: Text(
                           widget.barcode,
-                          style: GoogleFonts.sourceCodePro(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.primary),
+                          style: AppTheme.mono(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.primary),
                         ),
                       ),
                     ],
@@ -234,7 +234,7 @@ class _QuickAddProductDialogState extends ConsumerState<QuickAddProductDialog> {
                             tr
                                 ? '✨ Nahanap sa Philippine Master Catalog! Na-auto-fill ang pangalan at SRP.'
                                 : '✨ Found in Philippine Master Catalog! Name and SRP auto-filled.',
-                            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.brown.shade900),
+                            style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.brown.shade900),
                           ),
                         ),
                       ],
@@ -329,11 +329,11 @@ class _QuickAddProductDialogState extends ConsumerState<QuickAddProductDialog> {
                       children: [
                         Text(
                           tr ? 'Tinatayang Tubo (Kita):' : 'Estimated Profit:',
-                          style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+                          style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600),
                         ),
                         Text(
                           '₱${_estimatedProfit.toStringAsFixed(2)} (${_profitMargin.toStringAsFixed(1)}%)',
-                          style: GoogleFonts.outfit(
+                          style: AppTheme.heading(
                             fontSize: 13,
                             fontWeight: FontWeight.w800,
                             color: _estimatedProfit >= 0 ? AppColors.primary : Colors.red,
@@ -363,7 +363,7 @@ class _QuickAddProductDialogState extends ConsumerState<QuickAddProductDialog> {
                       children: [
                         Text(
                           tr ? 'Tingi?' : 'Tingi?',
-                          style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
+                          style: AppTheme.body(fontSize: 13, fontWeight: FontWeight.w600),
                         ),
                         Switch(
                           value: _isTingi,
@@ -396,7 +396,7 @@ class _QuickAddProductDialogState extends ConsumerState<QuickAddProductDialog> {
                     _isSaving
                         ? (tr ? 'I-nirehistro...' : 'Saving...')
                         : (tr ? 'I-save at Idagdag sa Kart' : 'Save & Add to Cart'),
-                    style: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.w700),
+                    style: AppTheme.heading(fontSize: 15, fontWeight: FontWeight.w700),
                   ),
                 ),
               ],

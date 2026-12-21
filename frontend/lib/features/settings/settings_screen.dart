@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import '../../core/auth/auth_provider.dart';
 import '../../core/constants/api_constants.dart';
@@ -13,6 +12,7 @@ import '../../core/database/app_database.dart';
 import '../../core/localization/language_provider.dart';
 import '../../core/sync/sync_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/frost_surface.dart';
 import '../../core/theme/theme_provider.dart';
 import '../storefront/storefront_settings_card.dart';
 
@@ -31,10 +31,10 @@ class SettingsScreen extends ConsumerWidget {
     final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: FrostAppBar(
         title: Text(
           tr.settingsTitle,
-          style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 20),
+          style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 20),
         ),
       ),
       body: Center(
@@ -60,7 +60,7 @@ class SettingsScreen extends ConsumerWidget {
                     const SizedBox(width: 8),
                     Text(
                       tr.themeSection,
-                      style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 15),
+                      style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 15),
                     ),
                   ],
                 ),
@@ -94,7 +94,7 @@ class SettingsScreen extends ConsumerWidget {
                           children: [
                             const Icon(Icons.wb_sunny_rounded, size: 16),
                             const SizedBox(width: 6),
-                            Text(tr.themeLight, style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 12)),
+                            Text(tr.themeLight, style: AppTheme.body(fontWeight: FontWeight.w700, fontSize: 12)),
                           ],
                         ),
                       ),
@@ -127,7 +127,7 @@ class SettingsScreen extends ConsumerWidget {
                           children: [
                             const Icon(Icons.nightlight_round, size: 16),
                             const SizedBox(width: 6),
-                            Text(tr.themeDark, style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 12)),
+                            Text(tr.themeDark, style: AppTheme.body(fontWeight: FontWeight.w700, fontSize: 12)),
                           ],
                         ),
                       ),
@@ -160,7 +160,7 @@ class SettingsScreen extends ConsumerWidget {
                           children: [
                             const Icon(Icons.settings_suggest_rounded, size: 16),
                             const SizedBox(width: 6),
-                            Text(tr.themeSystem, style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 12)),
+                            Text(tr.themeSystem, style: AppTheme.body(fontWeight: FontWeight.w700, fontSize: 12)),
                           ],
                         ),
                       ),
@@ -188,14 +188,14 @@ class SettingsScreen extends ConsumerWidget {
                         children: [
                           Text(
                             'Reduce Blur (Battery Saver)',
-                            style: GoogleFonts.inter(
+                            style: AppTheme.body(
                               fontWeight: FontWeight.w600,
                               fontSize: 13,
                             ),
                           ),
                           Text(
                             'Disables frosted glass blur to save battery & RAM',
-                            style: GoogleFonts.inter(
+                            style: AppTheme.body(
                               fontSize: 11,
                               color: isLight
                                   ? AppColors.textSecondaryLight
@@ -232,7 +232,7 @@ class SettingsScreen extends ConsumerWidget {
                     const SizedBox(width: 8),
                     Text(
                       tr.languageSection,
-                      style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 15),
+                      style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 15),
                     ),
                   ],
                 ),
@@ -264,7 +264,7 @@ class SettingsScreen extends ConsumerWidget {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             const Text('🇵🇭 ', style: TextStyle(fontSize: 15)),
-                            Text('Taglish', style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13)),
+                            Text('Taglish', style: AppTheme.body(fontWeight: FontWeight.w700, fontSize: 13)),
                           ],
                         ),
                       ),
@@ -295,7 +295,7 @@ class SettingsScreen extends ConsumerWidget {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             const Text('🇺🇸 ', style: TextStyle(fontSize: 15)),
-                            Text('English', style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13)),
+                            Text('English', style: AppTheme.body(fontWeight: FontWeight.w700, fontSize: 13)),
                           ],
                         ),
                       ),
@@ -323,7 +323,7 @@ class SettingsScreen extends ConsumerWidget {
                         const SizedBox(width: 8),
                         Text(
                           tr.cloudBackupTitle,
-                          style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 15),
+                          style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 15),
                         ),
                       ],
                     ),
@@ -348,7 +348,7 @@ class SettingsScreen extends ConsumerWidget {
                             syncState.isOnline
                                 ? (tr.isTaglish ? 'Online' : 'Online')
                                 : (tr.isTaglish ? 'Offline (Ligtas)' : 'Offline (Safe)'),
-                            style: GoogleFonts.inter(
+                            style: AppTheme.body(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
                               color: syncState.isOnline ? AppColors.primary : Colors.amber.shade900,
@@ -362,7 +362,7 @@ class SettingsScreen extends ConsumerWidget {
                 const SizedBox(height: 6),
                 Text(
                   tr.cloudBackupSubtitle,
-                  style: GoogleFonts.inter(
+                  style: AppTheme.body(
                     fontSize: 12,
                     color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
                   ),
@@ -394,7 +394,7 @@ class SettingsScreen extends ConsumerWidget {
                           Expanded(
                             child: Text(
                               tr.isTaglish ? 'Mga Bagong Benta (Naka-queue):' : 'Pending Local Changes:',
-                              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+                              style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -410,7 +410,7 @@ class SettingsScreen extends ConsumerWidget {
                               syncState.pendingCount > 0
                                   ? '${syncState.pendingCount} ${tr.isTaglish ? "naghihintay" : "pending"}'
                                   : (tr.isTaglish ? '0 (Updated)' : '0 (Up to date)'),
-                              style: GoogleFonts.inter(
+                              style: AppTheme.body(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 color: syncState.pendingCount > 0 ? Colors.amber.shade900 : AppColors.primary,
@@ -426,7 +426,7 @@ class SettingsScreen extends ConsumerWidget {
                           Expanded(
                             child: Text(
                               tr.isTaglish ? 'Huling Na-sync:' : 'Last Cloud Sync:',
-                              style: GoogleFonts.inter(fontSize: 12, color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark),
+                              style: AppTheme.body(fontSize: 12, color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -434,7 +434,7 @@ class SettingsScreen extends ConsumerWidget {
                             syncState.lastSyncedAt != null
                                 ? '${syncState.lastSyncedAt!.hour.toString().padLeft(2, '0')}:${syncState.lastSyncedAt!.minute.toString().padLeft(2, '0')} (${syncState.lastSyncedAt!.month}/${syncState.lastSyncedAt!.day})'
                                 : (tr.isTaglish ? 'Hindi pa' : 'Not yet'),
-                            style: GoogleFonts.inter(
+                            style: AppTheme.body(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                             ),
@@ -511,7 +511,7 @@ class SettingsScreen extends ConsumerWidget {
                           syncState.isSyncing
                               ? (tr.isTaglish ? 'Nagsi-sync...' : 'Syncing...')
                               : tr.syncNowButton,
-                          style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w700),
+                          style: AppTheme.heading(fontSize: 13, fontWeight: FontWeight.w700),
                         ),
                       ),
                     ),
@@ -551,7 +551,7 @@ class SettingsScreen extends ConsumerWidget {
                                         const SizedBox(width: 8),
                                         Text(
                                           tr.isTaglish ? 'Disaster Recovery' : 'Disaster Recovery',
-                                          style: GoogleFonts.outfit(fontWeight: FontWeight.w700),
+                                          style: AppTheme.heading(fontWeight: FontWeight.w700),
                                         ),
                                       ],
                                     ),
@@ -559,7 +559,7 @@ class SettingsScreen extends ConsumerWidget {
                                       tr.isTaglish
                                           ? 'I-restore ang buong tindahan mula sa Neon Cloud?\n\nBabawiin ang lahat ng produkto, utang, at mga talaan mula sa backup. Tamang-tama ito kung bago ang iyong cellphone o nag-log in ka sa laptop.'
                                           : 'Restore entire store catalog and ledgers from Neon Cloud?\n\nThis will rehydrate your products, debts, and sales from the cloud backup. Ideal when logging in on a secondary device or replacement phone.',
-                                      style: GoogleFonts.inter(fontSize: 13),
+                                      style: AppTheme.body(fontSize: 13),
                                     ),
                                     actions: [
                                       TextButton(
@@ -573,7 +573,7 @@ class SettingsScreen extends ConsumerWidget {
                                         onPressed: () => Navigator.of(ctx).pop(true),
                                         child: Text(
                                           tr.isTaglish ? 'I-restore Ngayon' : 'Restore Now',
-                                          style: GoogleFonts.outfit(fontWeight: FontWeight.w700),
+                                          style: AppTheme.heading(fontWeight: FontWeight.w700),
                                         ),
                                       ),
                                     ],
@@ -613,7 +613,7 @@ class SettingsScreen extends ConsumerWidget {
                             : const Icon(Icons.settings_backup_restore_rounded, size: 16),
                         label: Text(
                           tr.isTaglish ? 'I-restore' : 'Restore',
-                          style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w700),
+                          style: AppTheme.heading(fontSize: 12, fontWeight: FontWeight.w700),
                         ),
                       ),
                     ),
@@ -644,11 +644,11 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 title: Text(
                   tr.securitySection,
-                  style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 14),
+                  style: AppTheme.body(fontWeight: FontWeight.w700, fontSize: 14),
                 ),
                 subtitle: Text(
                   tr.isTaglish ? '4-6 digit Store PIN & Fingerprint' : '4-6 digit Store PIN & Biometrics',
-                  style: GoogleFonts.inter(
+                  style: AppTheme.body(
                     fontSize: 12,
                     color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
                   ),
@@ -673,14 +673,14 @@ class SettingsScreen extends ConsumerWidget {
                     const SizedBox(width: 8),
                     Text(
                       tr.aboutTindaGrid,
-                      style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 14),
+                      style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 14),
                     ),
                   ],
                 ),
                 const SizedBox(height: 6),
                 Text(
                   tr.systemStatusSubtitle,
-                  style: GoogleFonts.inter(
+                  style: AppTheme.body(
                     fontSize: 12,
                     color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
                   ),
@@ -688,7 +688,7 @@ class SettingsScreen extends ConsumerWidget {
                 const SizedBox(height: 2),
                 Text(
                   'SQLite Drift (Local) + Hono API (${ApiConstants.defaultBaseUrl}) + Neon PostgreSQL + R2',
-                  style: GoogleFonts.inter(
+                  style: AppTheme.body(
                     fontSize: 11,
                     color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
                   ),
@@ -707,7 +707,7 @@ class SettingsScreen extends ConsumerWidget {
                       icon: const Icon(Icons.network_check_rounded, size: 16),
                       label: Text(
                         tr.isTaglish ? 'I-test ang Cloud API' : 'Test Cloud Connection',
-                        style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+                        style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                     ),
                     OutlinedButton.icon(
@@ -719,7 +719,7 @@ class SettingsScreen extends ConsumerWidget {
                       icon: const Icon(Icons.download_rounded, size: 16),
                       label: Text(
                         tr.isTaglish ? 'Kopyahin Local Backup (JSON)' : 'Copy Local Backup (JSON)',
-                        style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+                        style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                     ),
                   ],
@@ -772,7 +772,7 @@ class SettingsScreen extends ConsumerWidget {
                   children: [
                     Text(
                       tr.securitySection,
-                      style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w700),
+                      style: AppTheme.heading(fontSize: 18, fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 6),
                     Text(
@@ -783,7 +783,7 @@ class SettingsScreen extends ConsumerWidget {
                           : (tr.isTaglish
                               ? 'Magtakda ng 4-6 digit Store PIN para protektahan ang settings.'
                               : 'Set a 4-6 digit Store PIN stored in device secure storage.'),
-                      style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade600),
+                      style: AppTheme.body(fontSize: 12, color: Colors.grey.shade600),
                     ),
                     const SizedBox(height: 12),
                     TextField(
@@ -1042,11 +1042,11 @@ class _CloudAccountSection extends ConsumerWidget {
                 children: [
                   Text(
                     authState.user.fullName as String,
-                    style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 13),
+                    style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 13),
                   ),
                   Text(
                     '${authState.user.displayContact}${authState.store != null ? ' • ${authState.store.name}' : ''}',
-                    style: GoogleFonts.inter(
+                    style: AppTheme.body(
                       fontSize: 11,
                       color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
                     ),
@@ -1070,7 +1070,7 @@ class _CloudAccountSection extends ConsumerWidget {
               },
               child: Text(
                 isTaglish ? 'Sign out' : 'Sign out',
-                style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700),
+                style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w700),
               ),
             ),
           ],
@@ -1092,7 +1092,7 @@ class _CloudAccountSection extends ConsumerWidget {
             isTaglish
                 ? 'Mag-sign in para mai-save at ma-sync ang paninda sa cloud:'
                 : 'Sign in to save and sync your store data to the cloud:',
-            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+            style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 10),
           if (_supportsGoogleSignIn) ...[
@@ -1139,7 +1139,7 @@ class _CloudAccountSection extends ConsumerWidget {
                   : const Icon(Icons.g_mobiledata_rounded, size: 24, color: AppColors.primary),
               label: Text(
                 isTaglish ? 'Mag-sign in gamit ang Google' : 'Continue with Google',
-                style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 13),
+                style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 13),
               ),
             ),
             const SizedBox(height: 8),
@@ -1154,7 +1154,7 @@ class _CloudAccountSection extends ConsumerWidget {
             icon: const Icon(Icons.email_outlined, size: 16),
             label: Text(
               isTaglish ? 'Gumamit ng Email at Password' : 'Sign in / Register with Email',
-              style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 12),
+              style: AppTheme.body(fontWeight: FontWeight.w600, fontSize: 12),
             ),
           ),
         ],
@@ -1176,7 +1176,7 @@ class _CloudAccountSection extends ConsumerWidget {
             isRegister
                 ? (isTaglish ? 'Gumawa ng Cloud Account' : 'Create Cloud Account')
                 : (isTaglish ? 'Mag-sign in sa Cloud' : 'Sign in to Cloud'),
-            style: GoogleFonts.outfit(fontWeight: FontWeight.w700),
+            style: AppTheme.heading(fontWeight: FontWeight.w700),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,

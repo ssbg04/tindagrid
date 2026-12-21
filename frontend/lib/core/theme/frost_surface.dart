@@ -69,6 +69,60 @@ class FrostSurface extends ConsumerWidget {
   }
 }
 
+/// Minimalist translucent frosted AppBar (1 lightweight blur pass, obeys Reduce Blur).
+class FrostAppBar extends StatelessWidget implements PreferredSizeWidget {
+  final Widget? title;
+  final Widget? leading;
+  final double? leadingWidth;
+  final double? titleSpacing;
+  final List<Widget>? actions;
+  final bool centerTitle;
+  final PreferredSizeWidget? bottom;
+  final double sigma;
+
+  const FrostAppBar({
+    super.key,
+    this.title,
+    this.leading,
+    this.leadingWidth,
+    this.titleSpacing,
+    this.actions,
+    this.centerTitle = false,
+    this.bottom,
+    this.sigma = 8.0,
+  });
+
+  @override
+  Size get preferredSize => Size.fromHeight(
+        kToolbarHeight + (bottom?.preferredSize.height ?? 0.0),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
+
+    return FrostSurface(
+      sigma: sigma,
+      border: Border(bottom: BorderSide(color: borderColor, width: 1.0)),
+      child: AppBar(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        shape: const Border(),
+        title: title,
+        leading: leading,
+        leadingWidth: leadingWidth,
+        titleSpacing: titleSpacing,
+        actions: actions,
+        centerTitle: centerTitle,
+        bottom: bottom,
+      ),
+    );
+  }
+}
+
 /// Shows a minimalist frosted modal bottom sheet that respects [reduceBlurProvider].
 Future<T?> showFrostModalBottomSheet<T>({
   required BuildContext context,
@@ -85,6 +139,32 @@ Future<T?> showFrostModalBottomSheet<T>({
       sigma: sigma,
       borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
       child: builder(ctx),
+    ),
+  );
+}
+
+/// Shows a centered frosted modal dialog that respects [reduceBlurProvider].
+Future<T?> showFrostDialog<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  double sigma = 10.0,
+  double maxWidth = 480,
+}) {
+  return showDialog<T>(
+    context: context,
+    barrierColor: Colors.black.withAlpha(110),
+    builder: (ctx) => Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: FrostSurface(
+          sigma: sigma,
+          borderRadius: BorderRadius.circular(20),
+          child: builder(ctx),
+        ),
+      ),
     ),
   );
 }

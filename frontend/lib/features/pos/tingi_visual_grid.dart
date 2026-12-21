@@ -1,7 +1,6 @@
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/database/app_database.dart';
@@ -89,7 +88,7 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
                   const SizedBox(width: 8),
                   Text(
                     tr ? 'Magdagdag ng Tingi Button' : 'Add Custom Tingi Item',
-                    style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.w700),
+                    style: AppTheme.heading(fontSize: 16, fontWeight: FontWeight.w700),
                   ),
                 ],
               ),
@@ -99,7 +98,7 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
                 children: [
                   Text(
                     tr ? 'Pumili ng Icon / Emoji:' : 'Select Emoji / Icon:',
-                    style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+                    style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 8),
                   Wrap(
@@ -201,7 +200,7 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
             Expanded(
               child: Text(
                 tr ? 'MABILISANG TINGI (Walang Barcode — Pindutin Agad):' : 'QUICK TINGI (No Barcode — 1-Tap):',
-                style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w700),
+                style: AppTheme.heading(fontSize: 13, fontWeight: FontWeight.w700),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -232,7 +231,7 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
                       ),
                       child: Text(
                         multiplier == 1 ? '1x' : '+$multiplier',
-                        style: GoogleFonts.outfit(
+                        style: AppTheme.heading(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
                           color: isSelected ? Colors.white : Colors.grey.shade700,
@@ -309,7 +308,7 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
                             SizedBox(height: isShortLandscape ? 4 : 6),
                             Text(
                               tr ? '+ Tingi' : '+ Custom',
-                              style: GoogleFonts.outfit(
+                              style: AppTheme.heading(
                                 fontSize: isShortLandscape ? 11 : 12,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.primary,
@@ -343,7 +342,7 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
                             const SizedBox(height: 4),
                             Text(
                               item.name,
-                              style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: isShortLandscape ? 11 : 12),
+                              style: AppTheme.body(fontWeight: FontWeight.w600, fontSize: isShortLandscape ? 11 : 12),
                               textAlign: TextAlign.center,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -351,7 +350,7 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
                             const SizedBox(height: 2),
                             Text(
                               '₱ ${item.price.toStringAsFixed(item.price % 1 == 0 ? 0 : 2)}',
-                              style: GoogleFonts.outfit(
+                              style: AppTheme.heading(
                                 color: AppColors.primary,
                                 fontWeight: FontWeight.w800,
                                 fontSize: isShortLandscape ? 12 : 13,

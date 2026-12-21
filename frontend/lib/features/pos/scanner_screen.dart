@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../../core/theme/app_theme.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/sync/companion_scanner_service.dart';
@@ -144,7 +144,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
       builder: (ctx) => AlertDialog(
         title: Text(
           'Pair to Web POS',
-          style: GoogleFonts.outfit(fontWeight: FontWeight.w700),
+          style: AppTheme.heading(fontWeight: FontWeight.w700),
         ),
         content: TextField(
           controller: controller,
@@ -276,7 +276,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                           _pairedSessionId != null
                               ? 'Web POS: $_pairedCode'
                               : 'Scan Barcode',
-                          style: GoogleFonts.outfit(
+                          style: AppTheme.heading(
                             color: Colors.white,
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
@@ -350,7 +350,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                             children: [
                               Text(
                                 'Paired to Web POS ($_pairedCode) • $_sentCount sent',
-                                style: GoogleFonts.outfit(
+                                style: AppTheme.heading(
                                   color: Colors.white,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
@@ -359,7 +359,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                               if (_lastSentBarcode != null)
                                 Text(
                                   'Last sent: $_lastSentBarcode',
-                                  style: GoogleFonts.sourceCodePro(
+                                  style: AppTheme.mono(
                                     color: Colors.greenAccent.shade100,
                                     fontSize: 11,
                                   ),
@@ -395,7 +395,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                     child: Text(
                       'Point camera at a product barcode or Web POS pairing QR',
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.inter(
+                      style: AppTheme.body(
                         color: Colors.white,
                         fontSize: 13,
                         fontWeight: FontWeight.w600,

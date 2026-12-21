@@ -2,13 +2,13 @@ import 'package:drift/drift.dart' as drift;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/catalog/catalog_client.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/database/app_database.dart';
 import '../../core/localization/language_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/frost_surface.dart';
 import '../../core/utils/feedback_helper.dart';
 import '../pos/scanner_screen.dart';
 import '../pos/webcam_scanner_dialog.dart';
@@ -137,7 +137,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
             existing == null
                 ? tr.addProduct
                 : (tr.isTaglish ? 'I-edit ang Paninda' : 'Edit Product'),
-            style: GoogleFonts.outfit(fontWeight: FontWeight.w700),
+            style: AppTheme.heading(fontWeight: FontWeight.w700),
           ),
           content: SizedBox(
             width: 420,
@@ -218,7 +218,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                       contentPadding: EdgeInsets.zero,
                       title: Text(
                         tr.isTaglish ? 'Tingi / Sachet Item' : 'Tingi / Sachet Item',
-                        style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
+                        style: AppTheme.body(fontSize: 13, fontWeight: FontWeight.w600),
                       ),
                       value: isTingi,
                       onChanged: (v) => setDialogState(() => isTingi = v),
@@ -330,14 +330,14 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                 children: [
                                   Text(
                                     product.name,
-                                    style: GoogleFonts.outfit(
+                                    style: AppTheme.heading(
                                       fontSize: 18,
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                   Text(
                                     'Stock: ${_formatQty(product.currentStock)} ${product.unit} • ₱${product.sellingPrice.toStringAsFixed(2)}',
-                                    style: GoogleFonts.inter(
+                                    style: AppTheme.body(
                                       fontSize: 12,
                                       color: Colors.grey.shade600,
                                     ),
@@ -362,7 +362,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                   builder: (dCtx) => AlertDialog(
                                     title: Text(
                                       tr.isTaglish ? 'Burahin ang Paninda?' : 'Delete Product?',
-                                      style: GoogleFonts.outfit(fontWeight: FontWeight.w700),
+                                      style: AppTheme.heading(fontWeight: FontWeight.w700),
                                     ),
                                     content: Text(product.name),
                                     actions: [
@@ -399,7 +399,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                         const SizedBox(height: 14),
                         Text(
                           tr.isTaglish ? 'Mabilisang Restock:' : 'Quick Restock:',
-                          style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700),
+                          style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w700),
                         ),
                         const SizedBox(height: 8),
                         Wrap(
@@ -408,7 +408,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                             return ActionChip(
                               label: Text(
                                 '+$delta',
-                                style: GoogleFonts.outfit(fontWeight: FontWeight.w700),
+                                style: AppTheme.heading(fontWeight: FontWeight.w700),
                               ),
                               onPressed: () async {
                                 await ref.read(databaseProvider).adjustStock(
@@ -428,7 +428,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                         const SizedBox(height: 14),
                         Text(
                           tr.isTaglish ? 'Stock Adjustment (Audit Log):' : 'Custom Stock Adjustment:',
-                          style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700),
+                          style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w700),
                         ),
                         const SizedBox(height: 8),
                         Wrap(
@@ -515,10 +515,10 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     final isLight = Theme.of(context).brightness == Brightness.light;
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: FrostAppBar(
         title: Text(
           tr.inventoryTitle,
-          style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 20),
+          style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 20),
         ),
         actions: [
           IconButton(
@@ -676,7 +676,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                 : (tr.isTaglish
                                     ? 'Walang tumugmang paninda.'
                                     : 'No matching products.'),
-                            style: GoogleFonts.outfit(
+                            style: AppTheme.heading(
                               fontWeight: FontWeight.w700,
                               fontSize: 15,
                             ),
@@ -731,7 +731,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                             ),
                             title: Text(
                               p.name,
-                              style: GoogleFonts.inter(
+                              style: AppTheme.body(
                                 fontWeight: FontWeight.w600,
                                 fontSize: 14,
                               ),
@@ -741,7 +741,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                               children: [
                                 Text(
                                   '${p.barcode ?? p.category} • ${tr.costPrice}: ₱${p.costPrice.toStringAsFixed(2)}',
-                                  style: GoogleFonts.inter(
+                                  style: AppTheme.body(
                                     fontSize: 11,
                                     color: isLight
                                         ? AppColors.textSecondaryLight
@@ -751,7 +751,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                 if (p.costPrice > 0)
                                   Text(
                                     'Margin: +₱${margin.toStringAsFixed(2)} (${marginPct.toStringAsFixed(0)}%)',
-                                    style: GoogleFonts.inter(
+                                    style: AppTheme.body(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w600,
                                       color: margin >= 0
@@ -767,7 +767,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                               children: [
                                 Text(
                                   '₱${p.sellingPrice.toStringAsFixed(2)}',
-                                  style: GoogleFonts.outfit(
+                                  style: AppTheme.heading(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w800,
                                     color: AppColors.primary,
@@ -789,7 +789,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                   ),
                                   child: Text(
                                     '${_formatQty(p.currentStock)} ${p.unit}',
-                                    style: GoogleFonts.inter(
+                                    style: AppTheme.body(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w700,
                                       color: isLow ? AppColors.alert : null,
@@ -816,7 +816,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     return ChoiceChip(
       label: Text(
         label,
-        style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+        style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600),
       ),
       selected: selected,
       selectedColor: AppColors.primary.withValues(alpha: 0.18),
@@ -855,7 +855,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
+                    style: AppTheme.body(
                       fontSize: 10,
                       color: isLight
                           ? AppColors.textSecondaryLight
@@ -867,7 +867,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                     value,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.outfit(
+                    style: AppTheme.heading(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                       color: color,

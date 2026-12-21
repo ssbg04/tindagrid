@@ -7,11 +7,88 @@ class AppTheme {
 
   static ThemeData? _cachedLightTheme;
   static ThemeData? _cachedDarkTheme;
+  static String? _cachedHeadingFont;
+  static String? _cachedBodyFont;
+  static String? _cachedMonoFont;
 
   static const List<FontFeature> _tabularNums = [FontFeature.tabularFigures()];
 
   static ThemeData get lightTheme => _cachedLightTheme ??= _buildLightTheme();
   static ThemeData get darkTheme => _cachedDarkTheme ??= _buildDarkTheme();
+
+  /// Cached Outfit heading font family (zero per-frame GoogleFonts lookups).
+  static String? get headingFont =>
+      _cachedHeadingFont ??= GoogleFonts.outfit().fontFamily;
+
+  /// Cached Inter body font family (zero per-frame GoogleFonts lookups).
+  static String? get bodyFont =>
+      _cachedBodyFont ??= GoogleFonts.inter().fontFamily;
+
+  /// Cached JetBrains Mono font family (unifies all monospace usage, saves RAM).
+  static String? get monoFont =>
+      _cachedMonoFont ??= GoogleFonts.jetBrainsMono().fontFamily;
+
+  /// Lightweight cached heading TextStyle (replaces per-frame GoogleFonts.outfit).
+  static TextStyle heading({
+    double? fontSize,
+    FontWeight? fontWeight,
+    Color? color,
+    double? letterSpacing,
+    double? height,
+    FontStyle? fontStyle,
+    TextDecoration? decoration,
+  }) =>
+      TextStyle(
+        fontFamily: headingFont,
+        fontSize: fontSize,
+        fontWeight: fontWeight,
+        color: color,
+        letterSpacing: letterSpacing,
+        height: height,
+        fontStyle: fontStyle,
+        decoration: decoration,
+        fontFeatures: _tabularNums,
+      );
+
+  /// Lightweight cached body TextStyle (replaces per-frame GoogleFonts.inter).
+  static TextStyle body({
+    double? fontSize,
+    FontWeight? fontWeight,
+    Color? color,
+    double? letterSpacing,
+    double? height,
+    FontStyle? fontStyle,
+    TextDecoration? decoration,
+  }) =>
+      TextStyle(
+        fontFamily: bodyFont,
+        fontSize: fontSize,
+        fontWeight: fontWeight,
+        color: color,
+        letterSpacing: letterSpacing,
+        height: height,
+        fontStyle: fontStyle,
+        decoration: decoration,
+        fontFeatures: _tabularNums,
+      );
+
+  /// Lightweight cached monospace TextStyle (replaces firaCode/sourceCodePro/jetBrainsMono).
+  static TextStyle mono({
+    double? fontSize,
+    FontWeight? fontWeight,
+    Color? color,
+    double? letterSpacing,
+    double? height,
+  }) =>
+      TextStyle(
+        fontFamily: monoFont,
+        fontSize: fontSize,
+        fontWeight: fontWeight,
+        color: color,
+        letterSpacing: letterSpacing,
+        height: height,
+        fontFeatures: _tabularNums,
+      );
 
   static ThemeData _buildLightTheme() {
     final baseTextTheme = Typography.material2021().black;

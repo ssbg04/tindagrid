@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
@@ -10,6 +9,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/database/app_database.dart';
 import '../../core/localization/language_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/frost_surface.dart';
 import '../../core/utils/feedback_helper.dart';
 import 'rate_card_pdf_service.dart';
 import 'gcash_receipt_ocr_service.dart';
@@ -62,10 +62,10 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
     final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: FrostAppBar(
         title: Text(
           tr.gcashTitle,
-          style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 20),
+          style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 20),
         ),
         actions: [
           IconButton(
@@ -148,7 +148,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                 icon: const Icon(Icons.arrow_upward_rounded, size: 18),
                                 label: Text(
                                   tr.cashInAction,
-                                  style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w700),
+                                  style: AppTheme.heading(fontSize: 13, fontWeight: FontWeight.w700),
                                 ),
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: Colors.blue.shade600,
@@ -171,7 +171,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                 icon: const Icon(Icons.arrow_downward_rounded, size: 18),
                                 label: Text(
                                   tr.cashOutAction,
-                                  style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w700),
+                                  style: AppTheme.heading(fontSize: 13, fontWeight: FontWeight.w700),
                                 ),
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: AppColors.primary,
@@ -306,7 +306,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                 : (tr.isTaglish
                                     ? 'Walang tumugmang transaksyon.'
                                     : 'No matching transactions.'),
-                            style: GoogleFonts.inter(color: Colors.grey.shade600, fontSize: 13),
+                            style: AppTheme.body(color: Colors.grey.shade600, fontSize: 13),
                           ),
                         ],
                       ),
@@ -363,7 +363,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                           ),
                                           child: Text(
                                             typeLabel,
-                                            style: GoogleFonts.inter(
+                                            style: AppTheme.body(
                                               fontSize: 10,
                                               fontWeight: FontWeight.w700,
                                               color: typeColor,
@@ -373,7 +373,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                         const SizedBox(width: 6),
                                         Text(
                                           timeLabel,
-                                          style: GoogleFonts.inter(
+                                          style: AppTheme.body(
                                             fontSize: 10,
                                             color: Colors.grey.shade600,
                                           ),
@@ -381,7 +381,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                         const Spacer(),
                                         Text(
                                           '₱ ${tx.amount.toStringAsFixed(2)}',
-                                          style: GoogleFonts.outfit(
+                                          style: AppTheme.heading(
                                             fontSize: 16,
                                             fontWeight: FontWeight.w800,
                                           ),
@@ -394,7 +394,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                         if (tx.customerName != null && tx.customerName!.isNotEmpty)
                                           Text(
                                             '${tx.customerName!} • ',
-                                            style: GoogleFonts.inter(
+                                            style: AppTheme.body(
                                               fontSize: 11,
                                               fontWeight: FontWeight.w600,
                                             ),
@@ -402,7 +402,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                         if (tx.customerPhone != null && tx.customerPhone!.isNotEmpty)
                                           Text(
                                             tx.customerPhone!,
-                                            style: GoogleFonts.inter(
+                                            style: AppTheme.body(
                                               fontSize: 11,
                                               color: Colors.grey.shade600,
                                             ),
@@ -411,7 +411,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                         if (tx.feeCharged > 0)
                                           Text(
                                             '+₱${tx.feeCharged.toStringAsFixed(2)} Fee',
-                                            style: GoogleFonts.outfit(
+                                            style: AppTheme.heading(
                                               fontSize: 12,
                                               fontWeight: FontWeight.w700,
                                               color: AppColors.primary,
@@ -424,7 +424,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                       const SizedBox(height: 2),
                                       Text(
                                         'Ref: ${tx.referenceNumber!}',
-                                        style: GoogleFonts.jetBrainsMono(
+                                        style: AppTheme.mono(
                                           fontSize: 10,
                                           color: isLight
                                               ? Colors.blue.shade900
@@ -450,7 +450,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
 
   Widget _buildLedgerFilterChip(String key, String label) {
     return ChoiceChip(
-      label: Text(label, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600)),
+      label: Text(label, style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600)),
       selected: _ledgerTypeFilter == key,
       selectedColor: AppColors.primary.withValues(alpha: 0.18),
       onSelected: (_) => setState(() => _ledgerTypeFilter = key),
@@ -475,14 +475,14 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
               children: [
                 Text(
                   tr.feeSchedule,
-                  style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 16),
+                  style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 16),
                 ),
                 TextButton.icon(
                   onPressed: () => _showEditBracketModal(context, db, tr),
                   icon: const Icon(Icons.add_rounded, size: 18),
                   label: Text(
                     tr.isTaglish ? 'Magdagdag ng Bracket' : 'Add Bracket',
-                    style: GoogleFonts.outfit(fontWeight: FontWeight.w700),
+                    style: AppTheme.heading(fontWeight: FontWeight.w700),
                   ),
                 ),
               ],
@@ -499,7 +499,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                       children: [
                         Text(
                           tr.isTaglish ? 'Saklaw ng Halaga' : 'Amount Range',
-                          style: GoogleFonts.inter(
+                          style: AppTheme.body(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
@@ -507,7 +507,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                         ),
                         Text(
                           tr.isTaglish ? 'Patong (Fee)' : 'Convenience Fee',
-                          style: GoogleFonts.inter(
+                          style: AppTheme.body(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
@@ -522,7 +522,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                       padding: const EdgeInsets.all(16),
                       child: Text(
                         tr.isTaglish ? 'Walang fee brackets.' : 'No fee brackets found.',
-                        style: GoogleFonts.inter(color: Colors.grey.shade600, fontSize: 12),
+                        style: AppTheme.body(color: Colors.grey.shade600, fontSize: 12),
                       ),
                     ),
                   ...brackets.map((b) {
@@ -534,13 +534,13 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                     return ListTile(
                       dense: true,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-                      title: Text(rangeStr, style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13)),
+                      title: Text(rangeStr, style: AppTheme.body(fontWeight: FontWeight.w600, fontSize: 13)),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
                             feeStr,
-                            style: GoogleFonts.outfit(
+                            style: AppTheme.heading(
                               fontWeight: FontWeight.w800,
                               fontSize: 14,
                               color: AppColors.primary,
@@ -608,7 +608,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                 bracket == null
                     ? (tr.isTaglish ? 'Magdagdag ng Fee Bracket' : 'Add Fee Bracket')
                     : (tr.isTaglish ? 'I-edit ang Fee Bracket' : 'Edit Fee Bracket'),
-                style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w700),
+                style: AppTheme.heading(fontSize: 18, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 14),
               Row(
@@ -725,7 +725,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
         builder: (dlgCtx, setDialogState) => AlertDialog(
           title: Text(
             tr.isTaglish ? 'I-adjust ang GCash / Cash Float' : 'Rebalance GCash / Cash Float',
-            style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 17),
+            style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 17),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -865,7 +865,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                           const SizedBox(width: 10),
                           Text(
                             isCashIn ? tr.cashInAction : tr.cashOutAction,
-                            style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w700),
+                            style: AppTheme.heading(fontSize: 18, fontWeight: FontWeight.w700),
                           ),
                         ],
                       ),
@@ -905,7 +905,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                         spacing: 6,
                         children: [100.0, 300.0, 500.0, 1000.0, 2000.0, 5000.0].map((quickAmt) {
                           return ActionChip(
-                            label: Text('₱${quickAmt.toStringAsFixed(0)}', style: GoogleFonts.inter(fontSize: 11)),
+                            label: Text('₱${quickAmt.toStringAsFixed(0)}', style: AppTheme.body(fontSize: 11)),
                             onPressed: () {
                               amountCtrl.text = quickAmt.toStringAsFixed(0);
                               updateFee(quickAmt.toStringAsFixed(0));
@@ -968,7 +968,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                   isCashIn
                                       ? 'Amount exceeds GCash float (₱${currentBalance.gcashFloat.toStringAsFixed(2)}).'
                                       : 'Amount exceeds Cash Drawer (₱${currentBalance.cashDrawer.toStringAsFixed(2)}).',
-                                  style: GoogleFonts.inter(
+                                  style: AppTheme.body(
                                     fontSize: 11,
                                     color: Colors.amber.shade900,
                                     fontWeight: FontWeight.w600,
@@ -1000,7 +1000,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                       tr.isTaglish
                                           ? 'Babala: Naitala na ang Reference No. na ito! Baka recycled screenshot.'
                                           : 'Warning: Duplicate Reference No. detected! Possible recycled screenshot.',
-                                      style: GoogleFonts.inter(
+                                      style: AppTheme.body(
                                         fontSize: 11,
                                         color: Colors.red.shade900,
                                         fontWeight: FontWeight.w600,
@@ -1019,7 +1019,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                   tr.isTaglish
                                       ? 'Sigurado akong lehitimo ito (I-override)'
                                       : 'I verified this receipt is legitimate (override)',
-                                  style: GoogleFonts.inter(fontSize: 11, color: Colors.red.shade900),
+                                  style: AppTheme.body(fontSize: 11, color: Colors.red.shade900),
                                 ),
                               ),
                             ],
@@ -1043,7 +1043,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                 Expanded(
                                   child: Text(
                                     tr.isTaglish ? 'Patong (Editable Fee):' : 'Convenience Fee (Editable):',
-                                    style: GoogleFonts.inter(
+                                    style: AppTheme.body(
                                       fontWeight: FontWeight.w600,
                                       fontSize: 12,
                                       color: AppColors.primary,
@@ -1056,7 +1056,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                     controller: feeCtrl,
                                     textAlign: TextAlign.right,
                                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                    style: GoogleFonts.outfit(
+                                    style: AppTheme.heading(
                                       fontWeight: FontWeight.w800,
                                       fontSize: 15,
                                       color: AppColors.primary,
@@ -1086,7 +1086,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                   tr.isTaglish
                                       ? 'Ibawas ang fee sa ibibigay na cash'
                                       : 'Deduct fee from cash payout',
-                                  style: GoogleFonts.inter(fontSize: 11),
+                                  style: AppTheme.body(fontSize: 11),
                                 ),
                               ),
                             if (currentAmount > 0) ...[
@@ -1098,11 +1098,11 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                     isCashIn
                                         ? (tr.isTaglish ? 'Singilin sa Customer (Cash):' : 'Collect Cash from Customer:')
                                         : (tr.isTaglish ? 'Ibigay na Cash sa Customer:' : 'Hand Out Cash to Customer:'),
-                                    style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700),
+                                    style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w700),
                                   ),
                                   Text(
                                     '₱ ${(isCashIn ? customerCollectCash : cashOutHandToCustomer).toStringAsFixed(2)}',
-                                    style: GoogleFonts.outfit(
+                                    style: AppTheme.heading(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w800,
                                       color: AppColors.primary,
@@ -1173,7 +1173,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                         ),
                         child: Text(
                           tr.isTaglish ? 'I-REHISTRO ANG TRANSAKSYON' : 'RECORD TRANSACTION',
-                          style: GoogleFonts.outfit(fontWeight: FontWeight.w700),
+                          style: AppTheme.heading(fontWeight: FontWeight.w700),
                         ),
                       ),
                     ],
@@ -1214,7 +1214,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
             const SizedBox(width: 8),
             Text(
               tr.isTaglish ? 'Scan / I-paste ang Resibo' : 'Scan / Paste Receipt',
-              style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 16),
+              style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 16),
             ),
           ],
         ),
@@ -1248,7 +1248,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
               tr.isTaglish
                   ? 'O i-paste ang SMS resibo ng GCash para kunin ang 13-digit Reference No. at halaga.'
                   : 'Or paste GCash SMS receipt text to extract 13-digit Reference No. and amount.',
-              style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade600),
+              style: AppTheme.body(fontSize: 12, color: Colors.grey.shade600),
             ),
             const SizedBox(height: 10),
             TextField(
@@ -1304,14 +1304,14 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
             children: [
               Text(
                 tr.isTaglish ? 'I-print ang GCash Rate Card' : 'Print GCash Rate Card',
-                style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 18),
+                style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 18),
               ),
               const SizedBox(height: 8),
               Text(
                 tr.isTaglish
                   ? 'Pumili ng format para i-laminate sa tindahan o i-print sa thermal printer:'
                   : 'Choose format to laminate on store grill or print via thermal printer:',
-                style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade600),
+                style: AppTheme.body(fontSize: 12, color: Colors.grey.shade600),
               ),
               const SizedBox(height: 16),
               ListTile(
@@ -1390,7 +1390,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
               Expanded(
                 child: Text(
                   title,
-                  style: GoogleFonts.inter(
+                  style: AppTheme.body(
                     fontSize: 11,
                     color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
                     fontWeight: FontWeight.w600,
@@ -1403,12 +1403,12 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
           const SizedBox(height: 8),
           Text(
             amount,
-            style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w800, color: color),
+            style: AppTheme.heading(fontSize: 18, fontWeight: FontWeight.w800, color: color),
           ),
           const SizedBox(height: 2),
           Text(
             subtitle,
-            style: GoogleFonts.inter(fontSize: 10, color: Colors.grey.shade600),
+            style: AppTheme.body(fontSize: 10, color: Colors.grey.shade600),
           ),
         ],
       ),

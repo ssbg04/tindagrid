@@ -26,16 +26,19 @@ class AppColors {
   static const Color warningDark = Color(0xFFFBBF24);
   static const Color warningLight = Color(0xFFFEF3C7);
 
+  // Brand Navy Accent (Matches TindaGrid App Icon)
+  static const Color brandNavy = Color(0xFF123C7C);
+
   // Light Mode Surfaces & Text (Minimalist Selective Frost)
   static const Color backgroundLight = Color(0xFFF5F7FA);
   static const Color surfaceLight = Color(0xFFFFFFFF);
   static const Color surfaceMutedLight = Color(0xFFEEF2F6);
-  static const Color borderLight = Color(0xFFE5EAF0);
-  static const Color textPrimaryLight = Color(0xFF0F172A);
-  static const Color textSecondaryLight = Color(0xFF64748B);
-  static const Color frostLight = Color(0xCCFFFFFF);
+  static const Color borderLight = Color(0xFFE4E9F1);
+  static const Color textPrimaryLight = Color(0xFF0F1D3A);
+  static const Color textSecondaryLight = Color(0xFF60708A);
+  static const Color frostLight = Color(0xC8FFFFFF);
   static const Color frostSolidLight = Color(0xF5FFFFFF);
-  static const Color frostBorderLight = Color(0xCCE5EAF0);
+  static const Color frostBorderLight = Color(0xCCE4E9F1);
 
   // Dark Mode Surfaces & Text (OLED Battery-Saver Obsidian)
   static const Color backgroundDark = Color(0xFF05070B);

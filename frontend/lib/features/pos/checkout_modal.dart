@@ -1,10 +1,11 @@
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../../core/theme/app_theme.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/database/app_database.dart';
 import '../../core/localization/language_provider.dart';
+import '../../core/theme/frost_surface.dart';
 import '../../core/utils/feedback_helper.dart';
 import 'cart_item.dart';
 
@@ -47,20 +48,15 @@ Future<void> showPosCheckoutModal({
 
           return Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Container(
-                constraints: BoxConstraints(maxHeight: maxHeight),
+              constraints: BoxConstraints(maxWidth: 520, maxHeight: maxHeight),
+              child: FrostSurface(
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+                border: Border(top: BorderSide(color: borderColor, width: 1.0)),
                 padding: EdgeInsets.only(
                   left: 22,
                   right: 22,
                   top: 22,
                   bottom: 22 + MediaQuery.of(context).viewInsets.bottom,
-                ),
-                decoration: BoxDecoration(
-                  color: isLight ? Colors.white : AppColors.surfaceDark,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-                  border: Border(top: BorderSide(color: borderColor, width: 1.0)),
-                  boxShadow: isLight ? AppColors.softShadowLight : AppColors.softShadowDark,
                 ),
                 child: SafeArea(
                   child: SingleChildScrollView(
@@ -73,7 +69,7 @@ Future<void> showPosCheckoutModal({
                           children: [
                             Text(
                               tr.checkoutModalTitle,
-                              style: GoogleFonts.outfit(
+                              style: AppTheme.heading(
                                 fontSize: 22,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -135,7 +131,7 @@ Future<void> showPosCheckoutModal({
                               children: [
                                 Text(
                                   tr.totalPayable,
-                                  style: GoogleFonts.inter(
+                                  style: AppTheme.body(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: 0.5,
@@ -146,7 +142,7 @@ Future<void> showPosCheckoutModal({
                                 ),
                                 Text(
                                   '₱ ${totalPrice.toStringAsFixed(2)}',
-                                  style: GoogleFonts.outfit(
+                                  style: AppTheme.heading(
                                     fontSize: 34,
                                     fontWeight: FontWeight.w800,
                                     color: accentColor,
@@ -162,7 +158,7 @@ Future<void> showPosCheckoutModal({
                               ),
                               child: Text(
                                 '${tr.isTaglish ? 'Tubo' : 'Profit'}: ₱${totalProfit.toStringAsFixed(2)}',
-                                style: GoogleFonts.outfit(
+                                style: AppTheme.heading(
                                   fontWeight: FontWeight.w700,
                                   color: Colors.green.shade800,
                                   fontSize: 13,
@@ -176,7 +172,7 @@ Future<void> showPosCheckoutModal({
                         if (paymentMethod == 'CASH') ...[
                           Text(
                             tr.cashTendered,
-                            style: GoogleFonts.inter(
+                            style: AppTheme.body(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 0.5,
@@ -229,7 +225,7 @@ Future<void> showPosCheckoutModal({
                               children: [
                                 Text(
                                   sukli >= 0 ? tr.customerChange : tr.insufficientCash,
-                                  style: GoogleFonts.inter(
+                                  style: AppTheme.body(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w700,
                                     color: sukli >= 0 ? AppColors.primary : AppColors.alert,
@@ -238,7 +234,7 @@ Future<void> showPosCheckoutModal({
                                 const SizedBox(height: 4),
                                 Text(
                                   '₱ ${sukli.abs().toStringAsFixed(2)}',
-                                  style: GoogleFonts.outfit(
+                                  style: AppTheme.heading(
                                     fontSize: 34,
                                     fontWeight: FontWeight.w800,
                                     color: sukli >= 0 ? AppColors.primary : AppColors.alert,
@@ -270,7 +266,7 @@ Future<void> showPosCheckoutModal({
                                     const SizedBox(width: 8),
                                     Text(
                                       'GCash E-Wallet Payment',
-                                      style: GoogleFonts.outfit(
+                                      style: AppTheme.heading(
                                         fontWeight: FontWeight.w700,
                                         fontSize: 14,
                                         color: const Color(0xFF007DFE),
@@ -283,7 +279,7 @@ Future<void> showPosCheckoutModal({
                                   tr.isTaglish
                                       ? 'I-scan ng customer ang Tindahan QR o i-send sa GCash. Eksaktong ₱${totalPrice.toStringAsFixed(2)} ang papasok sa e-wallet.'
                                       : 'Customer scans Store GCash QR. Exactly ₱${totalPrice.toStringAsFixed(2)} arrives in e-wallet.',
-                                  style: GoogleFonts.inter(
+                                  style: AppTheme.body(
                                     fontSize: 12,
                                     color: Colors.grey.shade700,
                                   ),
@@ -328,7 +324,7 @@ Future<void> showPosCheckoutModal({
                                       tr.isTaglish
                                           ? 'Ilista sa Utang (Pautang Ledger)'
                                           : 'Charge to Customer Debt Ledger',
-                                      style: GoogleFonts.outfit(
+                                      style: AppTheme.heading(
                                         fontWeight: FontWeight.w700,
                                         fontSize: 14,
                                         color: Colors.deepOrange.shade800,
@@ -540,7 +536,7 @@ class _PaymentModeTab extends StatelessWidget {
               child: Text(
                 label,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.outfit(
+                style: AppTheme.heading(
                   fontWeight: FontWeight.w700,
                   fontSize: 13,
                   color: selected ? Colors.white : Colors.grey.shade700,
@@ -566,7 +562,7 @@ Widget _buildQuickBillChip(
     pressElevation: 0,
     label: Text(
       label,
-      style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 13),
+      style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 13),
     ),
     selected: isSelected,
     selectedColor: AppColors.primary,

@@ -57,13 +57,42 @@ class MainNavigationShell extends ConsumerStatefulWidget {
 class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
   int _currentIndex = 0;
 
-  final List<Widget> _screens = const [
-    PosDashboardScreen(isEmbeddedInNav: true),
-    InventoryScreen(),
-    DebtsScreen(),
-    GcashScreen(),
-    SettingsScreen(),
-  ];
+  // Keep POS mounted so cashier cart never resets; mount other tabs lazily to save RAM.
+  static const Widget _posScreen = PosDashboardScreen(isEmbeddedInNav: true);
+
+  Widget _buildActiveSecondaryScreen() {
+    switch (_currentIndex) {
+      case 1:
+        return const InventoryScreen();
+      case 2:
+        return const DebtsScreen();
+      case 3:
+        return const GcashScreen();
+      case 4:
+        return const SettingsScreen();
+      default:
+        return const SizedBox.shrink();
+    }
+  }
+
+  Widget _buildBody() {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Offstage(
+          offstage: _currentIndex != 0,
+          child: TickerMode(
+            enabled: _currentIndex == 0,
+            child: _posScreen,
+          ),
+        ),
+        if (_currentIndex != 0)
+          Positioned.fill(
+            child: _buildActiveSecondaryScreen(),
+          ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -196,10 +225,7 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
               ),
             ),
             Expanded(
-              child: IndexedStack(
-                index: _currentIndex,
-                children: _screens,
-              ),
+              child: _buildBody(),
             ),
           ],
         ),
@@ -207,44 +233,50 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
     }
 
     return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _screens,
-      ),
-      bottomNavigationBar: FrostSurface(
-        border: Border(top: BorderSide(color: borderColor, width: 1.0)),
-        child: NavigationBar(
-          height: 66,
-          selectedIndex: _currentIndex,
-          onDestinationSelected: (index) => setState(() => _currentIndex = index),
-          destinations: [
-            NavigationDestination(
-              icon: const Icon(Icons.point_of_sale_outlined),
-              selectedIcon: const Icon(Icons.point_of_sale_rounded, color: AppColors.primary),
-              label: tr.navPos,
+      body: _buildBody(),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+          child: FrostSurface(
+            borderRadius: BorderRadius.circular(22),
+            child: NavigationBar(
+              height: 58,
+              selectedIndex: _currentIndex,
+              onDestinationSelected: (index) => setState(() => _currentIndex = index),
+              destinations: [
+                NavigationDestination(
+                  icon: const Icon(Icons.point_of_sale_outlined, size: 20),
+                  selectedIcon: const Icon(Icons.point_of_sale_rounded, size: 20, color: AppColors.primary),
+                  label: tr.navPos,
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.inventory_2_outlined, size: 20),
+                  selectedIcon: const Icon(Icons.inventory_2_rounded, size: 20, color: AppColors.primary),
+                  label: tr.navInventory,
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.menu_book_outlined, size: 20),
+                  selectedIcon: const Icon(Icons.menu_book_rounded, size: 20, color: AppColors.primary),
+                  label: tr.navDebts,
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.account_balance_wallet_outlined, size: 20),
+                  selectedIcon: const Icon(
+                    Icons.account_balance_wallet_rounded,
+                    size: 20,
+                    color: AppColors.primary,
+                  ),
+                  label: tr.navGcash,
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.settings_outlined, size: 20),
+                  selectedIcon: const Icon(Icons.settings_rounded, size: 20, color: AppColors.primary),
+                  label: tr.navSettings,
+                ),
+              ],
             ),
-            NavigationDestination(
-              icon: const Icon(Icons.inventory_2_outlined),
-              selectedIcon: const Icon(Icons.inventory_2_rounded, color: AppColors.primary),
-              label: tr.navInventory,
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.menu_book_outlined),
-              selectedIcon: const Icon(Icons.menu_book_rounded, color: AppColors.primary),
-              label: tr.navDebts,
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.account_balance_wallet_outlined),
-              selectedIcon:
-                  const Icon(Icons.account_balance_wallet_rounded, color: AppColors.primary),
-              label: tr.navGcash,
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.settings_outlined),
-              selectedIcon: const Icon(Icons.settings_rounded, color: AppColors.primary),
-              label: tr.navSettings,
-            ),
-          ],
+          ),
         ),
       ),
     );
