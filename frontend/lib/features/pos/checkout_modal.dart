@@ -20,6 +20,9 @@ Future<void> showPosCheckoutModal({
 }) async {
   double tendered = totalPrice > 0 ? totalPrice : 100.0;
   String paymentMethod = 'CASH'; // 'CASH', 'GCASH', or 'UTANG'
+  final tenderController = TextEditingController(
+    text: tendered.toStringAsFixed(tendered % 1 == 0 ? 0 : 2),
+  );
   final gcashRefController = TextEditingController();
   final customerNameController = TextEditingController();
   final customerPhoneController = TextEditingController();
@@ -187,24 +190,69 @@ Future<void> showPosCheckoutModal({
                             runSpacing: 8,
                             children: [
                               _buildQuickBillChip(tr.exactBill, totalPrice, tendered, (val) {
-                                setModalState(() => tendered = val);
+                                setModalState(() {
+                                  tendered = val;
+                                  tenderController.text =
+                                      val.toStringAsFixed(val % 1 == 0 ? 0 : 2);
+                                });
+                              }),
+                              _buildQuickBillChip('₱20', 20.0, tendered, (val) {
+                                setModalState(() {
+                                  tendered = val;
+                                  tenderController.text = '20';
+                                });
                               }),
                               _buildQuickBillChip('₱50', 50.0, tendered, (val) {
-                                setModalState(() => tendered = val);
+                                setModalState(() {
+                                  tendered = val;
+                                  tenderController.text = '50';
+                                });
                               }),
                               _buildQuickBillChip('₱100', 100.0, tendered, (val) {
-                                setModalState(() => tendered = val);
+                                setModalState(() {
+                                  tendered = val;
+                                  tenderController.text = '100';
+                                });
                               }),
                               _buildQuickBillChip('₱200', 200.0, tendered, (val) {
-                                setModalState(() => tendered = val);
+                                setModalState(() {
+                                  tendered = val;
+                                  tenderController.text = '200';
+                                });
                               }),
                               _buildQuickBillChip('₱500', 500.0, tendered, (val) {
-                                setModalState(() => tendered = val);
+                                setModalState(() {
+                                  tendered = val;
+                                  tenderController.text = '500';
+                                });
                               }),
                               _buildQuickBillChip('₱1,000', 1000.0, tendered, (val) {
-                                setModalState(() => tendered = val);
+                                setModalState(() {
+                                  tendered = val;
+                                  tenderController.text = '1000';
+                                });
                               }),
                             ],
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: tenderController,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            decoration: InputDecoration(
+                              isDense: true,
+                              prefixText: '₱ ',
+                              labelText: tr.isTaglish
+                                  ? 'Custom na Bayad (Cash)'
+                                  : 'Custom Cash Received',
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                            ),
+                            onChanged: (raw) {
+                              final parsed = double.tryParse(raw.trim());
+                              setModalState(() => tendered = parsed ?? 0.0);
+                            },
                           ),
                           const SizedBox(height: 16),
                           Container(
