@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:drift/drift.dart' as drift;
+import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/constants/app_colors.dart';
@@ -23,10 +25,22 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
   late TabController _tabController;
   static const _uuid = Uuid();
 
+  final TextEditingController _ledgerSearchCtrl = TextEditingController();
+  String _ledgerQuery = '';
+  String _ledgerTypeFilter = 'ALL'; // 'ALL', 'CASH_IN', 'CASH_OUT', 'STORE_PAYMENT'
+
+  bool get _supportsMobileOcr =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _ledgerSearchCtrl.addListener(() {
+      if (mounted) setState(() => _ledgerQuery = _ledgerSearchCtrl.text.trim().toLowerCase());
+    });
     // Seed default fee brackets if empty
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(databaseProvider).seedDefaultFeeBrackets();
@@ -36,6 +50,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
   @override
   void dispose() {
     _tabController.dispose();
+    _ledgerSearchCtrl.dispose();
     super.dispose();
   }
 
@@ -53,6 +68,11 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
           style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 20),
         ),
         actions: [
+          IconButton(
+            tooltip: tr.isTaglish ? 'I-adjust ang Float' : 'Rebalance Float',
+            icon: const Icon(Icons.tune_rounded),
+            onPressed: () => _showAdjustFloatDialog(context, db, tr),
+          ),
           IconButton(
             tooltip: tr.isTaglish ? 'I-print ang Rate Card (PDF)' : 'Print Rate Card (PDF)',
             icon: const Icon(Icons.print_rounded),
@@ -118,7 +138,13 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                           children: [
                             Expanded(
                               child: ElevatedButton.icon(
-                                onPressed: () => _showTransactionModal(context, db, tr, isCashIn: true),
+                                onPressed: () => _showTransactionModal(
+                                  context,
+                                  db,
+                                  tr,
+                                  isCashIn: true,
+                                  currentBalance: balance,
+                                ),
                                 icon: const Icon(Icons.arrow_upward_rounded, size: 18),
                                 label: Text(
                                   tr.cashInAction,
@@ -135,7 +161,13 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                             const SizedBox(width: 8),
                             Expanded(
                               child: ElevatedButton.icon(
-                                onPressed: () => _showTransactionModal(context, db, tr, isCashIn: false),
+                                onPressed: () => _showTransactionModal(
+                                  context,
+                                  db,
+                                  tr,
+                                  isCashIn: false,
+                                  currentBalance: balance,
+                                ),
                                 icon: const Icon(Icons.arrow_downward_rounded, size: 18),
                                 label: Text(
                                   tr.cashOutAction,
@@ -203,126 +235,225 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
     return StreamBuilder<List<GcashTransaction>>(
       stream: db.watchGcashTransactions(),
       builder: (context, snapshot) {
-        final transactions = snapshot.data ?? [];
-        if (transactions.isEmpty) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.history_toggle_off_rounded, size: 48, color: Colors.grey.shade400),
-                const SizedBox(height: 10),
-                Text(
-                  tr.isTaglish ? 'Wala pang naitalang GCash transaction.' : 'No GCash transactions recorded yet.',
-                  style: GoogleFonts.inter(color: Colors.grey.shade600, fontSize: 13),
-                ),
-              ],
-            ),
-          );
-        }
+        final allTransactions = snapshot.data ?? [];
+        final transactions = allTransactions.where((tx) {
+          if (_ledgerTypeFilter != 'ALL' && tx.transactionType != _ledgerTypeFilter) {
+            return false;
+          }
+          if (_ledgerQuery.isNotEmpty) {
+            final matchesRef = (tx.referenceNumber ?? '').toLowerCase().contains(_ledgerQuery);
+            final matchesName = (tx.customerName ?? '').toLowerCase().contains(_ledgerQuery);
+            final matchesPhone = (tx.customerPhone ?? '').toLowerCase().contains(_ledgerQuery);
+            final matchesNotes = (tx.notes ?? '').toLowerCase().contains(_ledgerQuery);
+            if (!matchesRef && !matchesName && !matchesPhone && !matchesNotes) return false;
+          }
+          return true;
+        }).toList();
 
-        return ListView.separated(
-          padding: const EdgeInsets.all(16),
-          itemCount: transactions.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 8),
-          itemBuilder: (context, index) {
-            final tx = transactions[index];
-            final isCashOut = tx.transactionType == 'CASH_OUT';
-            final isStorePayment = tx.transactionType == 'STORE_PAYMENT';
-
-            Color typeColor = Colors.blue.shade600;
-            String typeLabel = 'Cash-In';
-            IconData typeIcon = Icons.arrow_upward_rounded;
-
-            if (isCashOut) {
-              typeColor = AppColors.primary;
-              typeLabel = 'Cash-Out';
-              typeIcon = Icons.arrow_downward_rounded;
-            } else if (isStorePayment) {
-              typeColor = Colors.purple.shade600;
-              typeLabel = 'Store Sale';
-              typeIcon = Icons.shopping_bag_outlined;
-            }
-
-            return Container(
-              padding: const EdgeInsets.all(12),
-              decoration: SoftDecorations.card(context, radius: 12),
-              child: Row(
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: Column(
                 children: [
-                  CircleAvatar(
-                    backgroundColor: typeColor.withAlpha(25),
-                    radius: 20,
-                    child: Icon(typeIcon, color: typeColor, size: 20),
+                  TextField(
+                    controller: _ledgerSearchCtrl,
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                      hintText: tr.isTaglish
+                          ? 'Hanapin ang Ref No., pangalan, o numero...'
+                          : 'Search Ref No., customer name, or phone...',
+                      isDense: true,
+                      suffixIcon: _ledgerQuery.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.clear_rounded, size: 18),
+                              onPressed: () => _ledgerSearchCtrl.clear(),
+                            )
+                          : null,
+                    ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(height: 8),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
                       children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: typeColor.withAlpha(25),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                typeLabel,
-                                style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, color: typeColor),
-                              ),
-                            ),
-                            const Spacer(),
-                            Text(
-                              '₱ ${tx.amount.toStringAsFixed(2)}',
-                              style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.w800),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            if (tx.customerName != null && tx.customerName!.isNotEmpty)
-                              Text(
-                                '${tx.customerName!} • ',
-                                style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600),
-                              ),
-                            if (tx.customerPhone != null && tx.customerPhone!.isNotEmpty)
-                              Text(
-                                tx.customerPhone!,
-                                style: GoogleFonts.inter(fontSize: 11, color: Colors.grey.shade600),
-                              ),
-                            const Spacer(),
-                            if (tx.feeCharged > 0)
-                              Text(
-                                '+₱${tx.feeCharged.toStringAsFixed(2)} Fee',
-                                style: GoogleFonts.outfit(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                          ],
-                        ),
-                        if (tx.referenceNumber != null && tx.referenceNumber!.isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            'Ref: ${tx.referenceNumber!}',
-                            style: GoogleFonts.jetBrainsMono(
-                              fontSize: 10,
-                              color: isLight ? Colors.blue.shade900 : Colors.blue.shade300,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
+                        _buildLedgerFilterChip('ALL', tr.isTaglish ? 'Lahat' : 'All'),
+                        const SizedBox(width: 8),
+                        _buildLedgerFilterChip('CASH_IN', 'Cash-In'),
+                        const SizedBox(width: 8),
+                        _buildLedgerFilterChip('CASH_OUT', 'Cash-Out'),
+                        const SizedBox(width: 8),
+                        _buildLedgerFilterChip('STORE_PAYMENT', 'Store Sale'),
                       ],
                     ),
                   ),
                 ],
               ),
-            );
-          },
+            ),
+            Expanded(
+              child: transactions.isEmpty
+                  ? Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.history_toggle_off_rounded, size: 48, color: Colors.grey.shade400),
+                          const SizedBox(height: 10),
+                          Text(
+                            allTransactions.isEmpty
+                                ? (tr.isTaglish
+                                    ? 'Wala pang naitalang GCash transaction.'
+                                    : 'No GCash transactions recorded yet.')
+                                : (tr.isTaglish
+                                    ? 'Walang tumugmang transaksyon.'
+                                    : 'No matching transactions.'),
+                            style: GoogleFonts.inter(color: Colors.grey.shade600, fontSize: 13),
+                          ),
+                        ],
+                      ),
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: transactions.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                      itemBuilder: (context, index) {
+                        final tx = transactions[index];
+                        final isCashOut = tx.transactionType == 'CASH_OUT';
+                        final isStorePayment = tx.transactionType == 'STORE_PAYMENT';
+
+                        Color typeColor = Colors.blue.shade600;
+                        String typeLabel = 'Cash-In';
+                        IconData typeIcon = Icons.arrow_upward_rounded;
+
+                        if (isCashOut) {
+                          typeColor = AppColors.primary;
+                          typeLabel = 'Cash-Out';
+                          typeIcon = Icons.arrow_downward_rounded;
+                        } else if (isStorePayment) {
+                          typeColor = Colors.purple.shade600;
+                          typeLabel = 'Store Sale';
+                          typeIcon = Icons.shopping_bag_outlined;
+                        }
+
+                        final ts = tx.timestamp;
+                        final timeLabel =
+                            '${ts.month}/${ts.day} ${ts.hour.toString().padLeft(2, '0')}:${ts.minute.toString().padLeft(2, '0')}';
+
+                        return Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: SoftDecorations.card(context, radius: 12),
+                          child: Row(
+                            children: [
+                              CircleAvatar(
+                                backgroundColor: typeColor.withAlpha(25),
+                                radius: 20,
+                                child: Icon(typeIcon, color: typeColor, size: 20),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: typeColor.withAlpha(25),
+                                            borderRadius: BorderRadius.circular(4),
+                                          ),
+                                          child: Text(
+                                            typeLabel,
+                                            style: GoogleFonts.inter(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w700,
+                                              color: typeColor,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          timeLabel,
+                                          style: GoogleFonts.inter(
+                                            fontSize: 10,
+                                            color: Colors.grey.shade600,
+                                          ),
+                                        ),
+                                        const Spacer(),
+                                        Text(
+                                          '₱ ${tx.amount.toStringAsFixed(2)}',
+                                          style: GoogleFonts.outfit(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Row(
+                                      children: [
+                                        if (tx.customerName != null && tx.customerName!.isNotEmpty)
+                                          Text(
+                                            '${tx.customerName!} • ',
+                                            style: GoogleFonts.inter(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        if (tx.customerPhone != null && tx.customerPhone!.isNotEmpty)
+                                          Text(
+                                            tx.customerPhone!,
+                                            style: GoogleFonts.inter(
+                                              fontSize: 11,
+                                              color: Colors.grey.shade600,
+                                            ),
+                                          ),
+                                        const Spacer(),
+                                        if (tx.feeCharged > 0)
+                                          Text(
+                                            '+₱${tx.feeCharged.toStringAsFixed(2)} Fee',
+                                            style: GoogleFonts.outfit(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.primary,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                    if (tx.referenceNumber != null &&
+                                        tx.referenceNumber!.isNotEmpty) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        'Ref: ${tx.referenceNumber!}',
+                                        style: GoogleFonts.jetBrainsMono(
+                                          fontSize: 10,
+                                          color: isLight
+                                              ? Colors.blue.shade900
+                                              : Colors.blue.shade300,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
         );
       },
+    );
+  }
+
+  Widget _buildLedgerFilterChip(String key, String label) {
+    return ChoiceChip(
+      label: Text(label, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600)),
+      selected: _ledgerTypeFilter == key,
+      selectedColor: AppColors.primary.withValues(alpha: 0.18),
+      onSelected: (_) => setState(() => _ledgerTypeFilter = key),
     );
   }
 
@@ -584,14 +715,83 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
   // CASH-IN & CASH-OUT TRANSACTION MODAL
   // --------------------------------------------------------------------------
 
-  void _showTransactionModal(BuildContext context, AppDatabase db, AppStrings tr, {required bool isCashIn}) {
+  void _showAdjustFloatDialog(BuildContext context, AppDatabase db, AppStrings tr) {
+    final amountCtrl = TextEditingController();
+    bool addToGcash = true;
+
+    showDialog<void>(
+      context: context,
+      builder: (dlgCtx) => StatefulBuilder(
+        builder: (dlgCtx, setDialogState) => AlertDialog(
+          title: Text(
+            tr.isTaglish ? 'I-adjust ang GCash / Cash Float' : 'Rebalance GCash / Cash Float',
+            style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 17),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: true, label: Text('Top-up GCash')),
+                  ButtonSegment(value: false, label: Text('Top-up Cash')),
+                ],
+                selected: {addToGcash},
+                onSelectionChanged: (v) => setDialogState(() => addToGcash = v.first),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: amountCtrl,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(
+                  labelText: 'Amount (₱)',
+                  hintText: 'e.g. 2000',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dlgCtx),
+              child: Text(tr.isTaglish ? 'Kanselahin' : 'Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final amt = double.tryParse(amountCtrl.text.trim()) ?? 0.0;
+                if (amt <= 0) return;
+                await db.recordGcash(
+                  transactionType: addToGcash ? 'CASH_OUT' : 'CASH_IN',
+                  amount: amt,
+                  feeCharged: 0.0,
+                  notes: 'Float Rebalance',
+                );
+                await FeedbackHelper.triggerSuccessFeedback();
+                if (dlgCtx.mounted) Navigator.pop(dlgCtx);
+              },
+              child: Text(tr.isTaglish ? 'I-save' : 'Apply'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showTransactionModal(
+    BuildContext context,
+    AppDatabase db,
+    AppStrings tr, {
+    required bool isCashIn,
+    required DualFloatBalance currentBalance,
+  }) {
     final phoneCtrl = TextEditingController();
     final nameCtrl = TextEditingController();
     final amountCtrl = TextEditingController();
+    final feeCtrl = TextEditingController(text: '10.00');
     final refCtrl = TextEditingController();
 
     double calculatedFee = 10.0;
     bool isDuplicateRef = false;
+    bool overrideDuplicate = false;
+    bool deductFeeFromCashOut = false;
 
     showModalBottomSheet(
       context: context,
@@ -604,22 +804,39 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
 
         return StatefulBuilder(
           builder: (sheetContext, setModalState) {
+            final currentAmount = double.tryParse(amountCtrl.text.trim()) ?? 0.0;
+            final lowFloatWarning = isCashIn
+                ? (currentAmount > currentBalance.gcashFloat)
+                : (currentAmount > currentBalance.cashDrawer);
+
             void updateFee(String val) async {
               final amt = double.tryParse(val.trim()) ?? 0.0;
               final fee = await db.calculateGcashFee(amt);
               setModalState(() {
                 calculatedFee = fee;
+                feeCtrl.text = fee.toStringAsFixed(2);
               });
             }
 
             void checkDuplicateRef(String val) async {
               if (val.trim().isEmpty) {
-                setModalState(() => isDuplicateRef = false);
+                setModalState(() {
+                  isDuplicateRef = false;
+                  overrideDuplicate = false;
+                });
                 return;
               }
               final isUsed = await db.isReferenceNumberUsed(val.trim());
-              setModalState(() => isDuplicateRef = isUsed);
+              setModalState(() {
+                isDuplicateRef = isUsed;
+                if (!isUsed) overrideDuplicate = false;
+              });
             }
+
+            final customerCollectCash = currentAmount + calculatedFee;
+            final cashOutHandToCustomer = deductFeeFromCashOut
+                ? (currentAmount - calculatedFee).clamp(0.0, double.infinity)
+                : currentAmount;
 
             return Container(
               padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
@@ -654,7 +871,6 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                       ),
                       const SizedBox(height: 14),
 
-                      // Customer Phone
                       TextField(
                         controller: phoneCtrl,
                         keyboardType: TextInputType.phone,
@@ -665,7 +881,6 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                       ),
                       const SizedBox(height: 10),
 
-                      // Customer Name (Optional)
                       TextField(
                         controller: nameCtrl,
                         decoration: InputDecoration(
@@ -675,7 +890,6 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                       ),
                       const SizedBox(height: 10),
 
-                      // Amount Field
                       TextField(
                         controller: amountCtrl,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -687,7 +901,6 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                       ),
                       const SizedBox(height: 8),
 
-                      // Quick Amount Chips
                       Wrap(
                         spacing: 6,
                         children: [100.0, 300.0, 500.0, 1000.0, 2000.0, 5000.0].map((quickAmt) {
@@ -702,7 +915,6 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                       ),
                       const SizedBox(height: 10),
 
-                      // Reference Number & OCR Scan Button
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -722,8 +934,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                           IconButton.filledTonal(
                             tooltip: tr.isTaglish ? 'I-scan ang Resibo (OCR)' : 'Scan Receipt (OCR)',
                             icon: const Icon(Icons.camera_alt_outlined),
-                            onPressed: () async {
-                              // Simulate or trigger text OCR slotting
+                            onPressed: () {
                               _showOcrScanDialog(sheetContext, (extractedRef, extractedAmt) {
                                 if (extractedRef != null) {
                                   refCtrl.text = extractedRef;
@@ -739,7 +950,36 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                         ],
                       ),
 
-                      // Duplicate Reference Warning (Anti-Scam)
+                      if (lowFloatWarning) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: Colors.amber.shade50,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: Colors.amber.shade400),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(Icons.info_outline_rounded, color: Colors.amber.shade900, size: 18),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  isCashIn
+                                      ? 'Amount exceeds GCash float (₱${currentBalance.gcashFloat.toStringAsFixed(2)}).'
+                                      : 'Amount exceeds Cash Drawer (₱${currentBalance.cashDrawer.toStringAsFixed(2)}).',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 11,
+                                    color: Colors.amber.shade900,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+
                       if (isDuplicateRef) ...[
                         const SizedBox(height: 8),
                         Container(
@@ -749,16 +989,37 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(color: Colors.red.shade300),
                           ),
-                          child: Row(
+                          child: Column(
                             children: [
-                              const Icon(Icons.warning_amber_rounded, color: Colors.red, size: 18),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
+                              Row(
+                                children: [
+                                  const Icon(Icons.warning_amber_rounded, color: Colors.red, size: 18),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      tr.isTaglish
+                                          ? 'Babala: Naitala na ang Reference No. na ito! Baka recycled screenshot.'
+                                          : 'Warning: Duplicate Reference No. detected! Possible recycled screenshot.',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 11,
+                                        color: Colors.red.shade900,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              CheckboxListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                controlAffinity: ListTileControlAffinity.leading,
+                                value: overrideDuplicate,
+                                onChanged: (v) => setModalState(() => overrideDuplicate = v ?? false),
+                                title: Text(
                                   tr.isTaglish
-                                      ? 'Babala: Naitala na ang Reference No. na ito! Baka ito ay recycled screenshot.'
-                                      : 'Warning: This Reference No. was already logged! Potential recycled screenshot.',
-                                  style: GoogleFonts.inter(fontSize: 11, color: Colors.red.shade900, fontWeight: FontWeight.w600),
+                                      ? 'Sigurado akong lehitimo ito (I-override)'
+                                      : 'I verified this receipt is legitimate (override)',
+                                  style: GoogleFonts.inter(fontSize: 11, color: Colors.red.shade900),
                                 ),
                               ),
                             ],
@@ -767,82 +1028,143 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                       ],
                       const SizedBox(height: 12),
 
-                      // Auto-Calculated Fee Card
+                      // Editable Fee + Clear Cash/GCash Breakdown
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: AppColors.primaryLight.withAlpha(200),
+                          color: AppColors.primaryLight.withAlpha(180),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: AppColors.primary.withAlpha(80), width: 1.0),
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        child: Column(
                           children: [
-                            Text(
-                              tr.isTaglish ? 'Awtomatikong Patong (Fee):' : 'Calculated Convenience Fee:',
-                              style: GoogleFonts.inter(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 13,
-                                color: AppColors.primary,
-                              ),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    tr.isTaglish ? 'Patong (Editable Fee):' : 'Convenience Fee (Editable):',
+                                    style: GoogleFonts.inter(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 12,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: 96,
+                                  child: TextField(
+                                    controller: feeCtrl,
+                                    textAlign: TextAlign.right,
+                                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                    style: GoogleFonts.outfit(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 15,
+                                      color: AppColors.primary,
+                                    ),
+                                    decoration: const InputDecoration(
+                                      prefixText: '₱',
+                                      isDense: true,
+                                      contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                    ),
+                                    onChanged: (v) {
+                                      setModalState(() {
+                                        calculatedFee = double.tryParse(v.trim()) ?? 0.0;
+                                      });
+                                    },
+                                  ),
+                                ),
+                              ],
                             ),
-                            Text(
-                              '₱ ${calculatedFee.toStringAsFixed(2)}',
-                              style: GoogleFonts.outfit(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 18,
-                                color: AppColors.primary,
+                            if (!isCashIn)
+                              CheckboxListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                value: deductFeeFromCashOut,
+                                onChanged: (v) =>
+                                    setModalState(() => deductFeeFromCashOut = v ?? false),
+                                title: Text(
+                                  tr.isTaglish
+                                      ? 'Ibawas ang fee sa ibibigay na cash'
+                                      : 'Deduct fee from cash payout',
+                                  style: GoogleFonts.inter(fontSize: 11),
+                                ),
                               ),
-                            ),
+                            if (currentAmount > 0) ...[
+                              const Divider(height: 12),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    isCashIn
+                                        ? (tr.isTaglish ? 'Singilin sa Customer (Cash):' : 'Collect Cash from Customer:')
+                                        : (tr.isTaglish ? 'Ibigay na Cash sa Customer:' : 'Hand Out Cash to Customer:'),
+                                    style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700),
+                                  ),
+                                  Text(
+                                    '₱ ${(isCashIn ? customerCollectCash : cashOutHandToCustomer).toStringAsFixed(2)}',
+                                    style: GoogleFonts.outfit(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ],
                         ),
                       ),
                       const SizedBox(height: 18),
 
-                      // Submit Button
                       ElevatedButton(
-                        onPressed: () async {
-                          final amt = double.tryParse(amountCtrl.text.trim()) ?? 0.0;
-                          if (amt <= 0) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(tr.isTaglish ? 'Maglagay ng wastong halaga!' : 'Please enter a valid amount!'),
-                                backgroundColor: Colors.redAccent,
-                              ),
-                            );
-                            return;
-                          }
+                        onPressed: (isDuplicateRef && !overrideDuplicate)
+                            ? null
+                            : () async {
+                                final amt = double.tryParse(amountCtrl.text.trim()) ?? 0.0;
+                                if (amt <= 0) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        tr.isTaglish
+                                            ? 'Maglagay ng wastong halaga!'
+                                            : 'Please enter a valid amount!',
+                                      ),
+                                      backgroundColor: Colors.redAccent,
+                                    ),
+                                  );
+                                  return;
+                                }
 
-                          final txType = isCashIn ? 'CASH_IN' : 'CASH_OUT';
-                          final phone = phoneCtrl.text.trim();
-                          final name = nameCtrl.text.trim();
-                          final refNo = refCtrl.text.trim();
+                                final txType = isCashIn ? 'CASH_IN' : 'CASH_OUT';
+                                final phone = phoneCtrl.text.trim();
+                                final name = nameCtrl.text.trim();
+                                final refNo = refCtrl.text.trim();
 
-                          await db.recordGcash(
-                            transactionType: txType,
-                            amount: amt,
-                            feeCharged: calculatedFee,
-                            referenceNumber: refNo.isEmpty ? null : refNo,
-                            customerName: name.isEmpty ? null : name,
-                            customerPhone: phone.isEmpty ? null : phone,
-                          );
+                                await db.recordGcash(
+                                  transactionType: txType,
+                                  amount: amt,
+                                  feeCharged: calculatedFee,
+                                  referenceNumber: refNo.isEmpty ? null : refNo,
+                                  customerName: name.isEmpty ? null : name,
+                                  customerPhone: phone.isEmpty ? null : phone,
+                                );
 
-                          await FeedbackHelper.triggerSuccessFeedback();
+                                await FeedbackHelper.triggerSuccessFeedback();
 
-                          if (context.mounted) {
-                            Navigator.pop(ctx);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  tr.isTaglish
-                                      ? '✅ ${isCashIn ? "Cash-In" : "Cash-Out"} naitala! (+₱${calculatedFee.toStringAsFixed(2)} tubo)'
-                                      : '✅ ${isCashIn ? "Cash-In" : "Cash-Out"} logged! (+₱${calculatedFee.toStringAsFixed(2)} fee)',
-                                ),
-                                backgroundColor: AppColors.primary,
-                              ),
-                            );
-                          }
-                        },
+                                if (context.mounted) {
+                                  Navigator.pop(ctx);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        tr.isTaglish
+                                            ? '${isCashIn ? "Cash-In" : "Cash-Out"} naitala! (+₱${calculatedFee.toStringAsFixed(2)} tubo)'
+                                            : '${isCashIn ? "Cash-In" : "Cash-Out"} logged! (+₱${calculatedFee.toStringAsFixed(2)} fee)',
+                                      ),
+                                      backgroundColor: AppColors.primary,
+                                    ),
+                                  );
+                                }
+                              },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: isCashIn ? Colors.blue.shade600 : AppColors.primary,
                           foregroundColor: Colors.white,
@@ -872,6 +1194,16 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
   void _showOcrScanDialog(BuildContext context, Function(String? ref, double? amt) onExtracted) {
     final tr = ref.read(stringsProvider);
     final pasteCtrl = TextEditingController();
+    final picker = ImagePicker();
+
+    Future<void> pickAndScan(BuildContext dlgCtx, ImageSource source) async {
+      final picked = await picker.pickImage(source: source, imageQuality: 90);
+      if (picked == null) return;
+      final result = await GcashReceiptOcrService.processReceiptImage(picked.path);
+      if (!dlgCtx.mounted) return;
+      Navigator.pop(dlgCtx);
+      onExtracted(result.referenceNumber, result.amount);
+    }
 
     showDialog(
       context: context,
@@ -890,18 +1222,40 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (_supportsMobileOcr) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () => pickAndScan(dlgCtx, ImageSource.camera),
+                      icon: const Icon(Icons.camera_alt_rounded, size: 16),
+                      label: const Text('Camera OCR'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => pickAndScan(dlgCtx, ImageSource.gallery),
+                      icon: const Icon(Icons.photo_library_outlined, size: 16),
+                      label: const Text('Screenshot'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
             Text(
               tr.isTaglish
-                  ? 'I-paste ang SMS resibo o text mula sa screenshot ng GCash. Awtomatikong kukunin ang 13-digit Reference No. at halaga.'
-                  : 'Paste GCash SMS receipt or screenshot text. Automatically extracts 13-digit Reference No. and amount.',
+                  ? 'O i-paste ang SMS resibo ng GCash para kunin ang 13-digit Reference No. at halaga.'
+                  : 'Or paste GCash SMS receipt text to extract 13-digit Reference No. and amount.',
               style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade600),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             TextField(
               controller: pasteCtrl,
               maxLines: 4,
               decoration: const InputDecoration(
-                hintText: 'Halimbawa: You have received PHP 500.00 of GCash from... Ref. No. 1002 481 029412',
+                hintText: 'e.g. You have received PHP 500.00 of GCash... Ref. No. 1002 481 029412',
               ),
             ),
           ],
@@ -913,8 +1267,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
           ),
           ElevatedButton(
             onPressed: () {
-              final text = pasteCtrl.text;
-              final result = GcashReceiptOcrService.parseRawText(text);
+              final result = GcashReceiptOcrService.parseRawText(pasteCtrl.text);
               Navigator.pop(dlgCtx);
               onExtracted(result.referenceNumber, result.amount);
             },
