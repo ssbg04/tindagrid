@@ -32,6 +32,7 @@ class PosDashboardScreen extends ConsumerStatefulWidget {
 class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
   final List<CartItem> _cart = [];
   bool _hideProfit = false;
+  bool _isMobileCartExpanded = false;
 
   late final BarcodeKeyboardListener _hardwareKeyboardListener;
   final CompanionScannerService _companionService = CompanionScannerService();
@@ -111,6 +112,44 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
 
   int get _totalItems => _cart.fold(0, (sum, item) => sum + item.quantity);
 
+  Map<String, int> get _cartQuantityMap => {
+        for (final item in _cart) item.name: item.quantity,
+      };
+
+  void _showPosToast(
+    String message, {
+    Color? backgroundColor,
+    SnackBarAction? action,
+    Duration duration = const Duration(milliseconds: 1400),
+  }) {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: backgroundColor,
+        action: action,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        duration: duration,
+      ),
+    );
+  }
+
+  void _decrementTingiItem(String name) {
+    final index = _cart.indexWhere((item) => item.name == name);
+    if (index < 0) return;
+    setState(() {
+      if (_cart[index].quantity > 1) {
+        _cart[index].quantity -= 1;
+      } else {
+        _cart.removeAt(index);
+        if (_cart.isEmpty) _isMobileCartExpanded = false;
+      }
+    });
+  }
+
   void _addTingiItem(
     String name,
     double price,
@@ -152,23 +191,24 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
         )
         .toList();
 
-    setState(() => _cart.clear());
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(tr.isTaglish ? 'Na-clear ang kart.' : 'Cart cleared.'),
-        action: SnackBarAction(
-          label: tr.isTaglish ? 'Ibalik' : 'Undo',
-          onPressed: () {
-            if (mounted) {
-              setState(() {
-                _cart
-                  ..clear()
-                  ..addAll(backup);
-              });
-            }
-          },
-        ),
-        duration: const Duration(seconds: 3),
+    setState(() {
+      _cart.clear();
+      _isMobileCartExpanded = false;
+    });
+    _showPosToast(
+      tr.isTaglish ? 'Na-clear ang kart.' : 'Cart cleared.',
+      duration: const Duration(milliseconds: 2400),
+      action: SnackBarAction(
+        label: tr.isTaglish ? 'Ibalik' : 'Undo',
+        onPressed: () {
+          if (mounted) {
+            setState(() {
+              _cart
+                ..clear()
+                ..addAll(backup);
+            });
+          }
+        },
       ),
     );
   }
@@ -192,16 +232,11 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
       await FeedbackHelper.triggerSuccessFeedback();
       final label = '+1 ${product.name} • ₱${product.sellingPrice.toStringAsFixed(2)}';
       if (mounted && showSnackBar) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              tr.isTaglish
-                  ? 'Naidagdag sa Kart: ${product.name} (₱${product.sellingPrice.toStringAsFixed(2)})'
-                  : 'Added to Cart: ${product.name} (₱${product.sellingPrice.toStringAsFixed(2)})',
-            ),
-            backgroundColor: AppColors.primary,
-            duration: const Duration(seconds: 2),
-          ),
+        _showPosToast(
+          tr.isTaglish
+              ? 'Naidagdag sa Kart: ${product.name} (₱${product.sellingPrice.toStringAsFixed(2)})'
+              : 'Added to Cart: ${product.name} (₱${product.sellingPrice.toStringAsFixed(2)})',
+          backgroundColor: AppColors.success,
         );
       }
       return label;
@@ -225,16 +260,12 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                 costPrice: newProduct.costPrice,
               );
               if (mounted && showSnackBar) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      tr.isTaglish
-                          ? 'Narehistro at naidagdag sa Kart: ${newProduct.name}'
-                          : 'Registered & added to Cart: ${newProduct.name}',
-                    ),
-                    backgroundColor: AppColors.primary,
-                    duration: const Duration(seconds: 3),
-                  ),
+                _showPosToast(
+                  tr.isTaglish
+                      ? 'Narehistro at naidagdag sa Kart: ${newProduct.name}'
+                      : 'Registered & added to Cart: ${newProduct.name}',
+                  backgroundColor: AppColors.success,
+                  duration: const Duration(milliseconds: 2000),
                 );
               }
             },
@@ -297,7 +328,10 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
       totalProfit: _totalProfit,
       onCompleted: () {
         if (mounted) {
-          setState(() => _cart.clear());
+          setState(() {
+            _cart.clear();
+            _isMobileCartExpanded = false;
+          });
         }
       },
     );
@@ -460,28 +494,40 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
   }
 
   Widget _buildMobileLayout(AppStrings tr, Color borderColor) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildTodaySummaryStrip(tr, borderColor),
-          const SizedBox(height: 12),
-          _buildSearchBar(tr),
-          if (_matchedPlu != null || _predictiveSearchResults.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            _buildPredictiveSuggestions(tr),
-          ],
-          const SizedBox(height: 18),
-          TingiVisualGrid(
-            isTaglish: tr.isTaglish,
-            onAddTingi: (name, price, qty) => _addTingiItem(name, price, qty),
+    return Stack(
+      children: [
+        SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildTodaySummaryStrip(tr, borderColor),
+              const SizedBox(height: 12),
+              _buildSearchBar(tr),
+              if (_matchedPlu != null || _predictiveSearchResults.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                _buildPredictiveSuggestions(tr),
+              ],
+              const SizedBox(height: 18),
+              TingiVisualGrid(
+                isTaglish: tr.isTaglish,
+                cartQuantities: _cartQuantityMap,
+                onAddTingi: (name, price, qty) => _addTingiItem(name, price, qty),
+                onDecrementTingi: _decrementTingiItem,
+              ),
+              SizedBox(height: _cart.isEmpty ? 16 : 24),
+            ],
           ),
-          const SizedBox(height: 22),
-          _buildRecentCartList(tr),
-          SizedBox(height: _cart.isEmpty ? 16 : 84),
-        ],
-      ),
+        ),
+        if (_isMobileCartExpanded && _cart.isNotEmpty)
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() => _isMobileCartExpanded = false),
+              child: ColoredBox(color: Colors.black.withAlpha(75)),
+            ),
+          ),
+      ],
     );
   }
 
@@ -514,7 +560,9 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                     SizedBox(height: isShort ? 12 : 20),
                     TingiVisualGrid(
                       isTaglish: tr.isTaglish,
+                      cartQuantities: _cartQuantityMap,
                       onAddTingi: (name, price, qty) => _addTingiItem(name, price, qty),
+                      onDecrementTingi: _decrementTingiItem,
                     ),
                   ],
                 ),
@@ -852,45 +900,6 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
     );
   }
 
-  Widget _buildRecentCartList(AppStrings tr) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(
-              child: Text(
-                tr.recentCartTitle,
-                style: AppTheme.heading(fontSize: 14, fontWeight: FontWeight.w700),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            if (_cart.isNotEmpty)
-              TextButton(
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                onPressed: () => _clearCartWithUndo(tr),
-                child: Text(
-                  tr.isTaglish ? 'Clear' : 'Clear',
-                  style: AppTheme.body(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.alert,
-                  ),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        _buildCartItemsList(tr),
-      ],
-    );
-  }
-
   Widget _buildCartItemsList([AppStrings? tr, bool isScrollable = false]) {
     if (_cart.isEmpty) {
       return Center(
@@ -954,6 +963,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                           item.quantity--;
                         } else {
                           _cart.removeAt(index);
+                          if (_cart.isEmpty) _isMobileCartExpanded = false;
                         }
                       });
                     },
@@ -980,59 +990,166 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
 
   Widget _buildMobileCartBottomBar(AppStrings tr, Color borderColor) {
     if (_cart.isEmpty) return const SizedBox.shrink();
-    final isLight = Theme.of(context).brightness == Brightness.light;
+    final maxDrawerHeight = (MediaQuery.of(context).size.height * 0.42).clamp(180.0, 340.0);
     final itemsSummary = tr.isTaglish
         ? '$_totalItems ${tr.itemsCountLabel} sa ${tr.cartLabel.toLowerCase()}'
         : '$_totalItems ${tr.itemsCountLabel.toLowerCase()} in ${tr.cartLabel.toLowerCase()}';
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: isLight ? AppColors.surfaceLight : AppColors.surfaceDark,
-        border: Border(top: BorderSide(color: borderColor, width: 1.0)),
-        boxShadow: [
-          BoxShadow(
-            color: isLight ? const Color(0x0A0F172A) : const Color(0x28000000),
-            blurRadius: 12,
-            offset: const Offset(0, -3),
-          ),
-        ],
-      ),
+    return FrostSurface(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      border: Border(top: BorderSide(color: borderColor, width: 1.0)),
       child: SafeArea(
-        child: Row(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    itemsSummary,
-                    style: AppTheme.body(fontSize: 11, fontWeight: FontWeight.w600),
+            // Drag / Expand Handle
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() => _isMobileCartExpanded = !_isMobileCartExpanded),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8, bottom: 4),
+                child: Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: borderColor,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
-                  Text(
-                    '₱ ${_totalPrice.toStringAsFixed(2)}',
-                    style: AppTheme.heading(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.primary,
+                ),
+              ),
+            ),
+
+            // Expandable Upwards Cart Drawer
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.bottomCenter,
+              child: _isMobileCartExpanded
+                  ? ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: maxDrawerHeight),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 4, 12, 6),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  tr.liveTicketTitle,
+                                  style: AppTheme.heading(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                TextButton(
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  onPressed: () => _clearCartWithUndo(tr),
+                                  child: Text(
+                                    'Clear',
+                                    style: AppTheme.body(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.alert,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Divider(color: borderColor, height: 1),
+                          Flexible(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+                              child: _buildCartItemsList(tr, true),
+                            ),
+                          ),
+                          Divider(color: borderColor, height: 1),
+                        ],
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+
+            // Pinned Collect / Pay Row
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () =>
+                          setState(() => _isMobileCartExpanded = !_isMobileCartExpanded),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  itemsSummary,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTheme.body(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              AnimatedRotation(
+                                turns: _isMobileCartExpanded ? 0.5 : 0.0,
+                                duration: const Duration(milliseconds: 200),
+                                child: const Icon(
+                                  Icons.keyboard_arrow_up_rounded,
+                                  size: 16,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                          Text(
+                            '₱ ${_totalPrice.toStringAsFixed(2)}',
+                            style: AppTheme.heading(
+                              fontSize: 21,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(46),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: () {
+                        setState(() => _isMobileCartExpanded = false);
+                        _showCheckoutDialog(tr);
+                      },
+                      child: Text(
+                        tr.checkoutButton,
+                        style: AppTheme.heading(fontSize: 14, fontWeight: FontWeight.w700),
+                      ),
                     ),
                   ),
                 ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(46),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                onPressed: () => _showCheckoutDialog(tr),
-                child: Text(
-                  tr.checkoutButton,
-                  style: AppTheme.heading(fontSize: 14, fontWeight: FontWeight.w700),
-                ),
               ),
             ),
           ],

@@ -23,11 +23,15 @@ class TingiItemData {
 
 class TingiVisualGrid extends ConsumerStatefulWidget {
   final void Function(String name, double price, int quantity) onAddTingi;
+  final void Function(String name)? onDecrementTingi;
+  final Map<String, int> cartQuantities;
   final bool isTaglish;
 
   const TingiVisualGrid({
     super.key,
     required this.onAddTingi,
+    this.onDecrementTingi,
+    this.cartQuantities = const {},
     this.isTaglish = true,
   });
 
@@ -322,42 +326,91 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
                 }
 
                 final item = displayItems[index];
+                final qtyInCart = widget.cartQuantities[item.name] ?? 0;
 
                 return Container(
-                  decoration: SoftDecorations.card(context, radius: 14),
+                  decoration: SoftDecorations.card(
+                    context,
+                    radius: 14,
+                    borderColor: qtyInCart > 0
+                        ? AppColors.primary.withValues(alpha: 0.65)
+                        : null,
+                  ),
                   child: Material(
                     color: Colors.transparent,
                     child: InkWell(
                       borderRadius: BorderRadius.circular(14),
                       onTap: () {
-                        widget.onAddTingi(item.name, item.price, _selectedMultiplier);
+                        final qty = _selectedMultiplier;
+                        widget.onAddTingi(item.name, item.price, qty);
                         FeedbackHelper.triggerSuccessFeedback();
+                        if (_selectedMultiplier != 1) {
+                          setState(() => _selectedMultiplier = 1);
+                        }
                       },
-                      child: Padding(
-                        padding: EdgeInsets.all(isShortLandscape ? 6 : 8),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(item.emoji, style: TextStyle(fontSize: isShortLandscape ? 22 : 26)),
-                            const SizedBox(height: 4),
-                            Text(
-                              item.name,
-                              style: AppTheme.body(fontWeight: FontWeight.w600, fontSize: isShortLandscape ? 11 : 12),
-                              textAlign: TextAlign.center,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '₱ ${item.price.toStringAsFixed(item.price % 1 == 0 ? 0 : 2)}',
-                              style: AppTheme.heading(
-                                color: AppColors.primary,
-                                fontWeight: FontWeight.w800,
-                                fontSize: isShortLandscape ? 12 : 13,
+                      onLongPress: qtyInCart > 0 && widget.onDecrementTingi != null
+                          ? () {
+                              widget.onDecrementTingi!(item.name);
+                              FeedbackHelper.triggerSuccessFeedback();
+                            }
+                          : null,
+                      child: Stack(
+                        children: [
+                          Center(
+                            child: Padding(
+                              padding: EdgeInsets.all(isShortLandscape ? 6 : 8),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    item.emoji,
+                                    style: TextStyle(fontSize: isShortLandscape ? 22 : 26),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    item.name,
+                                    style: AppTheme.body(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: isShortLandscape ? 11 : 12,
+                                    ),
+                                    textAlign: TextAlign.center,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '₱ ${item.price.toStringAsFixed(item.price % 1 == 0 ? 0 : 2)}',
+                                    style: AppTheme.heading(
+                                      color: AppColors.primary,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: isShortLandscape ? 12 : 13,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                          if (qtyInCart > 0)
+                            Positioned(
+                              top: 6,
+                              right: 6,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  'x$qtyInCart',
+                                  style: AppTheme.heading(
+                                    color: Colors.white,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ),
