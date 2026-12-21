@@ -58,6 +58,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
   void initState() {
     super.initState();
     _hardwareKeyboardListener = BarcodeKeyboardListener(
+      shouldIgnore: () => !mounted || !(ModalRoute.of(context)?.isCurrent ?? true),
       onBarcodeScanned: (barcode) {
         final tr = AppStrings(ref.read(languageProvider));
         _handleBarcodeDetected(barcode, tr);
@@ -172,7 +173,11 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
     );
   }
 
-  Future<void> _handleBarcodeDetected(String scannedCode, AppStrings tr) async {
+  Future<String?> _handleBarcodeDetected(
+    String scannedCode,
+    AppStrings tr, {
+    bool showSnackBar = true,
+  }) async {
     final db = ref.read(databaseProvider);
     final product = await db.getProductByBarcode(scannedCode);
 
@@ -185,7 +190,8 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
         costPrice: product.costPrice,
       );
       await FeedbackHelper.triggerSuccessFeedback();
-      if (mounted) {
+      final label = '+1 ${product.name} • ₱${product.sellingPrice.toStringAsFixed(2)}';
+      if (mounted && showSnackBar) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -198,12 +204,13 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
           ),
         );
       }
+      return label;
     } else {
       await FeedbackHelper.triggerFailureFeedback();
       final catalogMatch = await _catalogClient.lookupBarcode(scannedCode);
 
       if (mounted) {
-        showDialog(
+        await showDialog<void>(
           context: context,
           builder: (_) => QuickAddProductDialog(
             barcode: scannedCode,
@@ -217,7 +224,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                 productId: newProduct.id,
                 costPrice: newProduct.costPrice,
               );
-              if (mounted) {
+              if (mounted && showSnackBar) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
@@ -234,6 +241,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
           ),
         );
       }
+      return tr.isTaglish ? 'Bagong barcode: $scannedCode' : 'New barcode: $scannedCode';
     }
   }
 
@@ -244,7 +252,12 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
     }
 
     final scannedCode = await Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => const BarcodeScannerScreen()),
+      MaterialPageRoute(
+        builder: (_) => BarcodeScannerScreen(
+          initialContinuousMode: true,
+          onBarcodeScanned: (code) => _handleBarcodeDetected(code, tr, showSnackBar: false),
+        ),
+      ),
     );
 
     if (scannedCode != null && mounted) {

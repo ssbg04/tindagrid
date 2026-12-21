@@ -42,7 +42,93 @@ class TindaGridApp extends ConsumerWidget {
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: themeMode,
+      builder: (context, child) => _GlobalUnfocusWrapper(
+        child: child ?? const SizedBox.shrink(),
+      ),
       home: const MainNavigationShell(),
+    );
+  }
+}
+
+/// Global Android/Mobile focus manager:
+/// 1. Tapping anywhere outside the active TextField immediately unfocuses & hides cursor.
+/// 2. Dismissing soft keyboard (Android Back) or pressing Back while editing unfocuses cursor.
+class _GlobalUnfocusWrapper extends StatefulWidget {
+  final Widget child;
+
+  const _GlobalUnfocusWrapper({required this.child});
+
+  @override
+  State<_GlobalUnfocusWrapper> createState() => _GlobalUnfocusWrapperState();
+}
+
+class _GlobalUnfocusWrapperState extends State<_GlobalUnfocusWrapper>
+    with WidgetsBindingObserver {
+  double _lastBottomInset = 0.0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  bool _hasEditableFocus() {
+    final focus = FocusManager.instance.primaryFocus;
+    if (focus == null || focus.context == null) return false;
+    final widget = focus.context!.widget;
+    if (widget is EditableText) return true;
+    return focus.context!.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
+  @override
+  void didChangeMetrics() {
+    final views = WidgetsBinding.instance.platformDispatcher.views;
+    if (views.isEmpty) return;
+    final bottomInset = views.first.viewInsets.bottom;
+    if (_lastBottomInset > 0 && bottomInset == 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        FocusManager.instance.primaryFocus?.unfocus();
+      });
+    }
+    _lastBottomInset = bottomInset;
+  }
+
+  @override
+  Future<bool> didPopRoute() async {
+    if (_hasEditableFocus()) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      return true;
+    }
+    return false;
+  }
+
+  void _handlePointerDown(PointerDownEvent event) {
+    final focus = FocusManager.instance.primaryFocus;
+    if (focus == null || focus.context == null) return;
+
+    final renderObject = focus.context!.findRenderObject();
+    if (renderObject is RenderBox && renderObject.attached && renderObject.hasSize) {
+      final bounds = renderObject.localToGlobal(Offset.zero) & renderObject.size;
+      if (bounds.contains(event.position)) {
+        return;
+      }
+    }
+
+    focus.unfocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: _handlePointerDown,
+      child: widget.child,
     );
   }
 }
@@ -164,61 +250,31 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
                 ),
                 destinations: [
                   NavigationRailDestination(
-                    icon: Tooltip(
-                      message: tr.navPos,
-                      child: const Icon(Icons.point_of_sale_outlined),
-                    ),
-                    selectedIcon: Tooltip(
-                      message: tr.navPos,
-                      child: const Icon(Icons.point_of_sale_rounded, color: AppColors.primary),
-                    ),
+                    icon: const Icon(Icons.point_of_sale_outlined),
+                    selectedIcon: const Icon(Icons.point_of_sale_rounded, color: AppColors.primary),
                     label: Text(tr.navPos, style: railLabelStyle),
                   ),
                   NavigationRailDestination(
-                    icon: Tooltip(
-                      message: tr.navInventory,
-                      child: const Icon(Icons.inventory_2_outlined),
-                    ),
-                    selectedIcon: Tooltip(
-                      message: tr.navInventory,
-                      child: const Icon(Icons.inventory_2_rounded, color: AppColors.primary),
-                    ),
+                    icon: const Icon(Icons.inventory_2_outlined),
+                    selectedIcon: const Icon(Icons.inventory_2_rounded, color: AppColors.primary),
                     label: Text(tr.navInventory, style: railLabelStyle),
                   ),
                   NavigationRailDestination(
-                    icon: Tooltip(
-                      message: tr.navDebts,
-                      child: const Icon(Icons.menu_book_outlined),
-                    ),
-                    selectedIcon: Tooltip(
-                      message: tr.navDebts,
-                      child: const Icon(Icons.menu_book_rounded, color: AppColors.primary),
-                    ),
+                    icon: const Icon(Icons.menu_book_outlined),
+                    selectedIcon: const Icon(Icons.menu_book_rounded, color: AppColors.primary),
                     label: Text(tr.navDebts, style: railLabelStyle),
                   ),
                   NavigationRailDestination(
-                    icon: Tooltip(
-                      message: tr.navGcash,
-                      child: const Icon(Icons.account_balance_wallet_outlined),
-                    ),
-                    selectedIcon: Tooltip(
-                      message: tr.navGcash,
-                      child: const Icon(
-                        Icons.account_balance_wallet_rounded,
-                        color: AppColors.primary,
-                      ),
+                    icon: const Icon(Icons.account_balance_wallet_outlined),
+                    selectedIcon: const Icon(
+                      Icons.account_balance_wallet_rounded,
+                      color: AppColors.primary,
                     ),
                     label: Text(tr.navGcash, style: railLabelStyle),
                   ),
                   NavigationRailDestination(
-                    icon: Tooltip(
-                      message: tr.navSettings,
-                      child: const Icon(Icons.settings_outlined),
-                    ),
-                    selectedIcon: Tooltip(
-                      message: tr.navSettings,
-                      child: const Icon(Icons.settings_rounded, color: AppColors.primary),
-                    ),
+                    icon: const Icon(Icons.settings_outlined),
+                    selectedIcon: const Icon(Icons.settings_rounded, color: AppColors.primary),
                     label: Text(tr.navSettings, style: railLabelStyle),
                   ),
                 ],

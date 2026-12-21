@@ -8,6 +8,7 @@ class BarcodeKeyboardListener {
   final BarcodeScanCallback onBarcodeScanned;
   final int maxInterKeyDelayMs;
   final int minBarcodeLength;
+  final bool Function()? shouldIgnore;
 
   final StringBuffer _buffer = StringBuffer();
   DateTime _lastKeystrokeTime = DateTime.fromMillisecondsSinceEpoch(0);
@@ -16,8 +17,9 @@ class BarcodeKeyboardListener {
 
   BarcodeKeyboardListener({
     required this.onBarcodeScanned,
-    this.maxInterKeyDelayMs = 250,
+    this.maxInterKeyDelayMs = 80,
     this.minBarcodeLength = 3,
+    this.shouldIgnore,
   });
 
   /// Start listening for hardware scanner key events
@@ -37,6 +39,11 @@ class BarcodeKeyboardListener {
 
   bool _handleKeyEvent(KeyEvent event) {
     if (event is! KeyDownEvent) {
+      return false;
+    }
+
+    if (shouldIgnore != null && shouldIgnore!()) {
+      _buffer.clear();
       return false;
     }
 

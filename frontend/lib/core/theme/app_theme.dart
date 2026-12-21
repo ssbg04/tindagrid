@@ -272,6 +272,20 @@ class AppTheme {
         thickness: 1.0,
         space: 1.0,
       ),
+      tooltipTheme: TooltipThemeData(
+        waitDuration: const Duration(milliseconds: 450),
+        showDuration: const Duration(seconds: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: AppColors.textPrimaryLight,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        textStyle: const TextStyle(
+          color: Colors.white,
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
     );
   }
 
@@ -456,6 +470,21 @@ class AppTheme {
         color: AppColors.borderDark,
         thickness: 1.0,
         space: 1.0,
+      ),
+      tooltipTheme: TooltipThemeData(
+        waitDuration: const Duration(milliseconds: 450),
+        showDuration: const Duration(seconds: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceMutedDark,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: AppColors.borderDark),
+        ),
+        textStyle: const TextStyle(
+          color: AppColors.textPrimaryDark,
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+        ),
       ),
     );
   }

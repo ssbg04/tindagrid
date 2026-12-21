@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../../core/theme/app_theme.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/sync/companion_scanner_service.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/frost_surface.dart';
 import '../../core/utils/feedback_helper.dart';
 
 class CompanionScannerDialog extends StatefulWidget {
@@ -75,6 +76,17 @@ class _CompanionScannerDialogState extends State<CompanionScannerDialog> {
     });
   }
 
+  void _pushTestBarcode() {
+    final code = _testBarcodeController.text.trim();
+    if (code.isNotEmpty && _session != null) {
+      widget.service.pushScan(
+        sessionIdOrCode: _session!.sessionId,
+        barcode: code,
+      );
+      _testBarcodeController.clear();
+    }
+  }
+
   @override
   void dispose() {
     _pollTimer?.cancel();
@@ -82,243 +94,286 @@ class _CompanionScannerDialogState extends State<CompanionScannerDialog> {
     super.dispose();
   }
 
+  Widget _buildQrBox(double qrSize) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.borderLight),
+      ),
+      child: QrImageView(
+        data: _session!.pairUrl,
+        version: QrVersions.auto,
+        size: qrSize,
+        eyeStyle: const QrEyeStyle(
+          eyeShape: QrEyeShape.square,
+          color: Color(0xFF0D9488),
+        ),
+        dataModuleStyle: const QrDataModuleStyle(
+          dataModuleShape: QrDataModuleShape.circle,
+          color: Color(0xFF1E293B),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildControlsColumn(bool tr, Color subTextColor) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_session != null) ...[
+          Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.key_rounded, size: 15, color: AppColors.primary),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Code: ${_session!.pairingCode}',
+                    style: AppTheme.heading(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primary,
+                      letterSpacing: 1.0,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: const BoxDecoration(
+                  color: Colors.green,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  tr
+                      ? 'Naka-antabay sa camera ng phone...'
+                      : 'Listening for phone camera scans...',
+                  textAlign: TextAlign.center,
+                  style: AppTheme.body(
+                    fontSize: 12,
+                    color: subTextColor,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ] else ...[
+          Text(
+            tr
+                ? 'Hindi makagawa ng pairing session. Suriin ang koneksyon.'
+                : 'Could not create pairing session. Check your connection.',
+            textAlign: TextAlign.center,
+            style: AppTheme.body(fontSize: 12, color: AppColors.alert),
+          ),
+        ],
+
+        const SizedBox(height: 14),
+        const Divider(height: 1),
+        const SizedBox(height: 12),
+
+        // Test Barcode Push
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _testBarcodeController,
+                decoration: InputDecoration(
+                  hintText: tr ? 'I-test ang barcode...' : 'Test barcode push...',
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onSubmitted: (_) => _pushTestBarcode(),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.tonal(
+              onPressed: _pushTestBarcode,
+              child: Text(tr ? 'I-push' : 'Send'),
+            ),
+          ],
+        ),
+
+        if (_scans.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(
+            tr ? 'Kamakailang Scans (${_scans.length}):' : 'Recent Scans (${_scans.length}):',
+            style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 6),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 88),
+            child: ListView.builder(
+              shrinkWrap: true,
+              itemCount: _scans.length > 3 ? 3 : _scans.length,
+              itemBuilder: (context, i) {
+                final s = _scans[i];
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          s.barcode,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.mono(fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        tr ? 'Pumasok' : 'Added',
+                        style: TextStyle(
+                          color: Colors.green.shade700,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tr = widget.isTaglish;
+    final media = MediaQuery.of(context);
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final subTextColor = isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
+    final isLandscapeCompact =
+        media.orientation == Orientation.landscape && media.size.width >= 560;
+    final maxDialogWidth = isLandscapeCompact ? 620.0 : 420.0;
+    final maxDialogHeight = (media.size.height - media.viewInsets.bottom) * 0.90;
+    final qrSize = isLandscapeCompact
+        ? (media.size.height * 0.36).clamp(120.0, 168.0)
+        : (media.size.width * 0.42).clamp(130.0, 175.0);
 
     return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      elevation: 12,
-      backgroundColor: Theme.of(context).cardColor,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
+        constraints: BoxConstraints(
+          maxWidth: maxDialogWidth,
+          maxHeight: maxDialogHeight > 220 ? maxDialogHeight : 220,
+        ),
+        child: FrostSurface(
+          borderRadius: BorderRadius.circular(22),
+          padding: const EdgeInsets.all(18),
           child: _isLoading
               ? const SizedBox(
-                  height: 240,
+                  height: 200,
                   child: Center(
                     child: CircularProgressIndicator(color: AppColors.primary),
                   ),
                 )
-              : Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Header
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: AppColors.primary.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: const Icon(
-                                Icons.phonelink_ring_rounded,
-                                color: AppColors.primary,
-                                size: 24,
-                              ),
+              : SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Responsive Header
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(12),
                             ),
-                            const SizedBox(width: 12),
-                            Column(
+                            child: const Icon(
+                              Icons.phonelink_ring_rounded,
+                              color: AppColors.primary,
+                              size: 22,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
                                   tr ? 'Smartphone Scanner Gun' : 'Smartphone Companion',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: AppTheme.heading(
-                                    fontSize: 16,
+                                    fontSize: 15,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 Text(
-                                  tr ? 'I-pair ang telepono sa POS' : 'Pair phone camera with web POS',
+                                  tr
+                                      ? 'I-pair ang telepono sa POS'
+                                      : 'Pair phone camera with POS',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: AppTheme.body(
                                     fontSize: 12,
-                                    color: Colors.grey.shade600,
+                                    color: subTextColor,
                                   ),
                                 ),
                               ],
                             ),
-                          ],
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.close_rounded),
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-
-                    // QR Code Box
-                    if (_session != null) ...[
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.06),
-                              blurRadius: 16,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                          border: Border.all(color: Colors.grey.shade200),
-                        ),
-                        child: QrImageView(
-                          data: _session!.pairUrl,
-                          version: QrVersions.auto,
-                          size: 180,
-                          eyeStyle: const QrEyeStyle(
-                            eyeShape: QrEyeShape.square,
-                            color: Color(0xFF0D9488),
                           ),
-                          dataModuleStyle: const QrDataModuleStyle(
-                            dataModuleShape: QrDataModuleShape.circle,
-                            color: Color(0xFF1E293B),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Pairing Code Badge
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(30),
-                          border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.key_rounded, size: 16, color: AppColors.primary),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Code: ${_session!.pairingCode}',
-                              style: AppTheme.heading(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.primary,
-                                letterSpacing: 1.2,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Live Pulse Status
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: const BoxDecoration(
-                              color: Colors.green,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            tr
-                                ? 'Naka-antabay sa camera ng phone...'
-                                : 'Listening for phone camera scans...',
-                            style: AppTheme.body(
-                              fontSize: 12,
-                              color: Colors.grey.shade600,
-                              fontWeight: FontWeight.w500,
-                            ),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.close_rounded),
+                            onPressed: () => Navigator.of(context).pop(),
                           ),
                         ],
                       ),
-                    ],
+                      const SizedBox(height: 16),
 
-                    const SizedBox(height: 16),
-                    const Divider(height: 1),
-                    const SizedBox(height: 12),
-
-                    // Test Barcode Push (For browser dev & simulation without 2nd phone)
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _testBarcodeController,
-                            decoration: InputDecoration(
-                              hintText: tr ? 'I-test ang barcode...' : 'Test barcode push...',
-                              isDense: true,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                            ),
-                            onSubmitted: (code) {
-                              if (code.trim().isNotEmpty && _session != null) {
-                                widget.service.pushScan(
-                                  sessionIdOrCode: _session!.sessionId,
-                                  barcode: code.trim(),
-                                );
-                                _testBarcodeController.clear();
-                              }
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        FilledButton.tonal(
-                          onPressed: () {
-                            final code = _testBarcodeController.text.trim();
-                            if (code.isNotEmpty && _session != null) {
-                              widget.service.pushScan(
-                                sessionIdOrCode: _session!.sessionId,
-                                barcode: code,
-                              );
-                              _testBarcodeController.clear();
-                            }
-                          },
-                          child: Text(tr ? 'I-push' : 'Send'),
-                        ),
+                      if (isLandscapeCompact && _session != null)
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            _buildQrBox(qrSize),
+                            const SizedBox(width: 18),
+                            Expanded(child: _buildControlsColumn(tr, subTextColor)),
+                          ],
+                        )
+                      else ...[
+                        if (_session != null) ...[
+                          Center(child: _buildQrBox(qrSize)),
+                          const SizedBox(height: 14),
+                        ],
+                        _buildControlsColumn(tr, subTextColor),
                       ],
-                    ),
-
-                    if (_scans.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          tr ? 'Kamakailang Scans (${_scans.length}):' : 'Recent Scans (${_scans.length}):',
-                          style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxHeight: 90),
-                        child: ListView.builder(
-                          shrinkWrap: true,
-                          itemCount: _scans.length > 3 ? 3 : _scans.length,
-                          itemBuilder: (context, i) {
-                            final s = _scans[i];
-                            return Container(
-                              margin: const EdgeInsets.only(bottom: 4),
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: Colors.grey.withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text('📦 ${s.barcode}', style: AppTheme.mono(fontSize: 12, fontWeight: FontWeight.w600)),
-                                  Text('✅ Pumasok', style: TextStyle(color: Colors.green.shade700, fontSize: 11)),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                      ),
                     ],
-                  ],
+                  ),
                 ),
         ),
       ),
