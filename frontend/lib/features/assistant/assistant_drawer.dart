@@ -8,6 +8,7 @@ import '../../core/localization/language_provider.dart';
 import '../../core/theme/frost_surface.dart';
 import '../../core/theme/responsive_layout.dart';
 import '../../core/utils/feedback_helper.dart';
+import 'local_llm_service.dart';
 import 'offline_assistant_engine.dart';
 
 class ChatMessage {
@@ -87,6 +88,8 @@ class _AssistantDrawerState extends ConsumerState<AssistantDrawer> {
 
   @override
   void dispose() {
+    ref.read(localLlmProvider.notifier).stopGeneration();
+    ref.read(localLlmProvider.notifier).unloadModel();
     _textController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -118,10 +121,15 @@ class _AssistantDrawerState extends ConsumerState<AssistantDrawer> {
     final db = ref.read(databaseProvider);
     final engine = OfflineAssistantEngine(db: db);
     final response = await engine.ask(clean);
+    final llmState = ref.read(localLlmProvider);
+    final tr = ref.read(stringsProvider);
 
     await FeedbackHelper.triggerSuccessFeedback();
 
-    if (mounted) {
+    if (!mounted) return;
+
+    // Fast path: 0ms deterministic SQLite assistant when optional Qwen 2.5 is OFF
+    if (!llmState.isEnabled || !llmState.isDownloaded || !llmState.isSupported) {
       setState(() {
         _messages.add(
           ChatMessage(
@@ -132,6 +140,61 @@ class _AssistantDrawerState extends ConsumerState<AssistantDrawer> {
         );
         _isLoading = false;
       });
+      _scrollToBottom();
+      return;
+    }
+
+    // Hybrid path: stream Qwen 2.5 0.5B reply grounded on exact SQLite facts
+    final factsBuffer = StringBuffer()
+      ..writeln('${response.title}: ${response.answer}');
+    for (final b in response.bulletPoints.take(8)) {
+      factsBuffer.writeln('- $b');
+    }
+
+    final botIndex = _messages.length;
+    setState(() {
+      _messages.add(
+        ChatMessage(
+          isUser: false,
+          text: '',
+          response: response,
+        ),
+      );
+    });
+
+    final generated = StringBuffer();
+    try {
+      await for (final token in ref.read(localLlmProvider.notifier).generateGroundedReply(
+            userQuery: clean,
+            groundedFacts: factsBuffer.toString(),
+            isTaglish: tr.isTaglish,
+          )) {
+        if (!mounted) break;
+        generated.write(token);
+        setState(() {
+          _messages[botIndex] = ChatMessage(
+            isUser: false,
+            text: generated.toString().trimLeft(),
+            response: response,
+          );
+        });
+        _scrollToBottom();
+      }
+    } catch (_) {
+      // Fallback cleanly to exact deterministic answer if native inference errors
+    }
+
+    if (mounted) {
+      if (generated.toString().trim().isEmpty) {
+        setState(() {
+          _messages[botIndex] = ChatMessage(
+            isUser: false,
+            text: response.answer,
+            response: response,
+          );
+        });
+      }
+      setState(() => _isLoading = false);
       _scrollToBottom();
     }
   }
@@ -211,8 +274,14 @@ class _AssistantDrawerState extends ConsumerState<AssistantDrawer> {
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
-                                '100% OFFLINE',
-                                style: AppTheme.body(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.green.shade700),
+                                ref.watch(localLlmProvider).isEnabled
+                                    ? 'QWEN 2.5 OFFLINE'
+                                    : '100% OFFLINE',
+                                style: AppTheme.body(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.green.shade700,
+                                ),
                               ),
                             ),
                           ],

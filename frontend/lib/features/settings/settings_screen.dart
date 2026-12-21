@@ -14,6 +14,7 @@ import '../../core/sync/sync_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/frost_surface.dart';
 import '../../core/theme/theme_provider.dart';
+import '../assistant/local_llm_service.dart';
 import '../storefront/storefront_settings_card.dart';
 
 
@@ -626,6 +627,10 @@ class SettingsScreen extends ConsumerWidget {
 
           // Public Web Storefront Card (Cloudflare Pages)
           const StorefrontSettingsCard(),
+          const SizedBox(height: 14),
+
+          // Optional On-Device Local AI (Qwen 2.5 0.5B)
+          const _LocalAiSettingsCard(),
           const SizedBox(height: 14),
 
           // Soft UI Security & PIN Card
@@ -1251,6 +1256,194 @@ class _CloudAccountSection extends ConsumerWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _LocalAiSettingsCard extends ConsumerWidget {
+  const _LocalAiSettingsCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tr = ref.watch(stringsProvider);
+    final llm = ref.watch(localLlmProvider);
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
+    final subTextColor =
+        isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
+    final sizeMb = llm.modelSizeBytes > 0
+        ? '${(llm.modelSizeBytes / (1024 * 1024)).toStringAsFixed(0)} MB'
+        : '~400 MB';
+    final downloadedMb = (llm.downloadedBytes / (1024 * 1024)).toStringAsFixed(1);
+    final totalMb = llm.totalBytes > 0
+        ? (llm.totalBytes / (1024 * 1024)).toStringAsFixed(0)
+        : '400';
+
+    final statusLabel = !llm.isSupported
+        ? 'Android Only'
+        : llm.isDownloading
+            ? '${(llm.downloadProgress * 100).toStringAsFixed(0)}%'
+            : llm.isDownloaded
+                ? (llm.isEnabled ? 'Active • $sizeMb' : 'Ready • $sizeMb')
+                : 'Optional';
+
+    final statusColor = !llm.isSupported
+        ? subTextColor
+        : llm.isDownloaded && llm.isEnabled
+            ? AppColors.success
+            : AppColors.primary;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: SoftDecorations.card(context, radius: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.memory_rounded, color: AppColors.primary, size: 22),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Offline Local AI (Qwen 2.5 0.5B)',
+                      style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 15),
+                    ),
+                    Text(
+                      tr.isTaglish
+                          ? 'Opsyonal • Maglo-load lang kapag bukas si TindaBot'
+                          : 'Optional • Loads only while TindaBot is open to save RAM',
+                      style: AppTheme.body(fontSize: 11.5, color: subTextColor),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  statusLabel,
+                  style: AppTheme.heading(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: statusColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (llm.isDownloading) ...[
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: llm.downloadProgress > 0 ? llm.downloadProgress : null,
+                minHeight: 7,
+                backgroundColor: borderColor,
+                color: AppColors.primary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Downloading Qwen 2.5 ($downloadedMb / $totalMb MB)...',
+                  style: AppTheme.body(fontSize: 11.5, color: subTextColor),
+                ),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    minimumSize: Size.zero,
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: () => ref.read(localLlmProvider.notifier).cancelDownload(),
+                  child: const Text('Cancel', style: TextStyle(color: AppColors.alert)),
+                ),
+              ],
+            ),
+          ],
+          if (llm.error != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              llm.error!,
+              style: AppTheme.body(fontSize: 11.5, color: AppColors.alert),
+            ),
+          ],
+          const SizedBox(height: 12),
+          if (!llm.isSupported)
+            Text(
+              tr.isTaglish
+                  ? 'Available ang on-device Qwen 2.5 download sa Android app. Gumagana pa rin ang 0ms offline SQLite TindaBot dito.'
+                  : 'On-device Qwen 2.5 GGUF inference runs on Android. Instant 0ms offline SQLite TindaBot still works here.',
+              style: AppTheme.body(fontSize: 12, color: subTextColor),
+            )
+          else if (!llm.isDownloaded)
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: llm.isDownloading
+                    ? null
+                    : () => ref.read(localLlmProvider.notifier).downloadModel(),
+                icon: const Icon(Icons.download_rounded, size: 18),
+                label: Text(
+                  tr.isTaglish
+                      ? 'I-download ang Qwen 2.5 0.5B (~400 MB)'
+                      : 'Download Qwen 2.5 0.5B (~400 MB)',
+                  style: AppTheme.body(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ),
+            )
+          else ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        tr.isTaglish ? 'Gamitin si Qwen 2.5 sa TindaBot' : 'Use Qwen 2.5 in TindaBot',
+                        style: AppTheme.body(fontSize: 13, fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        tr.isTaglish
+                            ? 'Natural Taglish/English replies gamit ang lokal na datos'
+                            : 'Natural Taglish/English replies grounded on SQLite data',
+                        style: AppTheme.body(fontSize: 11, color: subTextColor),
+                      ),
+                    ],
+                  ),
+                ),
+                Switch.adaptive(
+                  value: llm.isEnabled,
+                  activeTrackColor: AppColors.primary,
+                  onChanged: (val) => ref.read(localLlmProvider.notifier).setEnabled(val),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.alert,
+                  visualDensity: VisualDensity.compact,
+                ),
+                onPressed: () => ref.read(localLlmProvider.notifier).deleteModel(),
+                icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                label: Text(
+                  tr.isTaglish ? 'Burahin ang Model ($sizeMb)' : 'Delete Model ($sizeMb)',
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
