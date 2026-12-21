@@ -1,0 +1,19 @@
+import { PrismaClient } from '@prisma/client';
+
+let sharedClient: PrismaClient | null = null;
+
+export function getDbClient(): PrismaClient {
+  if (!sharedClient) {
+    sharedClient = new PrismaClient();
+  }
+  return sharedClient;
+}
+
+export async function disconnectDb(): Promise<void> {
+  if (sharedClient) {
+    await sharedClient.$disconnect();
+    sharedClient = null;
+  }
+}
+
+export type DatabaseClient = PrismaClient;

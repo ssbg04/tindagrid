@@ -109,18 +109,18 @@
       "problemMatcher": ["$dart-flutter"]
     },
     {
-      "label": "NestJS: Start API Gateway (Dev)",
+      "label": "Backend: Start Hono API (Dev)",
       "type": "shell",
-      "command": "npm run start:dev",
+      "command": "npm run dev",
       "options": {
         "cwd": "${workspaceFolder}/backend"
       },
       "problemMatcher": ["$tsc"]
     },
     {
-      "label": "NestJS: Build All Microservices",
+      "label": "Backend: Build Hono API",
       "type": "shell",
-      "command": "npm run build:all",
+      "command": "npm run build",
       "options": {
         "cwd": "${workspaceFolder}/backend"
       },
