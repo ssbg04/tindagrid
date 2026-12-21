@@ -12,17 +12,33 @@ class TingiItemData {
   final String emoji;
   final String name;
   final double price;
+  final double? costPrice;
+  final double? currentStock;
+  final bool isFromDb;
+  final Product? product;
 
   const TingiItemData({
     required this.id,
     required this.emoji,
     required this.name,
     required this.price,
+    this.costPrice,
+    this.currentStock,
+    this.isFromDb = false,
+    this.product,
   });
 }
 
 class TingiVisualGrid extends ConsumerStatefulWidget {
   final void Function(String name, double price, int quantity) onAddTingi;
+  final void Function(
+    String name,
+    double price,
+    int quantity, {
+    String? productId,
+    double? costPrice,
+    double? availableStock,
+  })? onAddTingiItem;
   final void Function(String name)? onDecrementTingi;
   final Map<String, int> cartQuantities;
   final bool isTaglish;
@@ -30,6 +46,7 @@ class TingiVisualGrid extends ConsumerStatefulWidget {
   const TingiVisualGrid({
     super.key,
     required this.onAddTingi,
+    this.onAddTingiItem,
     this.onDecrementTingi,
     this.cartQuantities = const {},
     this.isTaglish = true,
@@ -41,18 +58,17 @@ class TingiVisualGrid extends ConsumerStatefulWidget {
 
 class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
   int _selectedMultiplier = 1;
+  bool _isEditMode = false;
 
-  static const List<TingiItemData> _defaultTingiItems = [
-    TingiItemData(id: 'tingi-egg', emoji: '🥚', name: 'Itlog (Fresh)', price: 10.0),
-    TingiItemData(id: 'tingi-ice', emoji: '🧊', name: 'Yelo (Tube Ice)', price: 5.0),
-    TingiItemData(id: 'tingi-coffee', emoji: '☕', name: 'Kopiko 78', price: 14.0),
-    TingiItemData(id: 'tingi-candy', emoji: '🍬', name: 'Kendi (Maxx/XO)', price: 2.0),
-    TingiItemData(id: 'tingi-noodles', emoji: '🍜', name: 'Pancit Canton', price: 18.0),
-    TingiItemData(id: 'tingi-cigarette', emoji: '🚬', name: 'Yosi (1 stick)', price: 10.0),
-    TingiItemData(id: 'tingi-sugar', emoji: '🍚', name: 'Asukal 1/4kg', price: 22.0),
-    TingiItemData(id: 'tingi-shampoo', emoji: '🧴', name: 'Palmolive Sachet', price: 7.0),
-    TingiItemData(id: 'tingi-soap', emoji: '🧼', name: 'Safeguard Sachet', price: 8.0),
-  ];
+  static const String _emojiUnitPrefix = 'tingi:';
+
+  String _resolveEmoji(Product p) {
+    if (p.unit.startsWith(_emojiUnitPrefix)) {
+      final saved = p.unit.substring(_emojiUnitPrefix.length).trim();
+      if (saved.isNotEmpty) return saved;
+    }
+    return _detectEmoji(p.name);
+  }
 
   String _detectEmoji(String name) {
     final lower = name.toLowerCase();
@@ -71,122 +87,61 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
     return '📦';
   }
 
-  void _showAddCustomTingiDialog() {
-    final tr = widget.isTaglish;
-    final nameController = TextEditingController();
-    final priceController = TextEditingController();
-    String selectedEmoji = '🥚';
-
-    final emojis = ['🥚', '🧊', '☕', '🍬', '🍜', '🚬', '🍚', '🧴', '🧼', '🍞', '🥤', '🍪', '🧃', '📦'];
-
-    showDialog(
+  Future<void> _showTingiFormDialog({TingiItemData? existing}) async {
+    final result = await showDialog<_TingiFormResult>(
       context: context,
-      builder: (dialogCtx) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-              title: Row(
-                children: [
-                  const Icon(Icons.add_circle_outline_rounded, color: AppColors.primary),
-                  const SizedBox(width: 8),
-                  Text(
-                    tr ? 'Magdagdag ng Tingi Button' : 'Add Custom Tingi Item',
-                    style: AppTheme.heading(fontSize: 16, fontWeight: FontWeight.w700),
-                  ),
-                ],
-              ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    tr ? 'Pumili ng Icon / Emoji:' : 'Select Emoji / Icon:',
-                    style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: emojis.map((e) {
-                      final isSelected = e == selectedEmoji;
-                      return InkWell(
-                        onTap: () => setDialogState(() => selectedEmoji = e),
-                        borderRadius: BorderRadius.circular(8),
-                        child: Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: isSelected ? AppColors.primary.withValues(alpha: 0.15) : Colors.grey.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: isSelected ? AppColors.primary : Colors.transparent,
-                              width: 1.5,
-                            ),
-                          ),
-                          child: Text(e, style: const TextStyle(fontSize: 22)),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: nameController,
-                    decoration: InputDecoration(
-                      labelText: tr ? 'Pangalan ng Paninda *' : 'Item Name *',
-                      hintText: tr ? 'hal. Pandesal / Fishball' : 'e.g. Bread / Candy',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: priceController,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(
-                      labelText: tr ? 'Presyo ng Benta (₱) *' : 'Selling Price (₱) *',
-                      prefixText: '₱ ',
-                    ),
-                  ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogCtx).pop(),
-                  child: Text(tr ? 'Kanselahin' : 'Cancel'),
-                ),
-                FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
-                  onPressed: () async {
-                    final name = nameController.text.trim();
-                    final price = double.tryParse(priceController.text.trim()) ?? 0.0;
-                    if (name.isNotEmpty && price > 0) {
-                      final db = ref.read(databaseProvider);
-                      await db.saveProduct(
-                        ProductsCompanion(
-                          id: drift.Value(const Uuid().v4()),
-                          name: drift.Value(name),
-                          category: const drift.Value('Tingi'),
-                          costPrice: drift.Value(price * 0.8),
-                          sellingPrice: drift.Value(price),
-                          currentStock: const drift.Value(100.0),
-                          isTingi: const drift.Value(true),
-                          createdAt: drift.Value(DateTime.now()),
-                          updatedAt: drift.Value(DateTime.now()),
-                          isDeleted: const drift.Value(false),
-                        ),
-                      );
-                      await FeedbackHelper.triggerSuccessFeedback();
-                      if (context.mounted) {
-                        Navigator.of(dialogCtx).pop();
-                      }
-                    }
-                  },
-                  child: Text(tr ? 'I-save' : 'Save'),
-                ),
-              ],
-            );
-          },
-        );
-      },
+      builder: (_) => _TingiFormDialog(
+        isTaglish: widget.isTaglish,
+        existing: existing,
+      ),
     );
+    if (result == null || !mounted) return;
+
+    final db = ref.read(databaseProvider);
+    if (result.delete && existing != null && existing.product != null) {
+      await db.saveProduct(
+        existing.product!.toCompanion(true).copyWith(
+              isDeleted: const drift.Value(true),
+              updatedAt: drift.Value(DateTime.now()),
+            ),
+      );
+      await FeedbackHelper.triggerSuccessFeedback();
+      return;
+    }
+
+    final now = DateTime.now();
+    final id = (existing != null && existing.isFromDb) ? existing.id : const Uuid().v4();
+    await db.saveProduct(
+      ProductsCompanion(
+        id: drift.Value(id),
+        name: drift.Value(result.name),
+        category: const drift.Value('Tingi'),
+        unit: drift.Value('$_emojiUnitPrefix${result.emoji}'),
+        costPrice: drift.Value(result.costPrice ?? (result.price * 0.8)),
+        sellingPrice: drift.Value(result.price),
+        currentStock: drift.Value(existing?.currentStock ?? 100.0),
+        isTingi: const drift.Value(true),
+        createdAt: drift.Value(now),
+        updatedAt: drift.Value(now),
+        isDeleted: const drift.Value(false),
+      ),
+    );
+    await FeedbackHelper.triggerSuccessFeedback();
+  }
+
+  void _emitAdd(TingiItemData item, int qty) {
+    if (widget.onAddTingiItem != null) {
+      widget.onAddTingiItem!(
+        item.name,
+        item.price,
+        qty,
+        productId: item.isFromDb ? item.id : null,
+        costPrice: item.costPrice,
+        availableStock: item.isFromDb ? item.currentStock : null,
+      );
+    } else {
+      widget.onAddTingi(item.name, item.price, qty);
+    }
   }
 
   @override
@@ -197,20 +152,59 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 1. Header with Multipliers (+1, +5, +10)
+        // 1. Header with Edit Toggle + Quantity Multipliers (1x, +5, +10)
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Expanded(
               child: Text(
-                tr ? 'MABILISANG TINGI (Walang Barcode — Pindutin Agad):' : 'QUICK TINGI (No Barcode — 1-Tap):',
+                tr
+                    ? 'MABILISANG TINGI (Walang Barcode — Pindutin Agad):'
+                    : 'QUICK TINGI (No Barcode — 1-Tap):',
                 style: AppTheme.heading(fontSize: 13, fontWeight: FontWeight.w700),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
+            InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => setState(() => _isEditMode = !_isEditMode),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                decoration: BoxDecoration(
+                  color: _isEditMode
+                      ? AppColors.warning.withValues(alpha: 0.16)
+                      : Colors.grey.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: _isEditMode ? AppColors.warning : Colors.transparent,
+                    width: 1.0,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _isEditMode ? Icons.check_rounded : Icons.edit_outlined,
+                      size: 13,
+                      color: _isEditMode ? AppColors.warning : Colors.grey.shade700,
+                    ),
+                    const SizedBox(width: 3),
+                    Text(
+                      _isEditMode ? 'Done' : 'Edit',
+                      style: AppTheme.heading(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: _isEditMode ? AppColors.warning : Colors.grey.shade700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
 
-            // Quick Quantity Multipliers (+1, +5, +10)
+            // Quick Quantity Multipliers (1x, +5, +10)
             Container(
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
@@ -250,37 +244,63 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
         ),
         const SizedBox(height: 12),
 
-        // 2. StreamBuilder from SQLite Drift
+        // 2. StreamBuilder from SQLite Drift (Only Inventory Products with isTingi = true)
         StreamBuilder<List<Product>>(
           stream: db.watchTingiProducts(),
           builder: (context, snapshot) {
-            final dbProducts = snapshot.data ?? [];
+            final dbProducts = snapshot.data ?? const <Product>[];
+            final List<TingiItemData> displayItems = [
+              for (final p in dbProducts)
+                TingiItemData(
+                  id: p.id,
+                  emoji: _resolveEmoji(p),
+                  name: p.name,
+                  price: p.sellingPrice,
+                  costPrice: p.costPrice,
+                  currentStock: p.currentStock,
+                  isFromDb: true,
+                  product: p,
+                ),
+            ];
 
-            // Combine database tingi items with default master items
-            final List<TingiItemData> displayItems = [];
+            final isShortLandscape =
+                MediaQuery.of(context).orientation == Orientation.landscape &&
+                    MediaQuery.of(context).size.height < 520;
 
-            if (dbProducts.isNotEmpty) {
-              for (final p in dbProducts) {
-                displayItems.add(
-                  TingiItemData(
-                    id: p.id,
-                    emoji: _detectEmoji(p.name),
-                    name: p.name,
-                    price: p.sellingPrice,
-                  ),
-                );
-              }
-            } else {
-              displayItems.addAll(_defaultTingiItems);
+            if (displayItems.isEmpty) {
+              return Container(
+                padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+                decoration: SoftDecorations.card(context, radius: 14),
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.grid_view_rounded,
+                      size: 28,
+                      color: AppColors.primary.withValues(alpha: 0.7),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      tr
+                          ? 'Wala pang tingi items. Magdagdag dito o i-enable ang Tingi sa Paninda.'
+                          : 'No tingi items yet. Add one here or enable Tingi on a product in Inventory.',
+                      textAlign: TextAlign.center,
+                      style: AppTheme.body(fontSize: 12.5),
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton.tonalIcon(
+                      onPressed: () => _showTingiFormDialog(),
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: Text(tr ? '+ Tingi' : '+ Add Tingi'),
+                    ),
+                  ],
+                ),
+              );
             }
-
-            final isShortLandscape = MediaQuery.of(context).orientation == Orientation.landscape &&
-                MediaQuery.of(context).size.height < 520;
 
             return GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              itemCount: displayItems.length + 1, // +1 for "Add Tingi" button
+              itemCount: displayItems.length + 1,
               gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                 maxCrossAxisExtent: isShortLandscape ? 130 : 140,
                 crossAxisSpacing: isShortLandscape ? 8 : 10,
@@ -288,8 +308,6 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
                 childAspectRatio: isShortLandscape ? 1.05 : 0.95,
               ),
               itemBuilder: (context, index) {
-
-                // Last item is the "+ Dagdag Tingi" button
                 if (index == displayItems.length) {
                   return Container(
                     decoration: BoxDecoration(
@@ -304,11 +322,15 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
                       color: Colors.transparent,
                       child: InkWell(
                         borderRadius: BorderRadius.circular(14),
-                        onTap: _showAddCustomTingiDialog,
+                        onTap: () => _showTingiFormDialog(),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.add_circle_outline_rounded, color: AppColors.primary, size: isShortLandscape ? 24 : 28),
+                            Icon(
+                              Icons.add_circle_outline_rounded,
+                              color: AppColors.primary,
+                              size: isShortLandscape ? 24 : 28,
+                            ),
                             SizedBox(height: isShortLandscape ? 4 : 6),
                             Text(
                               tr ? '+ Tingi' : '+ Custom',
@@ -327,28 +349,36 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
 
                 final item = displayItems[index];
                 final qtyInCart = widget.cartQuantities[item.name] ?? 0;
+                final isOut = item.isFromDb && (item.currentStock ?? 0) <= 0;
+                final isLow = item.isFromDb && !isOut && (item.currentStock ?? 0) <= 5;
 
                 return Container(
                   decoration: SoftDecorations.card(
                     context,
                     radius: 14,
-                    borderColor: qtyInCart > 0
-                        ? AppColors.primary.withValues(alpha: 0.65)
-                        : null,
+                    borderColor: _isEditMode
+                        ? AppColors.warning.withValues(alpha: 0.7)
+                        : (qtyInCart > 0
+                            ? AppColors.primary.withValues(alpha: 0.65)
+                            : null),
                   ),
                   child: Material(
                     color: Colors.transparent,
                     child: InkWell(
                       borderRadius: BorderRadius.circular(14),
                       onTap: () {
+                        if (_isEditMode) {
+                          _showTingiFormDialog(existing: item);
+                          return;
+                        }
                         final qty = _selectedMultiplier;
-                        widget.onAddTingi(item.name, item.price, qty);
+                        _emitAdd(item, qty);
                         FeedbackHelper.triggerSuccessFeedback();
                         if (_selectedMultiplier != 1) {
                           setState(() => _selectedMultiplier = 1);
                         }
                       },
-                      onLongPress: qtyInCart > 0 && widget.onDecrementTingi != null
+                      onLongPress: !_isEditMode && qtyInCart > 0 && widget.onDecrementTingi != null
                           ? () {
                               widget.onDecrementTingi!(item.name);
                               FeedbackHelper.triggerSuccessFeedback();
@@ -390,7 +420,37 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
                               ),
                             ),
                           ),
-                          if (qtyInCart > 0)
+                          if (item.isFromDb && !_isEditMode && (isOut || isLow))
+                            Positioned(
+                              top: 6,
+                              left: 6,
+                              child: Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: isOut ? AppColors.alert : AppColors.warning,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ),
+                          if (_isEditMode)
+                            Positioned(
+                              top: 5,
+                              right: 5,
+                              child: Container(
+                                padding: const EdgeInsets.all(3),
+                                decoration: BoxDecoration(
+                                  color: AppColors.warning,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Icon(
+                                  Icons.edit_rounded,
+                                  color: Colors.white,
+                                  size: 11,
+                                ),
+                              ),
+                            )
+                          else if (qtyInCart > 0)
                             Positioned(
                               top: 6,
                               right: 6,
@@ -418,6 +478,211 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
               },
             );
           },
+        ),
+      ],
+    );
+  }
+}
+
+class _TingiFormResult {
+  final String name;
+  final double price;
+  final double? costPrice;
+  final String emoji;
+  final bool delete;
+
+  const _TingiFormResult({
+    required this.name,
+    required this.price,
+    required this.emoji,
+    this.costPrice,
+    this.delete = false,
+  });
+}
+
+class _TingiFormDialog extends StatefulWidget {
+  final bool isTaglish;
+  final TingiItemData? existing;
+
+  const _TingiFormDialog({
+    required this.isTaglish,
+    this.existing,
+  });
+
+  @override
+  State<_TingiFormDialog> createState() => _TingiFormDialogState();
+}
+
+class _TingiFormDialogState extends State<_TingiFormDialog> {
+  static const List<String> _emojis = [
+    '🥚', '🧊', '☕', '🍬', '🍜', '🚬', '🍚',
+    '🧴', '🧼', '🍞', '🥤', '🍪', '🧃', '📦',
+  ];
+
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _priceCtrl;
+  late final TextEditingController _costCtrl;
+  late String _selectedEmoji;
+
+  @override
+  void initState() {
+    super.initState();
+    final ex = widget.existing;
+    _nameCtrl = TextEditingController(text: ex?.name ?? '');
+    _priceCtrl = TextEditingController(
+      text: ex != null ? ex.price.toStringAsFixed(ex.price % 1 == 0 ? 0 : 2) : '',
+    );
+    _costCtrl = TextEditingController(
+      text: ex?.costPrice != null
+          ? ex!.costPrice!.toStringAsFixed(ex.costPrice! % 1 == 0 ? 0 : 2)
+          : '',
+    );
+    _selectedEmoji = ex?.emoji ?? '🥚';
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _priceCtrl.dispose();
+    _costCtrl.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final name = _nameCtrl.text.trim();
+    final price = double.tryParse(_priceCtrl.text.trim()) ?? 0.0;
+    if (name.isEmpty || price <= 0) return;
+    final cost = double.tryParse(_costCtrl.text.trim());
+    Navigator.of(context).pop(
+      _TingiFormResult(
+        name: name,
+        price: price,
+        costPrice: (cost != null && cost > 0) ? cost : null,
+        emoji: _selectedEmoji,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tr = widget.isTaglish;
+    final isEditing = widget.existing != null;
+
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: Row(
+        children: [
+          Icon(
+            isEditing ? Icons.edit_rounded : Icons.add_circle_outline_rounded,
+            color: AppColors.primary,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              isEditing
+                  ? (tr ? 'I-edit ang Tingi' : 'Edit Tingi Item')
+                  : (tr ? 'Magdagdag ng Tingi' : 'Add Custom Tingi'),
+              style: AppTheme.heading(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              tr ? 'Pumili ng Icon / Emoji:' : 'Select Emoji:',
+              style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: _emojis.map((e) {
+                final isSelected = e == _selectedEmoji;
+                return InkWell(
+                  onTap: () => setState(() => _selectedEmoji = e),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? AppColors.primary.withValues(alpha: 0.15)
+                          : Colors.grey.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: isSelected ? AppColors.primary : Colors.transparent,
+                        width: 1.5,
+                      ),
+                    ),
+                    child: Text(e, style: const TextStyle(fontSize: 20)),
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _nameCtrl,
+              decoration: InputDecoration(
+                labelText: tr ? 'Pangalan ng Paninda *' : 'Item Name *',
+                hintText: tr ? 'hal. Pandesal / Fishball' : 'e.g. Bread / Candy',
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _priceCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(
+                      labelText: tr ? 'Presyo (₱) *' : 'Sell Price (₱) *',
+                      prefixText: '₱ ',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _costCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(
+                      labelText: tr ? 'Puhunan (Opt)' : 'Cost (Opt)',
+                      prefixText: '₱ ',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        if (widget.existing?.isFromDb == true)
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(
+              _TingiFormResult(
+                name: widget.existing!.name,
+                price: widget.existing!.price,
+                emoji: _selectedEmoji,
+                delete: true,
+              ),
+            ),
+            child: Text(
+              tr ? 'Burahin' : 'Delete',
+              style: const TextStyle(color: AppColors.alert),
+            ),
+          ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(tr ? 'Kanselahin' : 'Cancel'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
+          onPressed: _save,
+          child: Text(tr ? 'I-save' : 'Save'),
         ),
       ],
     );

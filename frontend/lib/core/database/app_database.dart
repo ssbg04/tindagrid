@@ -117,7 +117,7 @@ class AppDatabase extends _$AppDatabase {
   /// Watch unbarcoded or Tingi goods for the Quick-Tap Visual Grid
   Stream<List<Product>> watchTingiProducts() {
     return (select(products)
-          ..where((p) => (p.isTingi.equals(true) | p.barcode.isNull() | p.barcode.equals('')) & p.isDeleted.equals(false))
+          ..where((p) => p.isTingi.equals(true) & p.isDeleted.equals(false))
           ..orderBy([(p) => OrderingTerm(expression: p.name)]))
         .watch();
   }

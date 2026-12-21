@@ -3,6 +3,7 @@ class CartItem {
   final String name;
   final double price;
   final double costPrice;
+  final double? maxStock;
   int quantity;
 
   CartItem({
@@ -10,6 +11,7 @@ class CartItem {
     required this.name,
     required this.price,
     this.costPrice = 0.0,
+    this.maxStock,
     required this.quantity,
   });
 

@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/constants/app_colors.dart';
 import 'core/localization/language_provider.dart';
@@ -64,7 +66,8 @@ class _GlobalUnfocusWrapper extends StatefulWidget {
 
 class _GlobalUnfocusWrapperState extends State<_GlobalUnfocusWrapper>
     with WidgetsBindingObserver {
-  double _lastBottomInset = 0.0;
+  bool _wasKeyboardOpen = false;
+  Timer? _keyboardCloseDebounce;
 
   @override
   void initState() {
@@ -74,6 +77,7 @@ class _GlobalUnfocusWrapperState extends State<_GlobalUnfocusWrapper>
 
   @override
   void dispose() {
+    _keyboardCloseDebounce?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -91,12 +95,24 @@ class _GlobalUnfocusWrapperState extends State<_GlobalUnfocusWrapper>
     final views = WidgetsBinding.instance.platformDispatcher.views;
     if (views.isEmpty) return;
     final bottomInset = views.first.viewInsets.bottom;
-    if (_lastBottomInset > 0 && bottomInset == 0) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        FocusManager.instance.primaryFocus?.unfocus();
+
+    if (bottomInset > 100) {
+      _wasKeyboardOpen = true;
+      _keyboardCloseDebounce?.cancel();
+    } else if (bottomInset == 0 && _wasKeyboardOpen) {
+      _keyboardCloseDebounce?.cancel();
+      // Wait for Android keyboard hide animation to settle before unfocusing.
+      _keyboardCloseDebounce = Timer(const Duration(milliseconds: 180), () {
+        if (!mounted) return;
+        final currentViews = WidgetsBinding.instance.platformDispatcher.views;
+        if (currentViews.isNotEmpty && currentViews.first.viewInsets.bottom == 0) {
+          _wasKeyboardOpen = false;
+          if (_hasEditableFocus()) {
+            FocusManager.instance.primaryFocus?.unfocus();
+          }
+        }
       });
     }
-    _lastBottomInset = bottomInset;
   }
 
   @override
@@ -109,18 +125,18 @@ class _GlobalUnfocusWrapperState extends State<_GlobalUnfocusWrapper>
   }
 
   void _handlePointerDown(PointerDownEvent event) {
-    final focus = FocusManager.instance.primaryFocus;
-    if (focus == null || focus.context == null) return;
+    if (!_hasEditableFocus()) return;
 
-    final renderObject = focus.context!.findRenderObject();
-    if (renderObject is RenderBox && renderObject.attached && renderObject.hasSize) {
-      final bounds = renderObject.localToGlobal(Offset.zero) & renderObject.size;
-      if (bounds.contains(event.position)) {
+    // Hit-test the view to avoid unfocusing when tapping any TextField / RenderEditable.
+    final result = HitTestResult();
+    WidgetsBinding.instance.hitTestInView(result, event.position, event.viewId);
+    for (final entry in result.path) {
+      if (entry.target is RenderEditable) {
         return;
       }
     }
 
-    focus.unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
   }
 
   @override

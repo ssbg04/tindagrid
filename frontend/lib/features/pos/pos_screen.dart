@@ -469,19 +469,60 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
     );
   }
 
-  void _addTingiItem(
+  bool _addTingiItem(
     String name,
     double price,
     int qty, {
     String? productId,
     double? costPrice,
+    double? availableStock,
   }) {
+    final index = _cart.indexWhere(
+      (item) => (productId != null && item.productId == productId) || item.name == name,
+    );
+    final existingQty = index >= 0 ? _cart[index].quantity : 0;
+    int qtyToAdd = qty;
+
+    if (availableStock != null) {
+      if (availableStock <= 0) {
+        FeedbackHelper.triggerFailureFeedback();
+        _showPosToast(
+          'Out of stock: $name',
+          backgroundColor: AppColors.alert,
+        );
+        return false;
+      }
+
+      final remaining = (availableStock - existingQty).floor();
+      if (remaining <= 0) {
+        FeedbackHelper.triggerFailureFeedback();
+        _showPosToast(
+          'Only ${availableStock.toInt()} left in stock: $name',
+          backgroundColor: AppColors.warning,
+        );
+        return false;
+      }
+
+      if (qtyToAdd > remaining) {
+        qtyToAdd = remaining;
+        _showPosToast(
+          'Capped at ${availableStock.toInt()} left in stock: $name',
+          backgroundColor: AppColors.warning,
+        );
+      } else {
+        final afterAddLeft = availableStock - (existingQty + qtyToAdd);
+        if (afterAddLeft > 0 && afterAddLeft <= 5) {
+          _showPosToast(
+            'Low stock: ${afterAddLeft.toInt()} left ($name)',
+            backgroundColor: AppColors.warning,
+          );
+        }
+      }
+    }
+
     setState(() {
-      final index = _cart.indexWhere(
-        (item) => (productId != null && item.productId == productId) || item.name == name,
-      );
       if (index >= 0) {
-        _cart[index].quantity += qty;
+        _cart[index].quantity += qtyToAdd;
       } else {
         _cart.add(
           CartItem(
@@ -489,11 +530,13 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
             name: name,
             price: price,
             costPrice: costPrice ?? (price * 0.8),
-            quantity: qty,
+            maxStock: availableStock,
+            quantity: qtyToAdd,
           ),
         );
       }
     });
+    return true;
   }
 
   void _clearCartWithUndo(AppStrings tr) {
@@ -541,13 +584,19 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
     final product = await db.getProductByBarcode(scannedCode);
 
     if (product != null) {
-      _addTingiItem(
+      final added = _addTingiItem(
         product.name,
         product.sellingPrice,
         1,
         productId: product.id,
         costPrice: product.costPrice,
+        availableStock: product.currentStock,
       );
+      if (!added) {
+        return tr.isTaglish
+            ? 'Ubos na: ${product.name}'
+            : 'Out of stock: ${product.name}';
+      }
       await FeedbackHelper.triggerSuccessFeedback();
       final label = '+1 ${product.name} • ₱${product.sellingPrice.toStringAsFixed(2)}';
       if (mounted && showSnackBar) {
@@ -1128,6 +1177,15 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
             isTaglish: tr.isTaglish,
             cartQuantities: _cartQuantityMap,
             onAddTingi: (name, price, qty) => _addTingiItem(name, price, qty),
+            onAddTingiItem: (name, price, qty, {productId, costPrice, availableStock}) =>
+                _addTingiItem(
+              name,
+              price,
+              qty,
+              productId: productId,
+              costPrice: costPrice,
+              availableStock: availableStock,
+            ),
             onDecrementTingi: _decrementTingiItem,
           )
         else
@@ -1243,150 +1301,152 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                 ),
               )
             else
-              ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: pageItems.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 8),
-                itemBuilder: (_, idx) {
-                  final p = pageItems[idx];
-                  final qtyInCart = _cartQuantityMap[p.name] ?? 0;
-                  final isOut = p.currentStock <= 0;
-                  final isLow = !isOut && p.currentStock <= 5;
-                  final stockText = isOut
-                      ? (tr.isTaglish ? 'Ubos' : 'Out')
-                      : '${p.currentStock == p.currentStock.roundToDouble() ? p.currentStock.toInt() : p.currentStock.toStringAsFixed(1)} ${p.unit}';
+              Container(
+                decoration: SoftDecorations.card(context, radius: 14),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: pageItems.length,
+                    separatorBuilder: (_, _) => Divider(height: 1, color: borderColor),
+                    itemBuilder: (_, idx) {
+                      final p = pageItems[idx];
+                      final qtyInCart = _cartQuantityMap[p.name] ?? 0;
+                      final isOut = p.currentStock <= 0;
+                      final isLow = !isOut && p.currentStock <= 5;
+                      final stockText = isOut
+                          ? (tr.isTaglish ? 'Ubos' : 'Out')
+                          : '${p.currentStock == p.currentStock.roundToDouble() ? p.currentStock.toInt() : p.currentStock.toStringAsFixed(1)} ${p.unit}';
 
-                  return Container(
-                    decoration: SoftDecorations.card(
-                      context,
-                      radius: 13,
-                      borderColor: qtyInCart > 0
-                          ? AppColors.primary.withValues(alpha: 0.65)
-                          : null,
-                    ),
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(13),
-                        onTap: () {
-                          _addTingiItem(
-                            p.name,
-                            p.sellingPrice,
-                            1,
-                            productId: p.id,
-                            costPrice: p.costPrice,
-                          );
-                          FeedbackHelper.triggerSuccessFeedback();
-                        },
-                        onLongPress: qtyInCart > 0
-                            ? () {
-                                _decrementTingiItem(p.name);
-                                FeedbackHelper.triggerSuccessFeedback();
-                              }
-                            : null,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Flexible(
-                                          child: Text(
-                                            p.name,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: AppTheme.body(
-                                              fontWeight: FontWeight.w600,
-                                              fontSize: 13.5,
+                      return Material(
+                        color: qtyInCart > 0
+                            ? AppColors.primary.withValues(alpha: 0.04)
+                            : Colors.transparent,
+                        child: InkWell(
+                          onTap: () {
+                            final added = _addTingiItem(
+                              p.name,
+                              p.sellingPrice,
+                              1,
+                              productId: p.id,
+                              costPrice: p.costPrice,
+                              availableStock: p.currentStock,
+                            );
+                            if (added) {
+                              FeedbackHelper.triggerSuccessFeedback();
+                            }
+                          },
+                          onLongPress: qtyInCart > 0
+                              ? () {
+                                  _decrementTingiItem(p.name);
+                                  FeedbackHelper.triggerSuccessFeedback();
+                                }
+                              : null,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              p.name,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: AppTheme.body(
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 13.5,
+                                                color: isOut ? subTextColor : null,
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                        if (qtyInCart > 0) ...[
-                                          const SizedBox(width: 6),
+                                          if (qtyInCart > 0) ...[
+                                            const SizedBox(width: 6),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: 6,
+                                                vertical: 1.5,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: AppColors.primary,
+                                                borderRadius: BorderRadius.circular(10),
+                                              ),
+                                              child: Text(
+                                                'x$qtyInCart',
+                                                style: AppTheme.heading(
+                                                  color: Colors.white,
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Row(
+                                        children: [
+                                          Text(
+                                            p.category,
+                                            style: AppTheme.body(
+                                              fontSize: 11,
+                                              color: subTextColor,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
                                           Container(
                                             padding: const EdgeInsets.symmetric(
                                               horizontal: 6,
-                                              vertical: 1.5,
+                                              vertical: 1,
                                             ),
                                             decoration: BoxDecoration(
-                                              color: AppColors.primary,
-                                              borderRadius: BorderRadius.circular(10),
+                                              color: isOut
+                                                  ? AppColors.alert.withValues(alpha: 0.12)
+                                                  : (isLow
+                                                      ? AppColors.warning.withValues(alpha: 0.12)
+                                                      : AppColors.success.withValues(alpha: 0.1)),
+                                              borderRadius: BorderRadius.circular(6),
                                             ),
                                             child: Text(
-                                              'x$qtyInCart',
-                                              style: AppTheme.heading(
-                                                color: Colors.white,
+                                              stockText,
+                                              style: AppTheme.body(
                                                 fontSize: 10,
-                                                fontWeight: FontWeight.w800,
+                                                fontWeight: FontWeight.w700,
+                                                color: isOut
+                                                    ? AppColors.alert
+                                                    : (isLow
+                                                        ? AppColors.warning
+                                                        : AppColors.success),
                                               ),
                                             ),
                                           ),
                                         ],
-                                      ],
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Row(
-                                      children: [
-                                        Text(
-                                          p.category,
-                                          style: AppTheme.body(
-                                            fontSize: 11,
-                                            color: subTextColor,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 6,
-                                            vertical: 1,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: isOut
-                                                ? AppColors.alert.withValues(alpha: 0.12)
-                                                : (isLow
-                                                    ? AppColors.warning.withValues(alpha: 0.12)
-                                                    : AppColors.success.withValues(alpha: 0.1)),
-                                            borderRadius: BorderRadius.circular(6),
-                                          ),
-                                          child: Text(
-                                            stockText,
-                                            style: AppTheme.body(
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w700,
-                                              color: isOut
-                                                  ? AppColors.alert
-                                                  : (isLow
-                                                      ? AppColors.warning
-                                                      : AppColors.success),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 10),
-                              Text(
-                                '₱${p.sellingPrice.toStringAsFixed(2)}',
-                                style: AppTheme.heading(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.primary,
+                                const SizedBox(width: 10),
+                                Text(
+                                  '₱${p.sellingPrice.toStringAsFixed(2)}',
+                                  style: AppTheme.heading(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: isOut ? subTextColor : AppColors.primary,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                  );
-                },
+                      );
+                    },
+                  ),
+                ),
               ),
 
             // Pagination Bar
@@ -1478,39 +1538,28 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
         if (_matchedPlu != null) {
           _addTingiItem(_matchedPlu!.name, _matchedPlu!.price, 1);
           await FeedbackHelper.triggerSuccessFeedback();
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  'PLU Shortcut: ${_matchedPlu!.name} (₱${_matchedPlu!.price.toStringAsFixed(2)})',
-                ),
-                backgroundColor: AppColors.primary,
-                duration: const Duration(seconds: 2),
-              ),
-            );
-          }
+          _showPosToast(
+            'PLU Shortcut: ${_matchedPlu!.name} (₱${_matchedPlu!.price.toStringAsFixed(2)})',
+            backgroundColor: AppColors.primary,
+          );
           _searchController.clear();
         } else if (_predictiveSearchResults.isNotEmpty) {
           final top = _predictiveSearchResults.first;
-          _addTingiItem(
+          final added = _addTingiItem(
             top.name,
             top.sellingPrice,
             1,
             productId: top.id,
             costPrice: top.costPrice,
+            availableStock: top.currentStock,
           );
-          await FeedbackHelper.triggerSuccessFeedback();
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  tr.isTaglish
-                      ? 'Naidagdag: ${top.name} (₱${top.sellingPrice.toStringAsFixed(2)})'
-                      : 'Added: ${top.name} (₱${top.sellingPrice.toStringAsFixed(2)})',
-                ),
-                backgroundColor: AppColors.primary,
-                duration: const Duration(seconds: 2),
-              ),
+          if (added) {
+            await FeedbackHelper.triggerSuccessFeedback();
+            _showPosToast(
+              tr.isTaglish
+                  ? 'Naidagdag: ${top.name} (₱${top.sellingPrice.toStringAsFixed(2)})'
+                  : 'Added: ${top.name} (₱${top.sellingPrice.toStringAsFixed(2)})',
+              backgroundColor: AppColors.success,
             );
           }
           _searchController.clear();
@@ -1627,15 +1676,18 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                           size: 20,
                         ),
                         onPressed: () {
-                          _addTingiItem(
+                          final added = _addTingiItem(
                             p.name,
                             p.sellingPrice,
                             1,
                             productId: p.id,
                             costPrice: p.costPrice,
+                            availableStock: p.currentStock,
                           );
-                          FeedbackHelper.triggerSuccessFeedback();
-                          _searchController.clear();
+                          if (added) {
+                            FeedbackHelper.triggerSuccessFeedback();
+                            _searchController.clear();
+                          }
                         },
                       ),
                     ],
@@ -1673,78 +1725,94 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
       );
     }
 
-    return ListView.separated(
-      shrinkWrap: !isScrollable,
-      physics: isScrollable
-          ? const AlwaysScrollableScrollPhysics()
-          : const NeverScrollableScrollPhysics(),
-      itemCount: _cart.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 8),
-      itemBuilder: (context, index) {
-        final item = _cart[index];
-        return Container(
-          decoration: SoftDecorations.card(context, radius: 12),
-          child: Material(
-            color: Colors.transparent,
-            child: ListTile(
-              dense: true,
-              contentPadding: const EdgeInsets.only(left: 12, right: 4),
-              title: Text(
-                item.name,
-                style: AppTheme.body(fontWeight: FontWeight.w600, fontSize: 13),
-              ),
-              subtitle: Text(
-                '${item.quantity}x @ ₱${item.price.toStringAsFixed(2)} ${tr?.eachPrice ?? ''}',
-                style: AppTheme.body(fontSize: 11),
-              ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    '₱${item.subtotal.toStringAsFixed(2)}',
-                    style: AppTheme.heading(
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.primary,
-                      fontSize: 14,
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
+
+    return Container(
+      decoration: SoftDecorations.card(context, radius: 12),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: ListView.separated(
+          shrinkWrap: !isScrollable,
+          physics: isScrollable
+              ? const AlwaysScrollableScrollPhysics()
+              : const NeverScrollableScrollPhysics(),
+          itemCount: _cart.length,
+          separatorBuilder: (_, _) => Divider(height: 1, color: borderColor),
+          itemBuilder: (context, index) {
+            final item = _cart[index];
+            return Material(
+              color: Colors.transparent,
+              child: ListTile(
+                dense: true,
+                contentPadding: const EdgeInsets.only(left: 12, right: 4),
+                title: Text(
+                  item.name,
+                  style: AppTheme.body(fontWeight: FontWeight.w600, fontSize: 13),
+                ),
+                subtitle: Text(
+                  '${item.quantity}x @ ₱${item.price.toStringAsFixed(2)} ${tr?.eachPrice ?? ''}',
+                  style: AppTheme.body(fontSize: 11),
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '₱${item.subtotal.toStringAsFixed(2)}',
+                      style: AppTheme.heading(
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primary,
+                        fontSize: 14,
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(
-                      Icons.remove_circle_outline_rounded,
-                      color: AppColors.alert,
-                      size: 18,
+                    IconButton(
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(
+                        Icons.remove_circle_outline_rounded,
+                        color: AppColors.alert,
+                        size: 18,
+                      ),
+                      onPressed: () {
+                        setState(() {
+                          if (item.quantity > 1) {
+                            item.quantity--;
+                          } else {
+                            _cart.removeAt(index);
+                            if (_cart.isEmpty) _isMobileCartExpanded = false;
+                          }
+                        });
+                      },
                     ),
-                    onPressed: () {
-                      setState(() {
-                        if (item.quantity > 1) {
-                          item.quantity--;
-                        } else {
-                          _cart.removeAt(index);
-                          if (_cart.isEmpty) _isMobileCartExpanded = false;
+                    IconButton(
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(
+                        Icons.add_circle_outline_rounded,
+                        color: AppColors.primary,
+                        size: 18,
+                      ),
+                      onPressed: () {
+                        if (item.maxStock != null && item.quantity + 1 > item.maxStock!) {
+                          FeedbackHelper.triggerFailureFeedback();
+                          _showPosToast(
+                            'Only ${item.maxStock!.toInt()} left in stock: ${item.name}',
+                            backgroundColor: AppColors.warning,
+                          );
+                          return;
                         }
-                      });
-                    },
-                  ),
-                  IconButton(
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(
-                      Icons.add_circle_outline_rounded,
-                      color: AppColors.primary,
-                      size: 18,
+                        setState(() => item.quantity++);
+                      },
                     ),
-                    onPressed: () => setState(() => item.quantity++),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ),
-        );
-      },
+            );
+          },
+        ),
+      ),
     );
   }
 
