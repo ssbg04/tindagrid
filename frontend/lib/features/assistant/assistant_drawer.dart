@@ -145,29 +145,42 @@ class _AssistantDrawerState extends ConsumerState<AssistantDrawer> {
     }
 
     // Hybrid path: stream Qwen 2.5 0.5B reply grounded on exact SQLite facts
-    final factsBuffer = StringBuffer()
-      ..writeln('${response.title}: ${response.answer}');
-    for (final b in response.bulletPoints.take(8)) {
-      factsBuffer.writeln('- $b');
+    final isOpenEnded = response.intent == AssistantIntent.unknown ||
+        response.intent == AssistantIntent.generalHelp;
+
+    final String groundedFacts;
+    if (isOpenEnded) {
+      groundedFacts = await engine.buildStoreSnapshot();
+    } else {
+      final factsBuffer = StringBuffer()
+        ..writeln('${response.title}: ${response.answer}');
+      for (final b in response.bulletPoints.take(8)) {
+        factsBuffer.writeln('- $b');
+      }
+      groundedFacts = factsBuffer.toString();
     }
 
+    if (!mounted) return;
+    final attachedResponse = isOpenEnded ? null : response;
     final botIndex = _messages.length;
     setState(() {
       _messages.add(
         ChatMessage(
           isUser: false,
           text: '',
-          response: response,
+          response: attachedResponse,
         ),
       );
     });
 
     final generated = StringBuffer();
+    String? llmError;
     try {
       await for (final token in ref.read(localLlmProvider.notifier).generateGroundedReply(
             userQuery: clean,
-            groundedFacts: factsBuffer.toString(),
+            groundedFacts: groundedFacts,
             isTaglish: tr.isTaglish,
+            isOpenEnded: isOpenEnded,
           )) {
         if (!mounted) break;
         generated.write(token);
@@ -175,13 +188,13 @@ class _AssistantDrawerState extends ConsumerState<AssistantDrawer> {
           _messages[botIndex] = ChatMessage(
             isUser: false,
             text: generated.toString().trimLeft(),
-            response: response,
+            response: attachedResponse,
           );
         });
         _scrollToBottom();
       }
-    } catch (_) {
-      // Fallback cleanly to exact deterministic answer if native inference errors
+    } catch (e) {
+      llmError = e.toString();
     }
 
     if (mounted) {
@@ -189,7 +202,9 @@ class _AssistantDrawerState extends ConsumerState<AssistantDrawer> {
         setState(() {
           _messages[botIndex] = ChatMessage(
             isUser: false,
-            text: response.answer,
+            text: llmError != null
+                ? '${response.answer}\n\n(Qwen 2.5 error: $llmError)'
+                : response.answer,
             response: response,
           );
         });
@@ -275,7 +290,7 @@ class _AssistantDrawerState extends ConsumerState<AssistantDrawer> {
                               ),
                               child: Text(
                                 ref.watch(localLlmProvider).isEnabled
-                                    ? 'QWEN 2.5 OFFLINE'
+                                    ? 'QWEN 2.5 LOCAL'
                                     : '100% OFFLINE',
                                 style: AppTheme.body(
                                   fontSize: 9,

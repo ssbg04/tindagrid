@@ -137,22 +137,34 @@ class _IoLocalLlmBackend implements LocalLlmBackend {
     required String systemPrompt,
     required String userPrompt,
     int maxTokens = 160,
-  }) {
+  }) async* {
     final ctrl = _controller;
-    if (ctrl == null) {
-      return const Stream<String>.empty();
-    }
-    return ctrl.generateChat(
+    if (ctrl == null) return;
+    try {
+      await ctrl.clearContext();
+    } catch (_) {}
+
+    final buffered = StreamController<String>();
+    final rawStream = ctrl.generateChat(
       messages: [
         llama.ChatMessage(role: 'system', content: systemPrompt),
         llama.ChatMessage(role: 'user', content: userPrompt),
       ],
-      template: 'chatml',
       maxTokens: maxTokens,
-      temperature: 0.35,
+      temperature: 0.45,
       topP: 0.9,
       repeatPenalty: 1.12,
     );
+    final sub = rawStream.listen(
+      buffered.add,
+      onError: buffered.addError,
+      onDone: buffered.close,
+    );
+    try {
+      yield* buffered.stream;
+    } finally {
+      await sub.cancel();
+    }
   }
 
   @override

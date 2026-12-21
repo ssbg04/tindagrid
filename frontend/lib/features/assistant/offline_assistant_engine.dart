@@ -106,6 +106,26 @@ class OfflineAssistantEngine {
     return AssistantIntent.unknown;
   }
 
+  /// Builds a concise live SQLite store snapshot for open-ended Local AI prompts.
+  Future<String> buildStoreSnapshot() async {
+    final results = await Future.wait([
+      _handleSalesSummary('sales'),
+      _handleLowStock('stock'),
+      _handleTopDebtors('utang'),
+      _handleGcashProfit('gcash'),
+      _handleSupplierPayables('bodega'),
+    ]);
+
+    final buf = StringBuffer();
+    for (final r in results) {
+      buf.writeln('${r.title}: ${r.answer}');
+      for (final b in r.bulletPoints.take(3)) {
+        buf.writeln('  - $b');
+      }
+    }
+    return buf.toString();
+  }
+
   /// Process user query and return deterministic, zero-hallucination Taglish answer
   Future<AssistantResponse> ask(String prompt) async {
     final intent = classifyIntent(prompt);

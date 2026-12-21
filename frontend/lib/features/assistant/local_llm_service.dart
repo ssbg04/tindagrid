@@ -188,6 +188,7 @@ class LocalLlmNotifier extends Notifier<LocalLlmState> {
     required String userQuery,
     required String groundedFacts,
     required bool isTaglish,
+    bool isOpenEnded = false,
   }) async* {
     if (!state.isSupported || !state.isDownloaded || !state.isEnabled) return;
     final path = await _backend.getModelFilePath(modelFileName);
@@ -198,20 +199,28 @@ class LocalLlmNotifier extends Notifier<LocalLlmState> {
       state = state.copyWith(isLoaded: true);
     }
 
-    final systemPrompt = isTaglish
-        ? 'Ikaw si TindaBot, maikling offline assistant para sa sari-sari store. '
-          'Gamitin LAMANG ang mga totoong datos na ibinigay. Huwag mag-imbento ng numero. '
-          'Sumagot sa 2 hanggang 3 maikling pangungusap sa natural na Taglish.'
-        : 'You are TindaBot, a concise offline sari-sari store assistant. '
-          'Use ONLY the exact store facts provided below; never invent numbers. '
-          'Reply in 2 to 3 short, helpful sentences.';
+    final systemPrompt = isOpenEnded
+        ? (isTaglish
+            ? 'Ikaw si TindaBot, magalang at praktikal na offline assistant para sa sari-sari store. '
+              'Sagutin nang direkta at malinaw ang tanong ng may-ari sa natural na Taglish o Ingles (2-4 maikling pangungusap). '
+              'Kung kailangan ng numero ng tindahan, gamitin lang ang totoong datos sa ibaba.'
+            : 'You are TindaBot, a helpful offline assistant for a neighborhood retail store. '
+              'Answer the owner\'s question directly in 2-4 concise sentences. '
+              'When referencing store numbers, use only the live store snapshot provided below.')
+        : (isTaglish
+            ? 'Ikaw si TindaBot, maikling offline assistant para sa sari-sari store. '
+              'Gamitin LAMANG ang mga totoong datos na ibinigay. Huwag mag-imbento ng numero. '
+              'Sumagot sa 2 hanggang 3 maikling pangungusap sa natural na Taglish.'
+            : 'You are TindaBot, a concise offline sari-sari store assistant. '
+              'Use ONLY the exact store facts provided below; never invent numbers. '
+              'Reply in 2 to 3 short, helpful sentences.');
 
-    final userPrompt = 'Store Facts:\n$groundedFacts\n\nQuestion: $userQuery';
+    final userPrompt = 'Live Store Data:\n$groundedFacts\n\nUser Question: $userQuery';
 
     yield* _backend.generateChat(
       systemPrompt: systemPrompt,
       userPrompt: userPrompt,
-      maxTokens: 150,
+      maxTokens: 180,
     );
   }
 
