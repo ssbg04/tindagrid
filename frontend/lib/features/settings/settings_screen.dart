@@ -1,9 +1,15 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
 import '../../core/auth/auth_provider.dart';
+import '../../core/constants/api_constants.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/database/app_database.dart';
 import '../../core/localization/language_provider.dart';
 import '../../core/sync/sync_provider.dart';
 import '../../core/theme/app_theme.dart';
@@ -408,16 +414,34 @@ class SettingsScreen extends ConsumerWidget {
                             ? null
                             : () async {
                                 final scaffold = ScaffoldMessenger.of(context);
+                                if (!authState.isAuthenticated) {
+                                  scaffold.showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        tr.isTaglish
+                                            ? 'Mag-sign in muna gamit ang Google o Email para makapag-sync.'
+                                            : 'Sign in with Google or Email first to sync with cloud.',
+                                      ),
+                                      backgroundColor: Colors.amber.shade800,
+                                    ),
+                                  );
+                                  return;
+                                }
                                 try {
                                   final success = await ref.read(syncProvider.notifier).syncNow();
                                   scaffold.showSnackBar(
                                     SnackBar(
                                       content: Text(
                                         success
-                                            ? (tr.isTaglish ? '☁️ Matagumpay na nai-sync sa Neon Cloud!' : '☁️ Successfully synced with Neon Cloud!')
-                                            : (tr.isTaglish ? 'Naka-offline. Ligtas ang benta sa lokal database.' : 'Offline. Sales safely preserved locally.'),
+                                            ? (tr.isTaglish
+                                                ? 'Matagumpay na nai-sync sa Neon Cloud!'
+                                                : 'Successfully synced with Neon Cloud!')
+                                            : (tr.isTaglish
+                                                ? 'Naka-offline. Ligtas ang benta sa lokal database.'
+                                                : 'Offline. Sales safely preserved locally.'),
                                       ),
-                                      backgroundColor: success ? AppColors.primary : Colors.amber.shade800,
+                                      backgroundColor:
+                                          success ? AppColors.primary : Colors.amber.shade800,
                                     ),
                                   );
                                 } catch (e) {
@@ -458,6 +482,19 @@ class SettingsScreen extends ConsumerWidget {
                         onPressed: syncState.isRestoring
                             ? null
                             : () async {
+                                if (!authState.isAuthenticated) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        tr.isTaglish
+                                            ? 'Mag-sign in muna bago mag-restore mula sa cloud.'
+                                            : 'Sign in first to restore data from cloud.',
+                                      ),
+                                      backgroundColor: Colors.amber.shade800,
+                                    ),
+                                  );
+                                  return;
+                                }
                                 final confirm = await showDialog<bool>(
                                   context: context,
                                   builder: (ctx) => AlertDialog(
@@ -570,19 +607,13 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ),
                 trailing: const Icon(Icons.chevron_right_rounded, size: 20),
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(tr.isTaglish ? 'Ligtas ang iyong PIN gamit ang Flutter Secure Storage' : 'PIN safely protected by Flutter Secure Storage'),
-                    ),
-                  );
-                },
+                onTap: () => _showSecurityModal(context, ref, tr),
               ),
             ),
           ),
           const SizedBox(height: 14),
 
-          // Soft UI System Status & Architecture Card
+          // Soft UI System Status, Diagnostics & Local Backup Card
           Container(
             padding: const EdgeInsets.all(16),
             decoration: SoftDecorations.card(context, radius: 16),
@@ -609,11 +640,42 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'SQLite Drift (Local) + Neon PostgreSQL (Cloud) + Cloudflare R2',
+                  'SQLite Drift (Local) + Hono API (${ApiConstants.defaultBaseUrl}) + Neon PostgreSQL + R2',
                   style: GoogleFonts.inter(
                     fontSize: 11,
                     color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
                   ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(color: borderColor),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      onPressed: () => _testCloudConnection(context, tr),
+                      icon: const Icon(Icons.network_check_rounded, size: 16),
+                      label: Text(
+                        tr.isTaglish ? 'I-test ang Cloud API' : 'Test Cloud Connection',
+                        style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(color: borderColor),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      onPressed: () => _exportLocalBackupJson(context, ref, tr),
+                      icon: const Icon(Icons.download_rounded, size: 16),
+                      label: Text(
+                        tr.isTaglish ? 'Kopyahin Local Backup (JSON)' : 'Copy Local Backup (JSON)',
+                        style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -623,6 +685,268 @@ class SettingsScreen extends ConsumerWidget {
     ),
   ),
 );
+  }
+
+  Future<void> _showSecurityModal(BuildContext context, WidgetRef ref, AppStrings tr) async {
+    const storage = FlutterSecureStorage();
+    const pinKey = 'tg_local_store_pin';
+    String? existingPin;
+    try {
+      existingPin = await storage.read(key: pinKey);
+    } catch (_) {}
+
+    if (!context.mounted) return;
+    final pinCtrl = TextEditingController();
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final isLight = Theme.of(ctx).brightness == Brightness.light;
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Container(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                20,
+                20,
+                MediaQuery.of(ctx).viewInsets.bottom + 20,
+              ),
+              decoration: BoxDecoration(
+                color: isLight ? Colors.white : AppColors.surfaceDark,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+              ),
+              child: SafeArea(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      tr.securitySection,
+                      style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      existingPin != null
+                          ? (tr.isTaglish
+                              ? 'May naka-set na Store PIN sa device na ito.'
+                              : 'A local Store PIN is currently set on this device.')
+                          : (tr.isTaglish
+                              ? 'Magtakda ng 4-6 digit Store PIN para protektahan ang settings.'
+                              : 'Set a 4-6 digit Store PIN stored in device secure storage.'),
+                      style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade600),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: pinCtrl,
+                      obscureText: true,
+                      maxLength: 6,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: existingPin != null
+                            ? (tr.isTaglish ? 'Bagong 4-6 digit PIN' : 'New 4-6 digit PIN')
+                            : '4-6 digit Store PIN',
+                        prefixIcon: const Icon(Icons.pin_outlined, size: 20),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: () async {
+                              final pin = pinCtrl.text.trim();
+                              if (!RegExp(r'^\d{4,6}$').hasMatch(pin)) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      tr.isTaglish
+                                          ? 'Ang PIN ay dapat 4 hanggang 6 na numero.'
+                                          : 'PIN must be 4 to 6 digits.',
+                                    ),
+                                    backgroundColor: Colors.red.shade700,
+                                  ),
+                                );
+                                return;
+                              }
+                              await storage.write(key: pinKey, value: pin);
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      tr.isTaglish ? 'Na-save ang Store PIN!' : 'Store PIN saved!',
+                                    ),
+                                    backgroundColor: AppColors.primary,
+                                  ),
+                                );
+                              }
+                            },
+                            child: Text(tr.isTaglish ? 'I-save ang PIN' : 'Save PIN'),
+                          ),
+                        ),
+                        if (existingPin != null) ...[
+                          const SizedBox(width: 8),
+                          OutlinedButton(
+                            onPressed: () async {
+                              await storage.delete(key: pinKey);
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      tr.isTaglish ? 'Tinanggal ang Store PIN.' : 'Store PIN removed.',
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
+                            child: Text(tr.isTaglish ? 'Alisin' : 'Remove'),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final ok = await ref.read(authProvider.notifier).unlockWithBiometrics();
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                ok
+                                    ? (tr.isTaglish
+                                        ? 'Verified ang Biometrics!'
+                                        : 'Biometrics verified!')
+                                    : (tr.isTaglish
+                                        ? 'Hindi available o kinansela ang Biometrics.'
+                                        : 'Biometrics unavailable or canceled.'),
+                              ),
+                              backgroundColor: ok ? AppColors.primary : Colors.amber.shade800,
+                            ),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.fingerprint_rounded, size: 18),
+                      label: Text(tr.isTaglish ? 'I-test ang Fingerprint / Face ID' : 'Test Biometrics'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _testCloudConnection(BuildContext context, AppStrings tr) async {
+    final scaffold = ScaffoldMessenger.of(context);
+    final sw = Stopwatch()..start();
+    try {
+      final res = await http
+          .get(Uri.parse('${ApiConstants.defaultBaseUrl}/health'))
+          .timeout(const Duration(seconds: 6));
+      sw.stop();
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body) as Map<String, dynamic>;
+        final dbState = data['database'] ?? 'unknown';
+        scaffold.showSnackBar(
+          SnackBar(
+            content: Text(
+              'API OK (${sw.elapsedMilliseconds}ms) • DB: $dbState',
+            ),
+            backgroundColor: AppColors.primary,
+          ),
+        );
+      } else {
+        scaffold.showSnackBar(
+          SnackBar(
+            content: Text('API HTTP ${res.statusCode} (${sw.elapsedMilliseconds}ms)'),
+            backgroundColor: Colors.amber.shade800,
+          ),
+        );
+      }
+    } catch (e) {
+      sw.stop();
+      scaffold.showSnackBar(
+        SnackBar(
+          content: Text('Connection failed (${sw.elapsedMilliseconds}ms): $e'),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    }
+  }
+
+  Future<void> _exportLocalBackupJson(
+    BuildContext context,
+    WidgetRef ref,
+    AppStrings tr,
+  ) async {
+    final scaffold = ScaffoldMessenger.of(context);
+    try {
+      final db = ref.read(databaseProvider);
+      final products = await db.watchAllProducts().first;
+      final debts = await db.watchAllDebts().first;
+      final payload = {
+        'exportedAt': DateTime.now().toIso8601String(),
+        'counts': {
+          'products': products.length,
+          'debts': debts.length,
+        },
+        'products': products
+            .map(
+              (p) => {
+                'id': p.id,
+                'barcode': p.barcode,
+                'name': p.name,
+                'category': p.category,
+                'costPrice': p.costPrice,
+                'sellingPrice': p.sellingPrice,
+                'currentStock': p.currentStock,
+                'unit': p.unit,
+                'isTingi': p.isTingi,
+              },
+            )
+            .toList(),
+        'debts': debts
+            .map(
+              (d) => {
+                'id': d.id,
+                'customerName': d.customerName,
+                'customerPhone': d.customerPhone,
+                'totalAmount': d.totalAmount,
+                'remainingBalance': d.remainingBalance,
+                'status': d.status,
+                'notes': d.notes,
+              },
+            )
+            .toList(),
+      };
+      await Clipboard.setData(
+        ClipboardData(text: const JsonEncoder.withIndent('  ').convert(payload)),
+      );
+      scaffold.showSnackBar(
+        SnackBar(
+          content: Text(
+            tr.isTaglish
+                ? 'Nakopya ang backup JSON (${products.length} paninda, ${debts.length} utang).'
+                : 'Backup JSON copied (${products.length} products, ${debts.length} debts).',
+          ),
+          backgroundColor: AppColors.primary,
+        ),
+      );
+    } catch (e) {
+      scaffold.showSnackBar(
+        SnackBar(
+          content: Text('Backup export failed: $e'),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    }
   }
 }
 

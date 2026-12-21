@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/localization/language_provider.dart';
@@ -219,33 +220,99 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                         color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
                       ),
                     ),
-                    InkWell(
-                      onTap: () async {
-                        await Clipboard.setData(ClipboardData(text: state.publicUrl));
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Copied store link to clipboard!'),
-                              backgroundColor: AppColors.primary,
-                              duration: Duration(seconds: 2),
-                            ),
-                          );
-                        }
-                      },
-                      child: Row(
-                        children: [
-                          const Icon(Icons.copy_rounded, size: 14, color: AppColors.primary),
-                          const SizedBox(width: 4),
-                          Text(
-                            tr.isTaglish ? 'Kopyahin' : 'Copy',
-                            style: GoogleFonts.inter(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.primary,
-                            ),
+                    Row(
+                      children: [
+                        InkWell(
+                          onTap: () {
+                            showDialog<void>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: Text(
+                                  state.name,
+                                  textAlign: TextAlign.center,
+                                  style: GoogleFonts.outfit(fontWeight: FontWeight.w700),
+                                ),
+                                content: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                      child: QrImageView(
+                                        data: state.publicUrl,
+                                        version: QrVersions.auto,
+                                        size: 200,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Text(
+                                      state.publicUrl,
+                                      textAlign: TextAlign.center,
+                                      style: GoogleFonts.inter(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.of(ctx).pop(),
+                                    child: Text(tr.isTaglish ? 'Isara' : 'Close'),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                          child: Row(
+                            children: [
+                              const Icon(Icons.qr_code_2_rounded, size: 15, color: AppColors.primary),
+                              const SizedBox(width: 3),
+                              Text(
+                                'QR',
+                                style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(width: 12),
+                        InkWell(
+                          onTap: () async {
+                            await Clipboard.setData(ClipboardData(text: state.publicUrl));
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Copied store link to clipboard!'),
+                                  backgroundColor: AppColors.primary,
+                                  duration: Duration(seconds: 2),
+                                ),
+                              );
+                            }
+                          },
+                          child: Row(
+                            children: [
+                              const Icon(Icons.copy_rounded, size: 14, color: AppColors.primary),
+                              const SizedBox(width: 4),
+                              Text(
+                                tr.isTaglish ? 'Kopyahin' : 'Copy',
+                                style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
