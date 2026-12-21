@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 /// Centralized network endpoints and domain configurations for TindaGrid
 class ApiConstants {
   /// Root domain for public frontstore and storefront URLs
@@ -11,12 +9,19 @@ class ApiConstants {
   /// Local development fallback endpoint
   static const String localBaseUrl = 'http://localhost:3000';
 
-  /// Returns the appropriate base URL based on runtime mode
+  /// Optional override via --dart-define=API_BASE_URL=http://localhost:3000
+  static const String _envBaseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: '',
+  );
+
+  /// Returns the appropriate base URL (defaults to live Fly.io API so mobile debug
+  /// and Web POS talk to the same backend; override with --dart-define=API_BASE_URL=...)
   static String get defaultBaseUrl {
-    if (kReleaseMode || kIsWeb) {
-      return productionBaseUrl;
+    if (_envBaseUrl.isNotEmpty) {
+      return _envBaseUrl;
     }
-    return localBaseUrl;
+    return productionBaseUrl;
   }
 
   /// Google OAuth Web Client ID passed via --dart-define=GOOGLE_WEB_CLIENT_ID=...

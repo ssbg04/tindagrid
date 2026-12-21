@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/sync/companion_scanner_service.dart';
 import '../../core/utils/feedback_helper.dart';
 
 class BarcodeScannerScreen extends StatefulWidget {
-  const BarcodeScannerScreen({super.key});
+  final CompanionScannerService? companionService;
+
+  const BarcodeScannerScreen({super.key, this.companionService});
 
   @override
   State<BarcodeScannerScreen> createState() => _BarcodeScannerScreenState();
@@ -15,14 +18,24 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
     with SingleTickerProviderStateMixin {
   late final MobileScannerController _controller;
   late final AnimationController _scanAnimationController;
+  late final CompanionScannerService _companionService;
   bool _hasDetected = false;
   bool _isTorchOn = false;
+
+  // Companion Web POS pairing state
+  String? _pairedSessionId;
+  String? _pairedCode;
+  int _sentCount = 0;
+  String? _lastSentBarcode;
+  DateTime? _lastSentAt;
+  bool _isPushing = false;
 
   @override
   void initState() {
     super.initState();
+    _companionService = widget.companionService ?? CompanionScannerService();
     _controller = MobileScannerController(
-      detectionSpeed: DetectionSpeed.noDuplicates,
+      detectionSpeed: DetectionSpeed.normal,
       facing: CameraFacing.back,
       torchEnabled: false,
     );
@@ -40,17 +53,127 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
     super.dispose();
   }
 
-  void _onDetect(BarcodeCapture capture) {
-    if (_hasDetected) return;
-
-    final barcodes = capture.barcodes;
-    if (barcodes.isNotEmpty) {
-      final code = barcodes.first.rawValue;
-      if (code != null && code.trim().isNotEmpty) {
-        setState(() => _hasDetected = true);
-        FeedbackHelper.triggerSuccessFeedback();
-        Navigator.of(context).pop(code.trim());
+  ({String sessionId, String code})? _parsePairingQr(String raw) {
+    final uri = Uri.tryParse(raw);
+    if (uri != null && uri.scheme == 'tindagrid' && uri.host == 'pair-scanner') {
+      final sessionId = uri.queryParameters['sessionId'];
+      final code = uri.queryParameters['code'] ?? sessionId;
+      if (sessionId != null && sessionId.isNotEmpty) {
+        return (sessionId: sessionId, code: code ?? sessionId);
       }
+    }
+    return null;
+  }
+
+  void _enterPairedMode(String sessionId, String code) {
+    FeedbackHelper.triggerSuccessFeedback();
+    setState(() {
+      _pairedSessionId = sessionId;
+      _pairedCode = code;
+      _sentCount = 0;
+      _lastSentBarcode = null;
+      _lastSentAt = null;
+      _hasDetected = false;
+    });
+  }
+
+  Future<void> _onDetect(BarcodeCapture capture) async {
+    final barcodes = capture.barcodes;
+    if (barcodes.isEmpty) return;
+
+    final raw = barcodes.first.rawValue?.trim();
+    if (raw == null || raw.isEmpty) return;
+
+    // 1. Check if user scanned a Web POS pairing QR
+    final pairing = _parsePairingQr(raw);
+    if (pairing != null) {
+      if (_pairedSessionId != pairing.sessionId) {
+        _enterPairedMode(pairing.sessionId, pairing.code);
+      }
+      return;
+    }
+
+    // 2. If paired to Web POS, stream scanned barcode continuously via HTTP relay
+    if (_pairedSessionId != null) {
+      final now = DateTime.now();
+      if (_isPushing) return;
+      if (_lastSentBarcode == raw &&
+          _lastSentAt != null &&
+          now.difference(_lastSentAt!) < const Duration(milliseconds: 1500)) {
+        return;
+      }
+
+      setState(() => _isPushing = true);
+      final ok = await _companionService.pushScan(
+        sessionIdOrCode: _pairedSessionId!,
+        barcode: raw,
+      );
+      if (!mounted) return;
+
+      if (ok) {
+        FeedbackHelper.triggerSuccessFeedback();
+        setState(() {
+          _sentCount += 1;
+          _lastSentBarcode = raw;
+          _lastSentAt = DateTime.now();
+          _isPushing = false;
+        });
+      } else {
+        setState(() => _isPushing = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Failed to push scan. Session may have expired.'),
+            backgroundColor: Colors.red.shade700,
+          ),
+        );
+      }
+      return;
+    }
+
+    // 3. Standard single-scan mode: return barcode to phone POS
+    if (_hasDetected) return;
+    setState(() => _hasDetected = true);
+    FeedbackHelper.triggerSuccessFeedback();
+    Navigator.of(context).pop(raw);
+  }
+
+  Future<void> _showManualPairDialog() async {
+    final controller = TextEditingController();
+    final code = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          'Pair to Web POS',
+          style: GoogleFonts.outfit(fontWeight: FontWeight.w700),
+        ),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.characters,
+          decoration: const InputDecoration(
+            labelText: 'Pairing Code',
+            hintText: 'SCAN-1234',
+          ),
+          onSubmitted: (v) => Navigator.of(ctx).pop(v.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
+            child: const Text('Pair'),
+          ),
+        ],
+      ),
+    );
+
+    if (code != null && code.isNotEmpty && mounted) {
+      final normalized = code.toUpperCase().startsWith('SCAN-')
+          ? code.toUpperCase()
+          : 'SCAN-$code';
+      _enterPairedMode(normalized, normalized);
     }
   }
 
@@ -141,10 +264,18 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.barcode_reader, color: AppColors.primary, size: 16),
+                        Icon(
+                          _pairedSessionId != null
+                              ? Icons.phonelink_ring_rounded
+                              : Icons.barcode_reader,
+                          color: _pairedSessionId != null ? Colors.greenAccent : AppColors.primary,
+                          size: 16,
+                        ),
                         const SizedBox(width: 6),
                         Text(
-                          'Scan Barcode',
+                          _pairedSessionId != null
+                              ? 'Web POS: $_pairedCode'
+                              : 'Scan Barcode',
                           style: GoogleFonts.outfit(
                             color: Colors.white,
                             fontSize: 13,
@@ -193,29 +324,97 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
             ),
           ),
 
-          // 5. Bottom Helper Hint
+          // 5. Bottom Helper Hint & Companion Pairing Controls
           Positioned(
-            bottom: 48,
-            left: 24,
-            right: 24,
-            child: Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.65),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.white12, width: 0.8),
-                ),
-                child: Text(
-                  'I-tapat ang barcode ng paninda sa gitna ng frame',
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(
-                    color: Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
+            bottom: 36,
+            left: 20,
+            right: 20,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_pairedSessionId != null) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.green.shade900.withValues(alpha: 0.85),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: Colors.greenAccent.withValues(alpha: 0.5)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.check_circle_rounded, color: Colors.greenAccent, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Paired to Web POS ($_pairedCode) • $_sentCount sent',
+                                style: GoogleFonts.outfit(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              if (_lastSentBarcode != null)
+                                Text(
+                                  'Last sent: $_lastSentBarcode',
+                                  style: GoogleFonts.sourceCodePro(
+                                    color: Colors.greenAccent.shade100,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            setState(() {
+                              _pairedSessionId = null;
+                              _pairedCode = null;
+                              _sentCount = 0;
+                              _lastSentBarcode = null;
+                            });
+                          },
+                          child: const Text(
+                            'Unpair',
+                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ),
+                ] else ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.65),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: Colors.white12, width: 0.8),
+                    ),
+                    child: Text(
+                      'Point camera at a product barcode or Web POS pairing QR',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.inter(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.black.withValues(alpha: 0.7),
+                      foregroundColor: Colors.white,
+                      side: const BorderSide(color: Colors.white24),
+                    ),
+                    onPressed: _showManualPairDialog,
+                    icon: const Icon(Icons.phonelink_ring_rounded, size: 16),
+                    label: const Text('Enter Web POS Code (SCAN-XXXX)'),
+                  ),
+                ],
+              ],
             ),
           ),
         ],

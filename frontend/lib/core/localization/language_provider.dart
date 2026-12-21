@@ -107,7 +107,7 @@ class AppStrings {
 
 class LanguageNotifier extends Notifier<AppLanguage> {
   @override
-  AppLanguage build() => AppLanguage.taglish;
+  AppLanguage build() => AppLanguage.english;
 
   void toggleLanguage() {
     state = state == AppLanguage.taglish ? AppLanguage.english : AppLanguage.taglish;

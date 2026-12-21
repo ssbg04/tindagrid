@@ -18,36 +18,37 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 1. Verify Brand name and default Taglish state on POS
+    // 1. Verify Brand name and default English state on POS
     expect(find.text('TindaGrid'), findsOneWidget);
-    expect(find.text('Naka-sync'), findsOneWidget);
+    expect(find.text('Synced'), findsOneWidget);
 
-    // 2. Verify Android Navigation Bar destinations are present in Taglish
+    // 2. Verify Android Navigation Bar destinations are present in English
     expect(find.text('POS'), findsOneWidget);
-    expect(find.text('Paninda'), findsOneWidget);
-    expect(find.text('Utang'), findsOneWidget);
+    expect(find.text('Inventory'), findsOneWidget);
+    expect(find.text('Debts'), findsOneWidget);
     expect(find.text('GCash'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
 
-    // 3. Test 1-Tap Theme Toggle in AppBar
-    final themeToggleIcon = find.byIcon(Icons.light_mode_outlined);
+    // 3. Test 1-Tap Theme Toggle in AppBar (default Light -> Dark)
     final darkToggleIcon = find.byIcon(Icons.dark_mode_outlined);
-    expect(themeToggleIcon.evaluate().isNotEmpty || darkToggleIcon.evaluate().isNotEmpty, isTrue);
-
-    if (themeToggleIcon.evaluate().isNotEmpty) {
-      await tester.tap(themeToggleIcon);
-    } else {
-      await tester.tap(darkToggleIcon);
-    }
+    expect(darkToggleIcon, findsOneWidget);
+    await tester.tap(darkToggleIcon);
     await tester.pumpAndSettle();
 
-    // 4. Test 1-Tap Language Toggle in AppBar (Taglish -> English)
-    final langToggle = find.text('Taglish');
+    // 4. Test 1-Tap Language Toggle in AppBar (English -> Taglish -> English)
+    final langToggle = find.text('English');
     expect(langToggle, findsOneWidget);
     await tester.tap(langToggle);
     await tester.pumpAndSettle();
 
-    // Verify UI switched to English
+    expect(find.text('Naka-sync'), findsOneWidget);
+    expect(find.text('Taglish'), findsOneWidget);
+    expect(find.text('Paninda'), findsOneWidget);
+    expect(find.text('Utang'), findsOneWidget);
+
+    await tester.tap(find.text('Taglish'));
+    await tester.pumpAndSettle();
+
     expect(find.text('Synced'), findsOneWidget);
     expect(find.text('English'), findsOneWidget);
     expect(find.text('Inventory'), findsOneWidget);
