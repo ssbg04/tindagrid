@@ -390,6 +390,11 @@ class AppDatabase extends _$AppDatabase {
         .watch();
   }
 
+  /// Watch all customer debts (active + paid history)
+  Stream<List<Debt>> watchAllDebts() {
+    return (select(debts)..orderBy([(d) => OrderingTerm.desc(d.borrowedDate)])).watch();
+  }
+
   /// Create a new Pautang entry with items
   Future<String> recordDebt({
     required String customerName,

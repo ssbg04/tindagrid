@@ -23,15 +23,29 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
   late TabController _tabController;
   static const _uuid = Uuid();
 
+  final TextEditingController _debtSearchCtrl = TextEditingController();
+  final TextEditingController _payableSearchCtrl = TextEditingController();
+  String _debtQuery = '';
+  String _payableQuery = '';
+  String _debtFilter = 'ACTIVE'; // 'ACTIVE', 'OVERDUE', 'PARTIAL', 'PAID'
+
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _debtSearchCtrl.addListener(() {
+      if (mounted) setState(() => _debtQuery = _debtSearchCtrl.text.trim().toLowerCase());
+    });
+    _payableSearchCtrl.addListener(() {
+      if (mounted) setState(() => _payableQuery = _payableSearchCtrl.text.trim().toLowerCase());
+    });
   }
 
   @override
   void dispose() {
     _tabController.dispose();
+    _debtSearchCtrl.dispose();
+    _payableSearchCtrl.dispose();
     super.dispose();
   }
 
@@ -89,10 +103,36 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
 
   Widget _buildCustomerDebtsTab(AppDatabase db, AppStrings tr, bool isLight, Color borderColor) {
     return StreamBuilder<List<Debt>>(
-      stream: db.watchActiveDebts(),
+      stream: db.watchAllDebts(),
       builder: (context, snapshot) {
-        final debtList = snapshot.data ?? [];
-        final totalCollectibles = debtList.fold(0.0, (sum, d) => sum + d.remainingBalance);
+        final allDebts = snapshot.data ?? [];
+        final now = DateTime.now();
+        final activeDebts = allDebts.where((d) => d.status != 'PAID').toList();
+        final overdueCount = activeDebts
+            .where((d) => d.dueDate != null && d.dueDate!.isBefore(now))
+            .length;
+        final paidCount = allDebts.where((d) => d.status == 'PAID').length;
+        final totalCollectibles = activeDebts.fold(0.0, (sum, d) => sum + d.remainingBalance);
+
+        final debtList = allDebts.where((d) {
+          if (_debtQuery.isNotEmpty) {
+            final matchesName = d.customerName.toLowerCase().contains(_debtQuery);
+            final matchesPhone = (d.customerPhone ?? '').toLowerCase().contains(_debtQuery);
+            final matchesNotes = (d.notes ?? '').toLowerCase().contains(_debtQuery);
+            if (!matchesName && !matchesPhone && !matchesNotes) return false;
+          }
+          switch (_debtFilter) {
+            case 'OVERDUE':
+              return d.status != 'PAID' && d.dueDate != null && d.dueDate!.isBefore(now);
+            case 'PARTIAL':
+              return d.status == 'PARTIALLY_PAID';
+            case 'PAID':
+              return d.status == 'PAID';
+            case 'ACTIVE':
+            default:
+              return d.status != 'PAID';
+          }
+        }).toList();
 
         return Center(
           child: ConstrainedBox(
@@ -145,7 +185,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${debtList.length} ${tr.activeDebtors}',
+                    '${activeDebts.length} ${tr.activeDebtors}${overdueCount > 0 ? ' • $overdueCount overdue' : ''}',
                     style: GoogleFonts.inter(
                       color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
                       fontSize: 13,
@@ -155,7 +195,39 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
+
+            // Search & Filter Bar
+            TextField(
+              controller: _debtSearchCtrl,
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                hintText: tr.isTaglish ? 'Hanapin ang suki o telepono...' : 'Search borrower, phone, or notes...',
+                isDense: true,
+                suffixIcon: _debtQuery.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear_rounded, size: 18),
+                        onPressed: () => _debtSearchCtrl.clear(),
+                      )
+                    : null,
+              ),
+            ),
+            const SizedBox(height: 10),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _buildDebtFilterChip('ACTIVE', '${tr.isTaglish ? 'Aktibo' : 'Active'} (${activeDebts.length})'),
+                  const SizedBox(width: 8),
+                  _buildDebtFilterChip('OVERDUE', '${tr.isTaglish ? 'Lagpas Due' : 'Overdue'} ($overdueCount)'),
+                  const SizedBox(width: 8),
+                  _buildDebtFilterChip('PARTIAL', tr.isTaglish ? 'May Bawas' : 'Partial'),
+                  const SizedBox(width: 8),
+                  _buildDebtFilterChip('PAID', '${tr.isTaglish ? 'Bayad na' : 'Paid'} ($paidCount)'),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
 
             // Quick Add Customer Debt Action
             ElevatedButton.icon(
@@ -184,7 +256,9 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                       Icon(Icons.check_circle_outline_rounded, size: 50, color: Colors.green.shade400),
                       const SizedBox(height: 10),
                       Text(
-                        tr.isTaglish ? 'Walang aktibong pautang. Bayad lahat!' : 'No active customer debts. All settled!',
+                        _debtFilter == 'PAID'
+                            ? (tr.isTaglish ? 'Wala pang bayad na talaan.' : 'No settled debts yet.')
+                            : (tr.isTaglish ? 'Walang aktibong pautang. Bayad lahat!' : 'No matching customer debts.'),
                         style: GoogleFonts.inter(fontSize: 14, color: Colors.grey.shade600),
                       ),
                     ],
@@ -201,6 +275,15 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
     );
   }
 
+  Widget _buildDebtFilterChip(String key, String label) {
+    return ChoiceChip(
+      label: Text(label, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600)),
+      selected: _debtFilter == key,
+      selectedColor: AppColors.primary.withValues(alpha: 0.18),
+      onSelected: (_) => setState(() => _debtFilter = key),
+    );
+  }
+
   Widget _buildCustomerDebtCard(
     BuildContext context,
     AppDatabase db,
@@ -209,6 +292,11 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
     bool isLight,
     Color borderColor,
   ) {
+    final isPaid = debt.status == 'PAID';
+    final isOverdue = !isPaid && debt.dueDate != null && debt.dueDate!.isBefore(DateTime.now());
+    final paidAmount = (debt.totalAmount - debt.remainingBalance).clamp(0.0, debt.totalAmount);
+    final progress = debt.totalAmount > 0 ? (paidAmount / debt.totalAmount).clamp(0.0, 1.0) : 0.0;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
@@ -223,15 +311,68 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      debt.customerName,
-                      style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 16),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            debt.customerName,
+                            style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 16),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (isOverdue) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.red.shade100,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              'OVERDUE',
+                              style: GoogleFonts.inter(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.red.shade800,
+                              ),
+                            ),
+                          ),
+                        ] else if (isPaid) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.green.shade100,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              'PAID',
+                              style: GoogleFonts.inter(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.green.shade800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                     if (debt.customerPhone != null && debt.customerPhone!.isNotEmpty) ...[
                       const SizedBox(height: 2),
                       Text(
                         debt.customerPhone!,
                         style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade600),
+                      ),
+                    ],
+                    if (debt.dueDate != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        '${tr.dueDate}: ${debt.dueDate!.month}/${debt.dueDate!.day}/${debt.dueDate!.year}',
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          color: isOverdue ? Colors.red.shade700 : Colors.grey.shade600,
+                          fontWeight: isOverdue ? FontWeight.w700 : FontWeight.w500,
+                        ),
                       ),
                     ],
                   ],
@@ -241,22 +382,44 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    '₱ ${debt.remainingBalance.toStringAsFixed(2)}',
+                    isPaid
+                        ? '₱ ${debt.totalAmount.toStringAsFixed(2)}'
+                        : '₱ ${debt.remainingBalance.toStringAsFixed(2)}',
                     style: GoogleFonts.outfit(
                       fontWeight: FontWeight.w800,
                       fontSize: 18,
-                      color: AppColors.warningDark,
+                      color: isPaid
+                          ? Colors.green.shade700
+                          : (isOverdue ? Colors.red.shade700 : AppColors.warningDark),
                     ),
                   ),
                   if (debt.status == 'PARTIALLY_PAID')
                     Text(
-                      tr.isTaglish ? 'May bawas na' : 'Partially paid',
-                      style: GoogleFonts.inter(fontSize: 10, color: Colors.orange.shade700, fontWeight: FontWeight.w600),
+                      tr.isTaglish
+                          ? 'Bayad na: ₱${paidAmount.toStringAsFixed(0)} / ₱${debt.totalAmount.toStringAsFixed(0)}'
+                          : 'Paid ₱${paidAmount.toStringAsFixed(0)} / ₱${debt.totalAmount.toStringAsFixed(0)}',
+                      style: GoogleFonts.inter(
+                        fontSize: 10,
+                        color: Colors.orange.shade700,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                 ],
               ),
             ],
           ),
+          if (debt.status == 'PARTIALLY_PAID') ...[
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 5,
+                backgroundColor: Colors.orange.withValues(alpha: 0.15),
+                valueColor: AlwaysStoppedAnimation<Color>(Colors.orange.shade700),
+              ),
+            ),
+          ],
           if (debt.notes != null && debt.notes!.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
@@ -268,36 +431,44 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
           Divider(color: borderColor, height: 1),
           const SizedBox(height: 8),
 
-          // Actions Row
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              // 1-Tap Share Reminder (SMS / WhatsApp)
-              TextButton.icon(
-                onPressed: () => _shareDebtReminder(context, tr, debt, db),
-                icon: const Icon(Icons.send_rounded, size: 16),
-                label: Text(
-                  tr.isTaglish ? 'I-remind' : 'Remind',
-                  style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w700),
-                ),
+          if (isPaid)
+            Text(
+              tr.isTaglish
+                  ? 'Kumpletong nabayaran (${debt.updatedAt.month}/${debt.updatedAt.day}/${debt.updatedAt.year})'
+                  : 'Settled on ${debt.updatedAt.month}/${debt.updatedAt.day}/${debt.updatedAt.year}',
+              style: GoogleFonts.inter(
+                fontSize: 11,
+                color: Colors.green.shade700,
+                fontWeight: FontWeight.w600,
               ),
-
-              // View Items & Settle Payment Button
-              ElevatedButton(
-                onPressed: () => _showSettleDebtModal(context, db, tr, debt),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            )
+          else
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                TextButton.icon(
+                  onPressed: () => _shareDebtReminder(context, tr, debt, db),
+                  icon: const Icon(Icons.send_rounded, size: 16),
+                  label: Text(
+                    tr.isTaglish ? 'I-remind' : 'Remind',
+                    style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
                 ),
-                child: Text(
-                  tr.isTaglish ? 'Maningil / Bawas' : 'Settle Payment',
-                  style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w700),
+                ElevatedButton(
+                  onPressed: () => _showSettleDebtModal(context, db, tr, debt),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                  child: Text(
+                    tr.isTaglish ? 'Tingnan / Maningil' : 'Items & Settle',
+                    style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
         ],
       ),
     );
@@ -311,8 +482,14 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
     return StreamBuilder<List<Payable>>(
       stream: db.watchPendingPayables(),
       builder: (context, snapshot) {
-        final payablesList = snapshot.data ?? [];
-        final totalPayables = payablesList.fold(
+        final allPayables = snapshot.data ?? [];
+        final payablesList = allPayables.where((p) {
+          if (_payableQuery.isEmpty) return true;
+          return p.supplierName.toLowerCase().contains(_payableQuery) ||
+              (p.contactNumber ?? '').toLowerCase().contains(_payableQuery) ||
+              (p.reminderNotes ?? '').toLowerCase().contains(_payableQuery);
+        }).toList();
+        final totalPayables = allPayables.fold(
           0.0,
           (sum, p) => sum + (p.totalAmount - p.paidAmount),
         );
@@ -424,7 +601,23 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
+
+            TextField(
+              controller: _payableSearchCtrl,
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                hintText: tr.isTaglish ? 'Hanapin ang supplier o bodega...' : 'Search supplier, phone, or invoice...',
+                isDense: true,
+                suffixIcon: _payableQuery.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear_rounded, size: 18),
+                        onPressed: () => _payableSearchCtrl.clear(),
+                      )
+                    : null,
+              ),
+            ),
+            const SizedBox(height: 14),
 
             // Quick Add Supplier Payable Action
             ElevatedButton.icon(
@@ -481,7 +674,8 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
     final remaining = payable.totalAmount - payable.paidAmount;
     final now = DateTime.now();
     final differenceHours = payable.dueDate.difference(now).inHours;
-    final isUrgent = differenceHours <= 48 && remaining > 0;
+    final isOverdue = payable.dueDate.isBefore(now) && remaining > 0;
+    final isUrgent = !isOverdue && differenceHours <= 48 && remaining > 0;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -499,24 +693,27 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                   children: [
                     Row(
                       children: [
-                        Text(
-                          payable.supplierName,
-                          style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 16),
+                        Flexible(
+                          child: Text(
+                            payable.supplierName,
+                            style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 16),
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                        if (isUrgent) ...[
+                        if (isOverdue || isUrgent) ...[
                           const SizedBox(width: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
-                              color: Colors.red.shade100,
+                              color: isOverdue ? Colors.red.shade700 : Colors.red.shade100,
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
-                              '48H DUE',
+                              isOverdue ? 'OVERDUE' : '48H DUE',
                               style: GoogleFonts.inter(
                                 fontSize: 9,
                                 fontWeight: FontWeight.w800,
-                                color: Colors.red.shade800,
+                                color: isOverdue ? Colors.white : Colors.red.shade800,
                               ),
                             ),
                           ),
@@ -567,22 +764,49 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
           Divider(color: borderColor, height: 1),
           const SizedBox(height: 8),
 
-          // Settle Supplier Payment Button
-          Align(
-            alignment: Alignment.centerRight,
-            child: ElevatedButton(
-              onPressed: () => _showSettlePayableModal(context, db, tr, payable),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: isUrgent ? Colors.red.shade600 : Colors.blue.shade700,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          // Supplier Contact & Settle Row
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              if (payable.contactNumber != null && payable.contactNumber!.isNotEmpty)
+                Row(
+                  children: [
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'Call Supplier',
+                      icon: const Icon(Icons.call_rounded, size: 18, color: AppColors.primary),
+                      onPressed: () async {
+                        final uri = Uri(scheme: 'tel', path: payable.contactNumber);
+                        if (await canLaunchUrl(uri)) await launchUrl(uri);
+                      },
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'SMS Supplier',
+                      icon: const Icon(Icons.sms_outlined, size: 18, color: AppColors.primary),
+                      onPressed: () async {
+                        final uri = Uri(scheme: 'sms', path: payable.contactNumber);
+                        if (await canLaunchUrl(uri)) await launchUrl(uri);
+                      },
+                    ),
+                  ],
+                )
+              else
+                const SizedBox.shrink(),
+              ElevatedButton(
+                onPressed: () => _showSettlePayableModal(context, db, tr, payable),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: (isOverdue || isUrgent) ? Colors.red.shade600 : Colors.blue.shade700,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+                child: Text(
+                  tr.isTaglish ? 'Magbayad sa Bodega' : 'Settle Supplier Payment',
+                  style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w700),
+                ),
               ),
-              child: Text(
-                tr.isTaglish ? 'Magbayad sa Bodega' : 'Settle Supplier Payment',
-                style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w700),
-              ),
-            ),
+            ],
           ),
         ],
       ),
@@ -897,6 +1121,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
 
   void _showSettleDebtModal(BuildContext context, AppDatabase db, AppStrings tr, Debt debt) {
     final paymentCtrl = TextEditingController(text: debt.remainingBalance.toStringAsFixed(2));
+    final halfAmount = (debt.remainingBalance / 2);
 
     showModalBottomSheet(
       context: context,
@@ -904,65 +1129,157 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
       backgroundColor: Colors.transparent,
       builder: (ctx) {
         final isLight = Theme.of(ctx).brightness == Brightness.light;
-        return Container(
-          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
-          decoration: BoxDecoration(
-            color: isLight ? Colors.white : AppColors.surfaceDark,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                tr.isTaglish ? 'Singilin / Bawasan ang Utang' : 'Settle Customer Debt',
-                style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w700),
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 500),
+            child: Container(
+              padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+              decoration: BoxDecoration(
+                color: isLight ? Colors.white : AppColors.surfaceDark,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
               ),
-              const SizedBox(height: 6),
-              Text(
-                'Customer: ${debt.customerName} • Natitira: ₱${debt.remainingBalance.toStringAsFixed(2)}',
-                style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade600),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: paymentCtrl,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(
-                  labelText: tr.isTaglish ? 'Halaga ng Ibinayad (₱)' : 'Payment Amount (₱)',
-                  prefixIcon: const Icon(Icons.payments_rounded, size: 20),
-                ),
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () async {
-                  final payAmt = double.tryParse(paymentCtrl.text.trim()) ?? 0.0;
-                  if (payAmt <= 0) return;
-
-                  await db.payDebt(debt.id, payAmt);
-                  await FeedbackHelper.triggerSuccessFeedback();
-
-                  if (context.mounted) {
-                    Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          tr.isTaglish
-                              ? '✅ Naitala ang bayad na ₱${payAmt.toStringAsFixed(2)}!'
-                              : '✅ Payment of ₱${payAmt.toStringAsFixed(2)} recorded!',
-                        ),
-                        backgroundColor: AppColors.primary,
+              child: SafeArea(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        tr.isTaglish ? 'Singilin / Bawasan ang Utang' : 'Settle Customer Debt',
+                        style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w700),
                       ),
-                    );
-                  }
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(48),
+                      const SizedBox(height: 6),
+                      Text(
+                        '${debt.customerName} • ${tr.isTaglish ? 'Natitira' : 'Remaining'}: ₱${debt.remainingBalance.toStringAsFixed(2)}',
+                        style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade600),
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Itemized Borrowed Goods Breakdown
+                      FutureBuilder<List<DebtItem>>(
+                        future: db.getDebtItems(debt.id),
+                        builder: (context, snapshot) {
+                          final items = snapshot.data ?? const <DebtItem>[];
+                          if (items.isEmpty) return const SizedBox.shrink();
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: isLight ? Colors.grey.shade100 : Colors.white10,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  tr.isTaglish ? 'Mga Inutang na Paninda:' : 'Itemized Goods:',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.grey.shade700,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                ...items.map(
+                                  (item) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 3),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            '${item.quantity == item.quantity.roundToDouble() ? item.quantity.toInt() : item.quantity}x ${item.description}',
+                                            style: GoogleFonts.inter(fontSize: 12),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                        Text(
+                                          '₱${item.amount.toStringAsFixed(2)}',
+                                          style: GoogleFonts.outfit(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+
+                      // Quick Payment Chips
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          ActionChip(
+                            label: Text(tr.isTaglish ? 'Buo' : 'Full'),
+                            onPressed: () => paymentCtrl.text = debt.remainingBalance.toStringAsFixed(2),
+                          ),
+                          if (halfAmount >= 1)
+                            ActionChip(
+                              label: const Text('50%'),
+                              onPressed: () => paymentCtrl.text = halfAmount.toStringAsFixed(2),
+                            ),
+                          if (debt.remainingBalance > 50)
+                            ActionChip(
+                              label: const Text('₱50'),
+                              onPressed: () => paymentCtrl.text = '50.00',
+                            ),
+                          if (debt.remainingBalance > 100)
+                            ActionChip(
+                              label: const Text('₱100'),
+                              onPressed: () => paymentCtrl.text = '100.00',
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: paymentCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: InputDecoration(
+                          labelText: tr.isTaglish ? 'Halaga ng Ibinayad (₱)' : 'Payment Amount (₱)',
+                          prefixIcon: const Icon(Icons.payments_rounded, size: 20),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      ElevatedButton(
+                        onPressed: () async {
+                          final payAmt = double.tryParse(paymentCtrl.text.trim()) ?? 0.0;
+                          if (payAmt <= 0) return;
+
+                          await db.payDebt(debt.id, payAmt);
+                          await FeedbackHelper.triggerSuccessFeedback();
+
+                          if (context.mounted) {
+                            Navigator.pop(ctx);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  tr.isTaglish
+                                      ? 'Naitala ang bayad na ₱${payAmt.toStringAsFixed(2)}!'
+                                      : 'Payment of ₱${payAmt.toStringAsFixed(2)} recorded!',
+                                ),
+                                backgroundColor: AppColors.primary,
+                              ),
+                            );
+                          }
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size.fromHeight(48),
+                        ),
+                        child: Text(tr.isTaglish ? 'KUMPIRMAHIN ANG BAYAD' : 'CONFIRM PAYMENT'),
+                      ),
+                    ],
+                  ),
                 ),
-                child: Text(tr.isTaglish ? 'KUMPIRMAHIN ANG BAYAD' : 'CONFIRM PAYMENT'),
               ),
-            ],
+            ),
           ),
         );
       },
@@ -995,7 +1312,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
               ),
               const SizedBox(height: 6),
               Text(
-                'Supplier: ${payable.supplierName} • Natitirang Bayarin: ₱${remaining.toStringAsFixed(2)}',
+                '${payable.supplierName} • ${tr.isTaglish ? 'Natitirang Bayarin' : 'Remaining'}: ₱${remaining.toStringAsFixed(2)}',
                 style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade600),
               ),
               const SizedBox(height: 14),
