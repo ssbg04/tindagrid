@@ -342,7 +342,7 @@ class AppTheme {
       labelLarge: GoogleFonts.inter(
         fontSize: 15,
         fontWeight: FontWeight.w700,
-        color: Colors.black,
+        color: Colors.white,
         fontFeatures: _tabularNums,
       ),
     );
@@ -354,7 +354,7 @@ class AppTheme {
       splashFactory: InkSparkle.splashFactory,
       colorScheme: const ColorScheme.dark(
         primary: AppColors.primaryDark,
-        onPrimary: Colors.black,
+        onPrimary: Colors.white,
         secondary: AppColors.gcashDark,
         onSecondary: Colors.black,
         error: AppColors.alertDark,
@@ -382,7 +382,7 @@ class AppTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primaryDark,
-          foregroundColor: Colors.black,
+          foregroundColor: Colors.white,
           elevation: 0,
           minimumSize: const Size.fromHeight(50),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
