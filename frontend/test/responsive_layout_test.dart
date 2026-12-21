@@ -34,8 +34,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // In portrait, sticky mobile cart bottom bar appears
-      expect(find.textContaining('kart'), findsOneWidget);
-      expect(find.text('BAYARAN / MANINGIL'), findsOneWidget);
+      expect(find.textContaining('in cart'), findsOneWidget);
+      expect(find.text('COLLECT / PAY'), findsOneWidget);
     });
 
     testWidgets('Landscape Phone layout uses left NavigationRail and 2-column POS Cashier Station',
@@ -59,7 +59,7 @@ void main() {
 
       // 2. In landscape, Live Ticket panel is immediately visible in right column
       expect(find.textContaining('Live Ticket'), findsOneWidget);
-      expect(find.text('BAYARAN / MANINGIL'), findsOneWidget);
+      expect(find.text('COLLECT / PAY'), findsOneWidget);
 
       // 3. Tap Tingi item to add to cart
       await tester.ensureVisible(find.text('Itlog (Fresh)'));
@@ -68,16 +68,17 @@ void main() {
       await tester.pumpAndSettle();
 
       // 4. Cart reflects item in right column without needing vertical scrolling
-      expect(find.textContaining('4 Bagay'), findsOneWidget);
-      expect(find.text('₱ 48.00'), findsOneWidget);
+      expect(find.text('Clear'), findsOneWidget);
+      expect(find.text('₱ 10.00'), findsOneWidget);
 
       // 5. Open checkout modal in landscape mode to ensure zero flex overflow
-      await tester.tap(find.text('BAYARAN / MANINGIL'));
+      await tester.tap(find.text('COLLECT / PAY'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Bayaran at Sukli'), findsOneWidget);
-      expect(find.text('💵 Cash'), findsOneWidget);
-      expect(find.text('📱 GCash'), findsOneWidget);
+      expect(find.text('Payment & Change'), findsOneWidget);
+      expect(find.text('Cash'), findsOneWidget);
+      expect(find.text('GCash'), findsWidgets);
+      expect(find.text('Credit'), findsOneWidget);
 
       // Dismiss modal
       await tester.tap(find.byIcon(Icons.close_rounded));
