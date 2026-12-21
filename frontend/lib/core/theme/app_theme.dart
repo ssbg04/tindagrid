@@ -5,53 +5,69 @@ import '../constants/app_colors.dart';
 class AppTheme {
   AppTheme._();
 
-  static ThemeData get lightTheme {
+  static ThemeData? _cachedLightTheme;
+  static ThemeData? _cachedDarkTheme;
+
+  static const List<FontFeature> _tabularNums = [FontFeature.tabularFigures()];
+
+  static ThemeData get lightTheme => _cachedLightTheme ??= _buildLightTheme();
+  static ThemeData get darkTheme => _cachedDarkTheme ??= _buildDarkTheme();
+
+  static ThemeData _buildLightTheme() {
     final baseTextTheme = Typography.material2021().black;
     final textTheme = GoogleFonts.interTextTheme(baseTextTheme).copyWith(
       displayLarge: GoogleFonts.outfit(
-        fontSize: 36,
+        fontSize: 34,
         fontWeight: FontWeight.w800,
         color: AppColors.textPrimaryLight,
-        letterSpacing: -0.5,
+        letterSpacing: -0.6,
+        fontFeatures: _tabularNums,
       ),
       displayMedium: GoogleFonts.outfit(
-        fontSize: 28,
+        fontSize: 26,
         fontWeight: FontWeight.w700,
         color: AppColors.textPrimaryLight,
-        letterSpacing: -0.3,
+        letterSpacing: -0.4,
+        fontFeatures: _tabularNums,
       ),
       titleLarge: GoogleFonts.outfit(
-        fontSize: 21,
+        fontSize: 20,
         fontWeight: FontWeight.w700,
         color: AppColors.textPrimaryLight,
         letterSpacing: -0.2,
+        fontFeatures: _tabularNums,
       ),
       titleMedium: GoogleFonts.outfit(
-        fontSize: 17,
+        fontSize: 16,
         fontWeight: FontWeight.w600,
         color: AppColors.textPrimaryLight,
+        fontFeatures: _tabularNums,
       ),
       titleSmall: GoogleFonts.outfit(
         fontSize: 14,
         fontWeight: FontWeight.w600,
         color: AppColors.textPrimaryLight,
+        fontFeatures: _tabularNums,
       ),
       bodyLarge: GoogleFonts.inter(
         fontSize: 15,
         fontWeight: FontWeight.w500,
         color: AppColors.textPrimaryLight,
         height: 1.4,
+        fontFeatures: _tabularNums,
       ),
       bodyMedium: GoogleFonts.inter(
         fontSize: 13,
         fontWeight: FontWeight.w400,
         color: AppColors.textSecondaryLight,
         height: 1.4,
+        fontFeatures: _tabularNums,
       ),
       labelLarge: GoogleFonts.inter(
         fontSize: 15,
         fontWeight: FontWeight.w700,
         color: Colors.white,
+        fontFeatures: _tabularNums,
       ),
     );
 
@@ -59,6 +75,7 @@ class AppTheme {
       useMaterial3: true,
       brightness: Brightness.light,
       scaffoldBackgroundColor: AppColors.backgroundLight,
+      splashFactory: InkSparkle.splashFactory,
       colorScheme: const ColorScheme.light(
         primary: AppColors.primary,
         onPrimary: Colors.white,
@@ -69,7 +86,6 @@ class AppTheme {
         onSurface: AppColors.textPrimaryLight,
       ),
       textTheme: textTheme,
-      // Soft UI Card
       cardTheme: CardThemeData(
         color: AppColors.surfaceLight,
         elevation: 0,
@@ -79,31 +95,37 @@ class AppTheme {
           side: const BorderSide(color: AppColors.borderLight, width: 1.0),
         ),
       ),
-      // Soft UI Tactile Elevated Button
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.frostSolidLight,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: AppColors.borderLight, width: 1.0),
+        ),
+      ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
           elevation: 0,
-          minimumSize: const Size.fromHeight(52),
+          minimumSize: const Size.fromHeight(50),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           textStyle: GoogleFonts.outfit(
-            fontSize: 16,
+            fontSize: 15,
             fontWeight: FontWeight.w700,
-            letterSpacing: 0.2,
+            letterSpacing: 0.1,
           ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
         ),
       ),
-      // Soft UI Outlined Button
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.textPrimaryLight,
           elevation: 0,
-          minimumSize: const Size.fromHeight(48),
-          side: const BorderSide(color: AppColors.borderLight, width: 1.2),
+          minimumSize: const Size.fromHeight(46),
+          side: const BorderSide(color: AppColors.borderLight, width: 1.0),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
@@ -113,7 +135,6 @@ class AppTheme {
           ),
         ),
       ),
-      // Soft UI Pillowy Input Field
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surfaceLight,
@@ -128,12 +149,11 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.primary, width: 1.8),
+          borderSide: const BorderSide(color: AppColors.primary, width: 1.6),
         ),
       ),
-      // Soft Minimalist AppBar
       appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.surfaceLight,
+        backgroundColor: AppColors.frostSolidLight,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
@@ -142,24 +162,31 @@ class AppTheme {
           bottom: BorderSide(color: AppColors.borderLight, width: 1.0),
         ),
       ),
-      // Soft Navigation Bar
       navigationBarTheme: NavigationBarThemeData(
         elevation: 0,
-        backgroundColor: AppColors.surfaceLight,
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
         indicatorColor: AppColors.primaryLight,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary);
+            return const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: AppColors.primary,
+            );
           }
-          return const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textSecondaryLight);
+          return const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+            color: AppColors.textSecondaryLight,
+          );
         }),
       ),
-      // Soft Bottom Sheet
       bottomSheetTheme: const BottomSheetThemeData(
         elevation: 0,
-        backgroundColor: AppColors.surfaceLight,
+        backgroundColor: AppColors.frostSolidLight,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
           side: BorderSide(color: AppColors.borderLight, width: 1.0),
         ),
       ),
@@ -171,53 +198,61 @@ class AppTheme {
     );
   }
 
-  static ThemeData get darkTheme {
+  static ThemeData _buildDarkTheme() {
     final baseTextTheme = Typography.material2021().white;
     final textTheme = GoogleFonts.interTextTheme(baseTextTheme).copyWith(
       displayLarge: GoogleFonts.outfit(
-        fontSize: 36,
+        fontSize: 34,
         fontWeight: FontWeight.w800,
         color: AppColors.textPrimaryDark,
-        letterSpacing: -0.5,
+        letterSpacing: -0.6,
+        fontFeatures: _tabularNums,
       ),
       displayMedium: GoogleFonts.outfit(
-        fontSize: 28,
+        fontSize: 26,
         fontWeight: FontWeight.w700,
         color: AppColors.textPrimaryDark,
-        letterSpacing: -0.3,
+        letterSpacing: -0.4,
+        fontFeatures: _tabularNums,
       ),
       titleLarge: GoogleFonts.outfit(
-        fontSize: 21,
+        fontSize: 20,
         fontWeight: FontWeight.w700,
         color: AppColors.textPrimaryDark,
         letterSpacing: -0.2,
+        fontFeatures: _tabularNums,
       ),
       titleMedium: GoogleFonts.outfit(
-        fontSize: 17,
+        fontSize: 16,
         fontWeight: FontWeight.w600,
         color: AppColors.textPrimaryDark,
+        fontFeatures: _tabularNums,
       ),
       titleSmall: GoogleFonts.outfit(
         fontSize: 14,
         fontWeight: FontWeight.w600,
         color: AppColors.textPrimaryDark,
+        fontFeatures: _tabularNums,
       ),
       bodyLarge: GoogleFonts.inter(
         fontSize: 15,
         fontWeight: FontWeight.w500,
         color: AppColors.textPrimaryDark,
         height: 1.4,
+        fontFeatures: _tabularNums,
       ),
       bodyMedium: GoogleFonts.inter(
         fontSize: 13,
         fontWeight: FontWeight.w400,
         color: AppColors.textSecondaryDark,
         height: 1.4,
+        fontFeatures: _tabularNums,
       ),
       labelLarge: GoogleFonts.inter(
         fontSize: 15,
         fontWeight: FontWeight.w700,
         color: Colors.black,
+        fontFeatures: _tabularNums,
       ),
     );
 
@@ -225,6 +260,7 @@ class AppTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       scaffoldBackgroundColor: AppColors.backgroundDark,
+      splashFactory: InkSparkle.splashFactory,
       colorScheme: const ColorScheme.dark(
         primary: AppColors.primaryDark,
         onPrimary: Colors.black,
@@ -235,7 +271,6 @@ class AppTheme {
         onSurface: AppColors.textPrimaryDark,
       ),
       textTheme: textTheme,
-      // Soft UI Card (Dark Mode)
       cardTheme: CardThemeData(
         color: AppColors.surfaceDark,
         elevation: 0,
@@ -245,31 +280,37 @@ class AppTheme {
           side: const BorderSide(color: AppColors.borderDark, width: 1.0),
         ),
       ),
-      // Soft UI Tactile Elevated Button (Dark Mode)
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.frostSolidDark,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: AppColors.borderDark, width: 1.0),
+        ),
+      ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primaryDark,
           foregroundColor: Colors.black,
           elevation: 0,
-          minimumSize: const Size.fromHeight(52),
+          minimumSize: const Size.fromHeight(50),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           textStyle: GoogleFonts.outfit(
-            fontSize: 16,
+            fontSize: 15,
             fontWeight: FontWeight.w700,
-            letterSpacing: 0.2,
+            letterSpacing: 0.1,
           ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
         ),
       ),
-      // Soft UI Outlined Button (Dark Mode)
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.textPrimaryDark,
           elevation: 0,
-          minimumSize: const Size.fromHeight(48),
-          side: const BorderSide(color: AppColors.borderDark, width: 1.2),
+          minimumSize: const Size.fromHeight(46),
+          side: const BorderSide(color: AppColors.borderDark, width: 1.0),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
@@ -279,7 +320,6 @@ class AppTheme {
           ),
         ),
       ),
-      // Soft UI Pillowy Input Field (Dark Mode)
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surfaceDark,
@@ -294,12 +334,11 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.primaryDark, width: 1.8),
+          borderSide: const BorderSide(color: AppColors.primaryDark, width: 1.6),
         ),
       ),
-      // Soft Minimalist AppBar (Dark Mode)
       appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.surfaceDark,
+        backgroundColor: AppColors.frostSolidDark,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
@@ -308,24 +347,31 @@ class AppTheme {
           bottom: BorderSide(color: AppColors.borderDark, width: 1.0),
         ),
       ),
-      // Soft Navigation Bar (Dark Mode)
       navigationBarTheme: NavigationBarThemeData(
         elevation: 0,
-        backgroundColor: AppColors.surfaceDark,
-        indicatorColor: AppColors.primary.withAlpha(50),
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: AppColors.primaryDark.withAlpha(42),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primaryDark);
+            return const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: AppColors.primaryDark,
+            );
           }
-          return const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textSecondaryDark);
+          return const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+            color: AppColors.textSecondaryDark,
+          );
         }),
       ),
-      // Soft Bottom Sheet (Dark Mode)
       bottomSheetTheme: const BottomSheetThemeData(
         elevation: 0,
-        backgroundColor: AppColors.surfaceDark,
+        backgroundColor: AppColors.frostSolidDark,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
           side: BorderSide(color: AppColors.borderDark, width: 1.0),
         ),
       ),
@@ -338,7 +384,7 @@ class AppTheme {
   }
 }
 
-/// Reusable Soft UI Decorator helper for ambient depth & pillowy touch targets
+/// Minimalist zero-shadow hairline card decorators (single GPU pass, battery-friendly).
 class SoftDecorations {
   SoftDecorations._();
 
@@ -356,7 +402,6 @@ class SoftDecorations {
         color: borderColor ?? (isLight ? AppColors.borderLight : AppColors.borderDark),
         width: 1.0,
       ),
-      boxShadow: isLight ? AppColors.softShadowLight : AppColors.softShadowDark,
     );
   }
 

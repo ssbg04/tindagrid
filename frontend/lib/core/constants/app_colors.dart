@@ -26,46 +26,30 @@ class AppColors {
   static const Color warningDark = Color(0xFFFBBF24);
   static const Color warningLight = Color(0xFFFEF3C7);
 
-  // Light Mode Surfaces & Text (Soft UI Milk & Cloud)
-  static const Color backgroundLight = Color(0xFFF8FAFC);
+  // Light Mode Surfaces & Text (Minimalist Selective Frost)
+  static const Color backgroundLight = Color(0xFFF5F7FA);
   static const Color surfaceLight = Color(0xFFFFFFFF);
-  static const Color surfaceMutedLight = Color(0xFFF1F5F9);
-  static const Color borderLight = Color(0xFFE2E8F0);
+  static const Color surfaceMutedLight = Color(0xFFEEF2F6);
+  static const Color borderLight = Color(0xFFE5EAF0);
   static const Color textPrimaryLight = Color(0xFF0F172A);
   static const Color textSecondaryLight = Color(0xFF64748B);
+  static const Color frostLight = Color(0xCCFFFFFF);
+  static const Color frostSolidLight = Color(0xF5FFFFFF);
+  static const Color frostBorderLight = Color(0xCCE5EAF0);
 
-  // Dark Mode Surfaces & Text (Soft Obsidian & Slate)
-  static const Color backgroundDark = Color(0xFF0A0E17);
-  static const Color surfaceDark = Color(0xFF131B2A);
-  static const Color surfaceMutedDark = Color(0xFF1B2436);
-  static const Color borderDark = Color(0xFF222F3E);
+  // Dark Mode Surfaces & Text (OLED Battery-Saver Obsidian)
+  static const Color backgroundDark = Color(0xFF05070B);
+  static const Color surfaceDark = Color(0xFF101520);
+  static const Color surfaceMutedDark = Color(0xFF171E2C);
+  static const Color borderDark = Color(0x16FFFFFF);
   static const Color textPrimaryDark = Color(0xFFF8FAFC);
   static const Color textSecondaryDark = Color(0xFF94A3B8);
+  static const Color frostDark = Color(0xBF101520);
+  static const Color frostSolidDark = Color(0xF5101520);
+  static const Color frostBorderDark = Color(0x22FFFFFF);
 
-  // Soft Ambient Shadows
-  static const List<BoxShadow> softShadowLight = [
-    BoxShadow(
-      color: Color(0x0C0F172A),
-      blurRadius: 16,
-      offset: Offset(0, 4),
-    ),
-    BoxShadow(
-      color: Color(0x060F172A),
-      blurRadius: 4,
-      offset: Offset(0, 1),
-    ),
-  ];
+  // Zero-Shadow Tokens (Eliminates multi-pass GPU blur shadows on scrolling cards)
+  static const List<BoxShadow> softShadowLight = [];
 
-  static const List<BoxShadow> softShadowDark = [
-    BoxShadow(
-      color: Color(0x33000000),
-      blurRadius: 16,
-      offset: Offset(0, 4),
-    ),
-    BoxShadow(
-      color: Color(0x1A000000),
-      blurRadius: 4,
-      offset: Offset(0, 1),
-    ),
-  ];
+  static const List<BoxShadow> softShadowDark = [];
 }

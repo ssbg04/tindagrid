@@ -167,6 +167,53 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                   ],
                 ),
+                const SizedBox(height: 12),
+                Divider(height: 1, color: borderColor),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.battery_saver_rounded,
+                      size: 18,
+                      color: ref.watch(reduceBlurProvider)
+                          ? AppColors.primary
+                          : (isLight
+                              ? AppColors.textSecondaryLight
+                              : AppColors.textSecondaryDark),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Reduce Blur (Battery Saver)',
+                            style: GoogleFonts.inter(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
+                          ),
+                          Text(
+                            'Disables frosted glass blur to save battery & RAM',
+                            style: GoogleFonts.inter(
+                              fontSize: 11,
+                              color: isLight
+                                  ? AppColors.textSecondaryLight
+                                  : AppColors.textSecondaryDark,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Switch.adaptive(
+                      value: ref.watch(reduceBlurProvider),
+                      activeTrackColor: AppColors.primary,
+                      onChanged: (val) {
+                        ref.read(reduceBlurProvider.notifier).setEnabled(val);
+                      },
+                    ),
+                  ],
+                ),
               ],
             ),
           ),

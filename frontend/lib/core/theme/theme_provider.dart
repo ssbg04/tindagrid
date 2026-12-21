@@ -21,3 +21,19 @@ class ThemeModeNotifier extends Notifier<ThemeMode> {
 final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(() {
   return ThemeModeNotifier();
 });
+
+/// Battery Saver / Reduce Blur toggle.
+/// When true, FrostSurface skips BackdropFilter offscreen GPU passes and uses
+/// crisp high-opacity frosted surfaces instead.
+class ReduceBlurNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void toggle() => state = !state;
+
+  void setEnabled(bool value) => state = value;
+}
+
+final reduceBlurProvider = NotifierProvider<ReduceBlurNotifier, bool>(() {
+  return ReduceBlurNotifier();
+});
