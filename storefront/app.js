@@ -1,113 +1,251 @@
-// TindaGrid Public Web Storefront App (Cloudflare Pages)
+// TindaGrid Landing Page & Public Web Storefront (Cloudflare Pages)
 
-const API_BASE_URL = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-  ? (window.location.port === '3000' ? 'http://localhost:3000' : 'https://api.tindagrid.us.ci')
-  : 'https://api.tindagrid.us.ci'; // Production gateway
+const API_BASE_URL =
+  window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+    ? window.location.port === '3000'
+      ? 'http://localhost:3000'
+      : 'https://api.tindagrid.us.ci'
+    : 'https://api.tindagrid.us.ci';
 
-// Fallback demo data if backend is in offline/preview mode
-const DEMO_STORE = {
-  name: "Aling Nena's Sari-Sari Store",
-  slug: "aling-nena",
-  address: "Brgy 174, Caloocan City, Metro Manila",
-  latitude: 14.7566,
-  longitude: 121.0450,
-  photoUrl: "https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=1000",
-  contactPhone: "09171234567",
-  isPublic: true,
-};
-
-const DEMO_PRODUCTS = [
-  { id: '1', name: 'Lucky Me Pancit Canton Kalamansi', category: 'Noodles', sellingPrice: 15.00, unit: 'pcs', isTingi: false, icon: '🍜' },
-  { id: '2', name: 'Bear Brand Fortified Milk Powder 33g', category: 'Kape', sellingPrice: 16.00, unit: 'sachet', isTingi: true, icon: '🥛' },
-  { id: '3', name: 'Nescafe Classic 2g Sachet', category: 'Kape', sellingPrice: 5.00, unit: 'sachet', isTingi: true, icon: '☕' },
-  { id: '4', name: 'Coca-Cola Mismo 290ml', category: 'Inumin', sellingPrice: 20.00, unit: 'bottle', isTingi: false, icon: '🥤' },
-  { id: '5', name: 'Safeguard Pure White Soap 60g', category: 'General', sellingPrice: 25.00, unit: 'bar', isTingi: false, icon: '🧼' },
-  { id: '6', name: 'Fresh Chicken Egg (Medium)', category: 'General', sellingPrice: 8.50, unit: 'pc', isTingi: true, icon: '🥚' },
-  { id: '7', name: 'Kopiko Blanca 30g Sachet', category: 'Kape', sellingPrice: 13.00, unit: 'sachet', isTingi: true, icon: '☕' },
-  { id: '8', name: 'Silver Swan Soy Sauce Sachet 30ml', category: 'General', sellingPrice: 6.00, unit: 'sachet', isTingi: true, icon: '🧂' },
-];
+const PAGE_SIZE = 20;
 
 let allProducts = [];
 let currentCategory = 'all';
+let currentPage = 0;
 let mapInstance = null;
 
-// Extract store slug from URL (e.g. tindagrid.com/aling-nena -> aling-nena)
+// Return store slug if visiting /:slug or /?store=:slug, or null on root landing page
 function getStoreSlug() {
   const urlParams = new URLSearchParams(window.location.search);
-  if (urlParams.get('store')) return urlParams.get('store');
+  const querySlug = (urlParams.get('store') || '').trim();
+  if (querySlug) return querySlug;
+
   const path = window.location.pathname.replace(/^\/+|\/+$/g, '');
-  if (path && path !== 'index.html') return path.split('/')[0];
-  return 'aling-nena';
+  if (!path || path === 'index.html' || path === '200.html') return null;
+  return decodeURIComponent(path.split('/')[0]);
 }
 
-// Initialize Theme
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text == null ? '' : String(text);
+  return div.innerHTML;
+}
+
+// Theme toggle (Light default)
 function initTheme() {
+  const toggleBtn = document.getElementById('theme-toggle');
   const saved = localStorage.getItem('tindagrid_theme');
-  if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+  if (saved === 'dark') {
     document.documentElement.setAttribute('data-theme', 'dark');
-    document.getElementById('theme-toggle').textContent = '☀️';
+    toggleBtn.textContent = '☀️';
   } else {
     document.documentElement.setAttribute('data-theme', 'light');
-    document.getElementById('theme-toggle').textContent = '🌙';
+    toggleBtn.textContent = '🌙';
   }
 
-  document.getElementById('theme-toggle').addEventListener('click', () => {
+  toggleBtn.addEventListener('click', () => {
     const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-    if (isDark) {
-      document.documentElement.setAttribute('data-theme', 'light');
-      localStorage.setItem('tindagrid_theme', 'light');
-      document.getElementById('theme-toggle').textContent = '🌙';
-    } else {
-      document.documentElement.setAttribute('data-theme', 'dark');
-      localStorage.setItem('tindagrid_theme', 'dark');
-      document.getElementById('theme-toggle').textContent = '☀️';
-    }
+    const next = isDark ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('tindagrid_theme', next);
+    toggleBtn.textContent = next === 'dark' ? '☀️' : '🌙';
   });
 }
 
-// Fetch Store Profile & Products
-async function loadStoreData() {
-  const slug = getStoreSlug();
-  let store = DEMO_STORE;
-  let products = DEMO_PRODUCTS;
+// ============================================================
+// ROOT LANDING PAGE
+// ============================================================
 
-  try {
-    const storeRes = await fetch(`${API_BASE_URL}/storefront/${slug}`);
-    if (storeRes.ok) {
-      store = await storeRes.json();
-    }
-    const prodRes = await fetch(`${API_BASE_URL}/storefront/${slug}/products`);
-    if (prodRes.ok) {
-      const data = await prodRes.json();
-      if (Array.isArray(data.products) && data.products.length > 0) {
-        products = data.products;
-      }
-    }
-  } catch (_e) {
-    console.info('Running with offline/mock store data preview.');
+function initLandingPage() {
+  document.getElementById('landing-view').classList.remove('hidden');
+  document.getElementById('live-indicator').textContent = 'OFFLINE-FIRST POS';
+
+  const lookupForm = document.getElementById('store-lookup-form');
+  const slugInput = document.getElementById('store-slug-input');
+  lookupForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const raw = slugInput.value
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    if (!raw) return;
+    window.location.href = `/${encodeURIComponent(raw)}`;
+  });
+
+  const nearbyBtn = document.getElementById('btn-find-nearby');
+  nearbyBtn.addEventListener('click', () => findNearbyStores(nearbyBtn));
+}
+
+async function findNearbyStores(btn) {
+  const section = document.getElementById('nearby-section');
+  const status = document.getElementById('nearby-status');
+  const grid = document.getElementById('nearby-grid');
+
+  if (!navigator.geolocation) {
+    section.classList.remove('hidden');
+    status.textContent = 'GPS not supported in this browser.';
+    return;
   }
 
-  renderStoreHero(store);
-  renderMap(store.latitude || 14.7566, store.longitude || 121.0450, store.name);
-  allProducts = products;
-  renderProducts();
+  btn.disabled = true;
+  btn.textContent = 'Locating...';
+  section.classList.remove('hidden');
+  status.textContent = 'Searching within 5 km...';
+  grid.innerHTML = '';
+
+  navigator.geolocation.getCurrentPosition(
+    async (pos) => {
+      try {
+        const { latitude, longitude } = pos.coords;
+        const res = await fetch(
+          `${API_BASE_URL}/storefront/nearby?lat=${encodeURIComponent(latitude)}&lng=${encodeURIComponent(longitude)}&radiusMeters=5000&limit=12`,
+        );
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const stores = await res.json();
+
+        if (!Array.isArray(stores) || stores.length === 0) {
+          status.textContent = '0 stores found within 5 km';
+          grid.innerHTML =
+            '<p style="color: var(--text-muted); font-size: 0.9rem;">No public TindaGrid stores found near your location yet.</p>';
+        } else {
+          status.textContent = `${stores.length} store${stores.length === 1 ? '' : 's'} nearby`;
+          for (const s of stores) {
+            const card = document.createElement('a');
+            card.className = 'nearby-card';
+            card.href = `/${encodeURIComponent(s.slug)}`;
+            const distText =
+              s.distanceMeters >= 1000
+                ? `${(s.distanceMeters / 1000).toFixed(1)} km away`
+                : `${Math.round(s.distanceMeters)} m away`;
+            card.innerHTML = `
+              <span class="nearby-dist">${escapeHtml(distText)}</span>
+              <h3>${escapeHtml(s.name)}</h3>
+              <p>${escapeHtml(s.address || 'Neighborhood Sari-Sari Store')}</p>
+            `;
+            grid.appendChild(card);
+          }
+        }
+      } catch (_err) {
+        status.textContent = 'Could not load nearby stores.';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Find Nearby Stores (GPS)';
+      }
+    },
+    (err) => {
+      status.textContent = err.message || 'Location permission denied.';
+      btn.disabled = false;
+      btn.textContent = 'Find Nearby Stores (GPS)';
+    },
+    { enableHighAccuracy: true, timeout: 12000 },
+  );
+}
+
+// ============================================================
+// PUBLIC STOREFRONT VIEW (/:slug)
+// ============================================================
+
+async function loadStorefront(slug) {
+  document.getElementById('nav-home-link').classList.remove('hidden');
+  document.getElementById('live-indicator').textContent = '● LIVE STORE';
+
+  try {
+    const storeRes = await fetch(`${API_BASE_URL}/storefront/${encodeURIComponent(slug)}`);
+    if (!storeRes.ok) {
+      showNotFound(slug);
+      return;
+    }
+
+    const store = await storeRes.json();
+    let products = [];
+
+    try {
+      const prodRes = await fetch(
+        `${API_BASE_URL}/storefront/${encodeURIComponent(slug)}/products`,
+      );
+      if (prodRes.ok) {
+        const data = await prodRes.json();
+        if (Array.isArray(data.products)) {
+          products = data.products;
+        }
+      }
+    } catch (_e) {
+      products = [];
+    }
+
+    document.getElementById('storefront-view').classList.remove('hidden');
+    renderStoreHero(store);
+    if (store.latitude != null && store.longitude != null) {
+      renderMap(store.latitude, store.longitude, store.name, store.address);
+    }
+
+    allProducts = products;
+    buildCategoryChips(products);
+    renderProducts();
+  } catch (_err) {
+    showNotFound(slug, 'Unable to reach TindaGrid servers right now. Please try again.');
+  }
+}
+
+function showNotFound(slug, customMsg) {
+  document.getElementById('not-found-view').classList.remove('hidden');
+  document.getElementById('live-indicator').textContent = 'OFFLINE / PRIVATE';
+  document.getElementById('not-found-title').textContent = `Store "${slug}" is unavailable`;
+  if (customMsg) {
+    document.getElementById('not-found-desc').textContent = customMsg;
+  }
 }
 
 function renderStoreHero(store) {
-  document.title = `${store.name} — TindaGrid Web Storefront`;
+  document.title = `${store.name} — TindaGrid Storefront`;
   document.getElementById('store-name').textContent = store.name;
-  document.getElementById('store-address').textContent = `📍 ${store.address || 'Metro Manila, Philippines'}`;
+  document.getElementById('store-address').textContent = store.address
+    ? `📍 ${store.address}`
+    : 'Neighborhood Sari-Sari Store';
 
-  if (store.photoUrl) {
-    document.getElementById('store-photo').src = store.photoUrl;
+  if (store.receiptFooter) {
+    const noteEl = document.getElementById('store-footer-note');
+    noteEl.textContent = `"${store.receiptFooter}"`;
+    noteEl.classList.remove('hidden');
   }
 
-  const phone = store.contactPhone || '09171234567';
-  document.getElementById('btn-call').href = `tel:${phone}`;
-  document.getElementById('btn-sms').href = `sms:${phone}?body=Pabili%20po%20sa%20${encodeURIComponent(store.name)}`;
+  if (store.photoUrl) {
+    const img = document.getElementById('store-photo');
+    const fallback = document.getElementById('store-photo-fallback');
+    img.src = store.photoUrl;
+    img.alt = store.name;
+    img.onload = () => {
+      img.classList.remove('hidden');
+      fallback.classList.add('hidden');
+    };
+    img.onerror = () => {
+      img.classList.add('hidden');
+      fallback.classList.remove('hidden');
+    };
+  }
+
+  const rawPhone = (store.contactPhone || store.phone || '').replace(/[^0-9+]/g, '');
+  if (rawPhone) {
+    const ctaBox = document.getElementById('cta-actions');
+    ctaBox.classList.remove('hidden');
+    document.getElementById('btn-call').href = `tel:${rawPhone}`;
+    document.getElementById('btn-sms').href =
+      `sms:${rawPhone}?body=${encodeURIComponent(`Hi ${store.name}, available pa po ba ito?`)}`;
+  }
 }
 
-function renderMap(lat, lng, storeName) {
+function renderMap(lat, lng, storeName, address) {
+  const section = document.getElementById('map-section');
+  section.classList.remove('hidden');
+
+  if (address) {
+    document.getElementById('map-address-label').textContent = address;
+  }
+
+  const dirBtn = document.getElementById('btn-directions');
+  dirBtn.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${lat},${lng}`)}`;
+
   if (typeof L === 'undefined') return;
   if (!mapInstance) {
     mapInstance = L.map('map').setView([lat, lng], 16);
@@ -121,83 +259,142 @@ function renderMap(lat, lng, storeName) {
 
   L.marker([lat, lng])
     .addTo(mapInstance)
-    .bindPopup(`<b>${storeName}</b><br>Dito po ang aming tindahan!`)
+    .bindPopup(`<b>${escapeHtml(storeName)}</b>`)
     .openPopup();
 }
 
+function buildCategoryChips(products) {
+  const container = document.getElementById('category-chips');
+  container.innerHTML = '';
+
+  const categories = new Set();
+  let hasTingi = false;
+  for (const p of products) {
+    if (p.isTingi) hasTingi = true;
+    if (p.category && p.category.trim()) {
+      categories.add(p.category.trim());
+    }
+  }
+
+  const chips = [{ key: 'all', label: 'All' }];
+  if (hasTingi) chips.push({ key: 'tingi', label: 'Tingi / Sachet' });
+  for (const cat of Array.from(categories).sort()) {
+    chips.push({ key: cat.toLowerCase(), label: cat });
+  }
+
+  for (const c of chips) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `chip${c.key === currentCategory ? ' active' : ''}`;
+    btn.textContent = c.label;
+    btn.addEventListener('click', () => {
+      currentCategory = c.key;
+      currentPage = 0;
+      container.querySelectorAll('.chip').forEach((el) => el.classList.remove('active'));
+      btn.classList.add('active');
+      renderProducts();
+    });
+    container.appendChild(btn);
+  }
+}
+
 function renderProducts() {
-  const query = document.getElementById('search-input').value.toLowerCase().trim();
+  const query = (document.getElementById('search-input').value || '').toLowerCase().trim();
   const grid = document.getElementById('product-grid');
+  const paginationBar = document.getElementById('pagination-bar');
   grid.innerHTML = '';
 
   const filtered = allProducts.filter((p) => {
-    const matchesQuery = p.name.toLowerCase().includes(query) || (p.category && p.category.toLowerCase().includes(query));
+    const matchesQuery =
+      !query ||
+      (p.name || '').toLowerCase().includes(query) ||
+      (p.category || '').toLowerCase().includes(query);
     if (!matchesQuery) return false;
 
     if (currentCategory === 'all') return true;
-    if (currentCategory === 'tingi') return p.isTingi;
-    if (p.category && p.category.toLowerCase().includes(currentCategory)) return true;
-    return false;
+    if (currentCategory === 'tingi') return Boolean(p.isTingi);
+    return (p.category || '').toLowerCase() === currentCategory;
   });
 
-  document.getElementById('item-counter').textContent = `${filtered.length} paninda`;
+  document.getElementById('item-counter').textContent =
+    `${filtered.length} ${filtered.length === 1 ? 'item' : 'items'}`;
 
   if (filtered.length === 0) {
+    paginationBar.classList.add('hidden');
     grid.innerHTML = `
-      <div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--text-muted);">
-        <p style="font-size: 2rem; margin-bottom: 8px;">🛒</p>
-        <p style="font-weight: 700;">Walang nahanap na paninda.</p>
-        <p style="font-size: 0.85rem;">Subukan maghanap ng ibang salita.</p>
+      <div style="grid-column: 1 / -1; text-align: center; padding: 36px; color: var(--text-muted); background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px;">
+        <p style="font-size: 1.8rem; margin-bottom: 6px;">🛒</p>
+        <p style="font-weight: 700;">${allProducts.length === 0 ? 'No products published yet.' : 'No matching products.'}</p>
       </div>
     `;
     return;
   }
 
-  for (const p of filtered) {
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  if (currentPage >= totalPages) currentPage = totalPages - 1;
+  const start = currentPage * PAGE_SIZE;
+  const pageItems = filtered.slice(start, start + PAGE_SIZE);
+
+  for (const p of pageItems) {
     const card = document.createElement('div');
     card.className = 'product-card';
 
-    const tingiBadge = p.isTingi ? `<span class="product-badge">Tingi / Sachet</span>` : '';
-    const icon = p.icon || '🛍️';
+    const tingiBadge = p.isTingi ? '<span class="product-badge">Tingi</span>' : '';
+    const imgContent = p.imageUrl
+      ? `<img src="${escapeHtml(p.imageUrl)}" alt="${escapeHtml(p.name)}" loading="lazy" />`
+      : '🛍️';
 
     card.innerHTML = `
       ${tingiBadge}
-      <div class="product-img-box">${icon}</div>
+      <div class="product-img-box">${imgContent}</div>
       <div class="product-title">${escapeHtml(p.name)}</div>
-      <div class="product-cat">${escapeHtml(p.category || 'Paninda')}</div>
+      <div class="product-cat">${escapeHtml(p.category || 'General')}</div>
       <div class="product-footer">
-        <div>
-          <div class="product-price">₱${Number(p.sellingPrice).toFixed(2)}</div>
-          <div class="product-unit">bawat ${escapeHtml(p.unit || 'piraso')}</div>
-        </div>
+        <div class="product-price">₱${Number(p.sellingPrice || 0).toFixed(2)}</div>
+        <div class="product-unit">per ${escapeHtml(p.unit || 'piece')}</div>
       </div>
     `;
     grid.appendChild(card);
   }
+
+  if (totalPages > 1) {
+    paginationBar.classList.remove('hidden');
+    document.getElementById('page-indicator').textContent =
+      `Page ${currentPage + 1} of ${totalPages}`;
+    document.getElementById('btn-prev-page').disabled = currentPage <= 0;
+    document.getElementById('btn-next-page').disabled = currentPage >= totalPages - 1;
+  } else {
+    paginationBar.classList.add('hidden');
+  }
 }
 
-function escapeHtml(text) {
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
-}
-
-// Search and Category Filter Listeners
+// Search & Pagination Listeners
 document.getElementById('search-input').addEventListener('input', () => {
+  currentPage = 0;
   renderProducts();
 });
 
-document.querySelectorAll('.chip').forEach((chip) => {
-  chip.addEventListener('click', () => {
-    document.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
-    chip.classList.add('active');
-    currentCategory = chip.getAttribute('data-cat');
+document.getElementById('btn-prev-page').addEventListener('click', () => {
+  if (currentPage > 0) {
+    currentPage--;
     renderProducts();
-  });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 });
 
-// App Bootstrap
+document.getElementById('btn-next-page').addEventListener('click', () => {
+  currentPage++;
+  renderProducts();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
+// Bootstrap
 window.addEventListener('DOMContentLoaded', () => {
   initTheme();
-  loadStoreData();
+  const slug = getStoreSlug();
+  if (!slug) {
+    initLandingPage();
+  } else {
+    loadStorefront(slug);
+  }
 });

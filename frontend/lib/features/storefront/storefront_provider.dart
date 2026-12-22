@@ -77,9 +77,10 @@ class StorefrontNotifier extends Notifier<StorefrontState> {
   @override
   StorefrontState build() {
     final auth = ref.watch(authProvider);
-    final localProfile = ref.watch(storeProfileProvider);
+    final localProfile = ref.read(storeProfileProvider);
     final s = auth.store;
     if (s != null) {
+      Future.microtask(refreshFromCloud);
       return StorefrontState(
         storeId: s.id,
         name: localProfile.storeName != 'Sari-Sari Store' ? localProfile.storeName : s.name,
@@ -140,41 +141,55 @@ class StorefrontNotifier extends Notifier<StorefrontState> {
   }) async {
     state = state.copyWith(isLoading: true, errorMessage: null);
     final cleanName = name.trim().isEmpty ? 'Sari-Sari Store' : name.trim();
-    final cleanSlug = slug.toLowerCase().replaceAll(RegExp(r'[^a-z0-9\-]'), '-');
-    final nextPhone = phone ?? state.phone;
-    final nextFooter = receiptFooter ?? state.receiptFooter;
+    final cleanSlug = slug
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9\-]+'), '-')
+        .replaceAll(RegExp(r'^-+|-+$'), '');
+    final finalSlug = cleanSlug.isEmpty ? state.slug : cleanSlug;
+    final nextPhone = (phone ?? state.phone).trim();
+    final nextFooter = (receiptFooter ?? state.receiptFooter).trim();
+    final nextAddress = address.trim();
 
     // 1. Always persist locally first (offline-first for receipts & PDFs)
     await ref.read(storeProfileProvider.notifier).updateProfile(
           storeName: cleanName,
           phone: nextPhone,
-          address: address.trim(),
+          address: nextAddress,
           receiptFooter: nextFooter,
         );
 
     // 2. Sync to cloud PostgreSQL Store table when online
-    try {
-      await _service.updateStoreProfile(
-        storeId: state.storeId,
-        name: cleanName,
-        slug: cleanSlug,
-        address: address.trim(),
-        phone: nextPhone.trim(),
-        receiptFooter: nextFooter.trim(),
-      );
-    } catch (_) {
-      // Offline fallback: local profile is already saved
+    String resolvedSlug = finalSlug;
+    String? syncError;
+    if (state.storeId.isNotEmpty && state.storeId != 'demo-store-id') {
+      try {
+        final updated = await _service.updateStoreProfile(
+          storeId: state.storeId,
+          name: cleanName,
+          slug: finalSlug,
+          address: nextAddress,
+          phone: nextPhone,
+          receiptFooter: nextFooter,
+        );
+        if (updated.slug.isNotEmpty) {
+          resolvedSlug = updated.slug;
+        }
+      } catch (e) {
+        syncError = e.toString().replaceFirst('Exception: ', '');
+      }
     }
 
     state = state.copyWith(
       name: cleanName,
-      slug: cleanSlug,
-      address: address.trim(),
-      phone: nextPhone.trim(),
-      receiptFooter: nextFooter.trim(),
+      slug: resolvedSlug,
+      address: nextAddress,
+      phone: nextPhone,
+      receiptFooter: nextFooter,
       isLoading: false,
+      errorMessage: syncError,
     );
-    return true;
+    return syncError == null;
   }
 
   /// Auto-fetches current store profile (including active photoUrl & GPS) and R2 photo history

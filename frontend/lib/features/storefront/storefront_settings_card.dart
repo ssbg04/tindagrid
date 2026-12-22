@@ -458,28 +458,27 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
   }
 
   Widget _buildPhotoPlaceholder(bool isLight, dynamic tr) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.add_photo_alternate_outlined,
-            size: 38,
-            color: isLight ? Colors.grey.shade400 : Colors.grey.shade600,
-          ),
-          const SizedBox(height: 6),
-          Text(
-            tr.isTaglish ? 'Wala pang litrato ang iyong storefront' : 'No storefront photo uploaded yet',
-            style: AppTheme.body(
-              fontSize: 12,
-              color: isLight ? Colors.grey.shade600 : Colors.grey.shade400,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 36),
+      child: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.add_photo_alternate_outlined,
+              size: 32,
+              color: isLight ? Colors.grey.shade400 : Colors.grey.shade600,
             ),
-          ),
-          Text(
-            tr.isTaglish ? 'Kumuha ng litrato ng iyong karatula o harapan' : 'Capture your physical store signage',
-            style: AppTheme.body(fontSize: 10, color: Colors.grey.shade500),
-          ),
-        ],
+            const SizedBox(height: 4),
+            Text(
+              tr.isTaglish ? 'Wala pang litrato ang iyong storefront' : 'No storefront photo uploaded yet',
+              style: AppTheme.body(
+                fontSize: 12,
+                color: isLight ? Colors.grey.shade600 : Colors.grey.shade400,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -662,6 +661,41 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                                   constraints: const BoxConstraints(),
                                   icon: const Icon(Icons.delete_outline_rounded, color: Colors.white, size: 16),
                                   onPressed: () async {
+                                    final confirmed = await showDialog<bool>(
+                                      context: ctx,
+                                      builder: (dCtx) => AlertDialog(
+                                        title: Text(
+                                          tr.isTaglish ? 'Burahin ang Litrato?' : 'Delete Photo?',
+                                          style: AppTheme.heading(fontWeight: FontWeight.w700),
+                                        ),
+                                        content: Text(
+                                          isActive
+                                              ? (tr.isTaglish
+                                                  ? 'Ito ang kasalukuyang cover photo ng tindahan mo. Sigurado ka bang buburahin ito sa R2?'
+                                                  : 'This is your active storefront cover photo. Permanently delete it from R2?')
+                                              : (tr.isTaglish
+                                                  ? 'Permanente itong buburahin sa Cloudflare R2.'
+                                                  : 'This photo will be permanently deleted from Cloudflare R2.'),
+                                          style: AppTheme.body(fontSize: 13),
+                                        ),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () => Navigator.pop(dCtx, false),
+                                            child: Text(tr.isTaglish ? 'Kanselahin' : 'Cancel'),
+                                          ),
+                                          ElevatedButton(
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: AppColors.alert,
+                                              foregroundColor: Colors.white,
+                                            ),
+                                            onPressed: () => Navigator.pop(dCtx, true),
+                                            child: Text(tr.isTaglish ? 'Burahin' : 'Delete'),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                    if (confirmed != true) return;
+
                                     final ok = await modalRef
                                         .read(storefrontProvider.notifier)
                                         .deletePhoto(item);
@@ -884,23 +918,26 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
               minimumSize: const Size.fromHeight(46),
             ),
             onPressed: () async {
-              await ref.read(storefrontProvider.notifier).updateDetails(
+              final ok = await ref.read(storefrontProvider.notifier).updateDetails(
                     name: _nameController.text.trim(),
                     slug: _slugController.text.trim(),
                     address: _addressController.text.trim(),
                     phone: _phoneController.text.trim(),
                     receiptFooter: _footerController.text.trim(),
                   );
+              final errMsg = ref.read(storefrontProvider).errorMessage;
               if (ctx.mounted) Navigator.pop(ctx);
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
-                      tr.isTaglish
-                          ? 'Na-save ang Store Profile (lokal at cloud)!'
-                          : 'Store Profile saved locally & synced!',
+                      ok
+                          ? (tr.isTaglish
+                              ? 'Na-save ang Store Profile (lokal at cloud)!'
+                              : 'Store Profile saved locally & synced!')
+                          : (errMsg ?? 'Saved locally; cloud sync failed.'),
                     ),
-                    backgroundColor: AppColors.primary,
+                    backgroundColor: ok ? AppColors.primary : Colors.amber.shade800,
                   ),
                 );
               }
