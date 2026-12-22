@@ -633,6 +633,20 @@ class AppDatabase extends _$AppDatabase {
     return (select(debtItems)..where((i) => i.debtId.equals(debtId))).get();
   }
 
+  /// Delete a customer debt entry and its itemized lines
+  Future<void> deleteDebt(String debtId) async {
+    await transaction(() async {
+      await (delete(debtItems)..where((i) => i.debtId.equals(debtId))).go();
+      await (delete(debts)..where((d) => d.id.equals(debtId))).go();
+      await _enqueueSync(
+        entityTable: 'debts',
+        entityId: debtId,
+        operation: 'DELETE',
+        payload: {'id': debtId, 'deletedAt': DateTime.now().toIso8601String()},
+      );
+    });
+  }
+
   /// Record a new supplier/bodega payable (delivery van, wholesale agent)
   Future<String> recordPayable({
     required String supplierName,
