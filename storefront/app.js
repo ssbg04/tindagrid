@@ -13,6 +13,26 @@ let allProducts = [];
 let currentCategory = 'all';
 let currentPage = 0;
 let mapInstance = null;
+let mapTileLayer = null;
+
+const MAP_TILES = {
+  light: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+  dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+};
+
+function updateMapTheme(mode) {
+  if (!mapInstance || typeof L === 'undefined') return;
+  const url = mode === 'dark' ? MAP_TILES.dark : MAP_TILES.light;
+  if (mapTileLayer) {
+    mapTileLayer.setUrl(url);
+  } else {
+    mapTileLayer = L.tileLayer(url, {
+      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+      subdomains: 'abcd',
+      maxZoom: 20,
+    }).addTo(mapInstance);
+  }
+}
 
 function getStoreSlug() {
   const urlParams = new URLSearchParams(window.location.search);
@@ -37,6 +57,7 @@ function initTheme() {
     moonIcon.classList.toggle('hidden', isDark);
     sunIcon.classList.toggle('hidden', !isDark);
     toggleBtn.setAttribute('aria-label', isDark ? 'Switch to light theme' : 'Switch to dark theme');
+    updateMapTheme(mode);
   }
 
   const saved = localStorage.getItem('tindagrid_theme');
@@ -275,14 +296,13 @@ function renderMap(lat, lng, storeName, address) {
     `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${lat},${lng}`)}`;
 
   if (typeof L === 'undefined') return;
+  const currentTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
   if (!mapInstance) {
     mapInstance = L.map('map').setView([lat, lng], 16);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
-      maxZoom: 19,
-    }).addTo(mapInstance);
+    updateMapTheme(currentTheme);
   } else {
     mapInstance.setView([lat, lng], 16);
+    updateMapTheme(currentTheme);
   }
 
   const popupNode = document.createElement('strong');
