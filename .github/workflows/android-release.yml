@@ -115,7 +115,25 @@ jobs:
         working-directory: frontend
         run: flutter pub get
 
-      - name: Build Android Release APK
+      - name: Configure Android Release Signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > frontend/android/app/upload-keystore.jks
+            printf "storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload-keystore.jks\n" \
+              "$ANDROID_KEYSTORE_PASSWORD" \
+              "$ANDROID_KEY_PASSWORD" \
+              "$ANDROID_KEY_ALIAS" > frontend/android/key.properties
+            echo "Release signing configured."
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret not set — falling back to debug signing (Google Sign-In will fail until release keystore secrets are added)."
+          fi
+
+      - name: Build Android Release APKs (split-per-abi)
         working-directory: frontend
         env:
           GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
@@ -125,22 +143,27 @@ jobs:
             DART_DEFINES="--dart-define=GOOGLE_WEB_CLIENT_ID=${GOOGLE_WEB_CLIENT_ID}"
           fi
           flutter build apk --release \
+            --split-per-abi \
+            --obfuscate \
+            --split-debug-info=build/debug-info \
             --build-name="${{ steps.version.outputs.build_name }}" \
             --build-number="${{ steps.version.outputs.build_number }}" \
             ${DART_DEFINES}
 
-          APK_SRC="build/app/outputs/flutter-apk/app-release.apk"
-          APK_OUT="build/app/outputs/flutter-apk/TindaGrid-${{ steps.version.outputs.tag_name }}.apk"
-          cp "$APK_SRC" "$APK_OUT"
-          sha256sum "$APK_OUT" > "${APK_OUT}.sha256"
+          OUT_DIR="build/app/outputs/flutter-apk"
+          TAG="${{ steps.version.outputs.tag_name }}"
+          cp "${OUT_DIR}/app-arm64-v8a-release.apk" "${OUT_DIR}/TindaGrid-${TAG}-arm64-v8a.apk"
+          cp "${OUT_DIR}/app-armeabi-v7a-release.apk" "${OUT_DIR}/TindaGrid-${TAG}-armeabi-v7a.apk"
+          (cd "${OUT_DIR}" && sha256sum "TindaGrid-${TAG}-arm64-v8a.apk" "TindaGrid-${TAG}-armeabi-v7a.apk" > "TindaGrid-${TAG}.sha256")
 
-      - name: Upload APK artifact (1 day retention)
+      - name: Upload APK artifacts (1 day retention)
         uses: actions/upload-artifact@v4
         with:
           name: tindagrid-release-${{ steps.version.outputs.tag_name }}
           path: |
-            frontend/build/app/outputs/flutter-apk/TindaGrid-${{ steps.version.outputs.tag_name }}.apk
-            frontend/build/app/outputs/flutter-apk/TindaGrid-${{ steps.version.outputs.tag_name }}.apk.sha256
+            frontend/build/app/outputs/flutter-apk/TindaGrid-${{ steps.version.outputs.tag_name }}-arm64-v8a.apk
+            frontend/build/app/outputs/flutter-apk/TindaGrid-${{ steps.version.outputs.tag_name }}-armeabi-v7a.apk
+            frontend/build/app/outputs/flutter-apk/TindaGrid-${{ steps.version.outputs.tag_name }}.sha256
           retention-days: 1
 
       - name: Bump pubspec.yaml and push version tag
@@ -162,11 +185,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          APK_OUT="frontend/build/app/outputs/flutter-apk/TindaGrid-${{ steps.version.outputs.tag_name }}.apk"
-          gh release create "${{ steps.version.outputs.tag_name }}" \
-            "$APK_OUT" \
-            "${APK_OUT}.sha256" \
-            --title "TindaGrid ${{ steps.version.outputs.tag_name }}" \
+          OUT_DIR="frontend/build/app/outputs/flutter-apk"
+          TAG="${{ steps.version.outputs.tag_name }}"
+          gh release create "${TAG}" \
+            "${OUT_DIR}/TindaGrid-${TAG}-arm64-v8a.apk" \
+            "${OUT_DIR}/TindaGrid-${TAG}-armeabi-v7a.apk" \
+            "${OUT_DIR}/TindaGrid-${TAG}.sha256" \
+            --title "TindaGrid ${TAG}" \
             --generate-notes \
             --latest
 
