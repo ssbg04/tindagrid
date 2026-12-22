@@ -27,7 +27,7 @@ class ApiConstants {
   /// Google OAuth Web Client ID passed via --dart-define=GOOGLE_WEB_CLIENT_ID=...
   static const String googleWebClientId = String.fromEnvironment(
     'GOOGLE_WEB_CLIENT_ID',
-    defaultValue: '',
+    defaultValue: '23143710041-qpummahbs69u4ek2lehpptk3h6gp57tf.apps.googleusercontent.com',
   );
 
   /// Frontstore web page base URL for a given store slug

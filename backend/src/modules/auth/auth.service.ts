@@ -176,5 +176,76 @@ export function createAuthService(db: DatabaseClient, config: AppConfig) {
         );
       }
     },
+
+    async loginWithGoogleAccessToken(accessToken: string) {
+      const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+
+      if (!res.ok) {
+        throw unauthorized('Invalid or expired Google access token');
+      }
+
+      const profile = (await res.json()) as {
+        sub?: string;
+        email?: string;
+        name?: string;
+      };
+
+      const email = profile.email?.trim().toLowerCase();
+      if (!email) {
+        throw unauthorized('Google account email is unavailable');
+      }
+
+      const fullName = profile.name?.trim() || email.split('@')[0] || 'TindaGrid Merchant';
+
+      let merchant = await db.merchant.findFirst({
+        where: { backupEmail: email },
+        include: { stores: true },
+      });
+
+      if (!merchant) {
+        const baseSlug = fullName
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, '-')
+          .replace(/-+/g, '-')
+          .replace(/^-|-$/g, '');
+        const randomSuffix = Math.random().toString(36).substring(2, 6);
+        const storeSlug = `${baseSlug || 'tindahan'}-${randomSuffix}`;
+        const placeholderPhone = `google:${profile.sub ?? email}`;
+
+        merchant = await db.merchant.create({
+          data: {
+            phone: placeholderPhone,
+            fullName,
+            backupEmail: email,
+            stores: {
+              create: {
+                name: `${fullName}'s Tindahan`,
+                slug: storeSlug,
+                isPublic: false,
+              },
+            },
+          },
+          include: { stores: true },
+        });
+      }
+
+      const tokens = generateTokenPair(merchant, config.JWT_SECRET, config.JWT_EXPIRES_IN);
+
+      return {
+        message: 'Maligayang pagbabalik!',
+        merchant: {
+          id: merchant.id,
+          phone: merchant.phone,
+          fullName: merchant.fullName,
+          role: merchant.role,
+          backupEmail: merchant.backupEmail,
+          hasSecurityQuestion: Boolean(merchant.securityQuestion),
+        },
+        stores: merchant.stores,
+        ...tokens,
+      };
+    },
   };
 }

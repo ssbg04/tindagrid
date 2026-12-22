@@ -4,6 +4,7 @@ import { parseJsonBody } from '../../lib/http.js';
 import { requireMerchantAuth } from '../../middleware/auth.js';
 import type { AppDeps, AppEnv } from '../../types.js';
 import {
+  googleAccessTokenSchema,
   loginSchema,
   recoverPinSchema,
   refreshTokenSchema,
@@ -73,6 +74,12 @@ export function createAuthRoutes({
   app.post('/refresh', async (c) => {
     const dto = await parseJsonBody(c, refreshTokenSchema);
     const result = await authService.refreshToken(dto.refreshToken);
+    return c.json(result, 200);
+  });
+
+  app.post('/google-access-token', async (c) => {
+    const dto = await parseJsonBody(c, googleAccessTokenSchema);
+    const result = await authService.loginWithGoogleAccessToken(dto.accessToken);
     return c.json(result, 200);
   });
 

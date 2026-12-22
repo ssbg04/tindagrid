@@ -290,7 +290,7 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
                     FilledButton.tonalIcon(
                       onPressed: () => _showTingiFormDialog(),
                       icon: const Icon(Icons.add_rounded, size: 18),
-                      label: Text(tr ? '+ Tingi' : '+ Add Tingi'),
+                      label: Text(tr ? 'Magdagdag ng Tingi' : 'Add Tingi'),
                     ),
                   ],
                 ),

@@ -25,12 +25,14 @@ void main() {
       expect(find.byType(NavigationBar), findsOneWidget);
       expect(find.byType(NavigationRail), findsNothing);
 
-      // 2. Verify Tingi Grid is visible
-      expect(find.text('Itlog (Fresh)'), findsOneWidget);
-      expect(find.text('Yelo (Tube Ice)'), findsOneWidget);
+      // 2. Verify Quick Tingi & All Items tabs are visible
+      expect(find.text('Quick Tingi'), findsOneWidget);
+      expect(find.text('All Items'), findsOneWidget);
+      expect(find.text('Add Tingi'), findsOneWidget);
 
-      // 3. Tap Tingi item to add to cart
-      await tester.tap(find.text('Itlog (Fresh)'));
+      // 3. Add item via PLU 01 shortcut to verify sticky upwards cart bar appears
+      await tester.enterText(find.byType(TextField).first, '01');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
 
       // In portrait, sticky mobile cart bottom bar appears
@@ -61,10 +63,9 @@ void main() {
       expect(find.textContaining('Live Ticket'), findsOneWidget);
       expect(find.text('COLLECT / PAY'), findsOneWidget);
 
-      // 3. Tap Tingi item to add to cart
-      await tester.ensureVisible(find.text('Itlog (Fresh)'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Itlog (Fresh)'));
+      // 3. Add item via PLU 01 shortcut to populate right Live Ticket
+      await tester.enterText(find.byType(TextField).first, '01');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
 
       // 4. Cart reflects item in right column without needing vertical scrolling

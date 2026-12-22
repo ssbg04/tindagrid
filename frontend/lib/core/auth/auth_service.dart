@@ -224,27 +224,53 @@ class AuthService {
 
     final googleAuth = await account.authentication;
     final idToken = googleAuth.idToken;
-    if (idToken == null || idToken.isEmpty) {
-      throw Exception(
-        'Walang Google ID token. I-check ang GOOGLE_WEB_CLIENT_ID configuration.',
+    final gAccessToken = googleAuth.accessToken;
+
+    if (idToken != null && idToken.isNotEmpty) {
+      final response = await _client.post(
+        Uri.parse('$baseUrl/api/auth/sign-in/social'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'provider': 'google',
+          'idToken': {
+            'token': idToken,
+            'accessToken': ?gAccessToken,
+          },
+        }),
       );
+
+      final token = _extractBetterAuthToken(response);
+      return _fetchMeAndPersist(token);
     }
 
-    final response = await _client.post(
-      Uri.parse('$baseUrl/api/auth/sign-in/social'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'provider': 'google',
-        'idToken': {
-          'token': idToken,
-          if (googleAuth.accessToken != null)
-            'accessToken': googleAuth.accessToken,
-        },
-      }),
-    );
+    // Flutter Web fallback: google_sign_in_web returns accessToken without idToken
+    if (gAccessToken != null && gAccessToken.isNotEmpty) {
+      final response = await _client.post(
+        Uri.parse('$baseUrl/auth/google-access-token'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'accessToken': gAccessToken}),
+      );
 
-    final token = _extractBetterAuthToken(response);
-    return _fetchMeAndPersist(token);
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode != 200 && response.statusCode != 201) {
+        throw Exception(data['message'] ?? 'Google Sign-In failed');
+      }
+
+      final token = data['accessToken'] as String?;
+      if (token == null || token.isEmpty) {
+        throw Exception('No session token returned');
+      }
+
+      final refreshToken = data['refreshToken'] as String?;
+      if (refreshToken != null) {
+        await _storage.write(key: _keyRefreshToken, value: refreshToken);
+      }
+      return _fetchMeAndPersist(token);
+    }
+
+    throw Exception(
+      'Walang Google token. I-check ang GOOGLE_WEB_CLIENT_ID configuration.',
+    );
   }
 
   /// Sign in with Email & Password via Better Auth (/api/auth/sign-in/email)

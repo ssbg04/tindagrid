@@ -45,6 +45,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
   final CatalogClient _catalogClient = CatalogClient();
 
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
   List<Product> _predictiveSearchResults = [];
   ({String name, double price})? _matchedPlu;
 
@@ -80,6 +81,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
     _hardwareKeyboardListener.stop();
     _searchController.removeListener(_onSearchChanged);
     _searchController.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
@@ -711,63 +713,107 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
     final isLight = Theme.of(context).brightness == Brightness.light;
     final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
     final screenWidth = MediaQuery.of(context).size.width;
+    final hasRail = widget.isEmbeddedInNav && ResponsiveLayout.useNavigationRail(context);
+    final subTextColor =
+        isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
 
-    return Scaffold(
-      appBar: FrostAppBar(
-        titleSpacing: 0,
-        leadingWidth: 36,
-        leading: const Padding(
-          padding: EdgeInsets.only(left: 6),
-          child: Icon(Icons.storefront_rounded, color: AppColors.primary, size: 22),
-        ),
-        title: Text(
-          tr.appName,
-          style: AppTheme.heading(
-            fontWeight: FontWeight.w800,
-            fontSize: 18,
-            letterSpacing: -0.3,
-          ),
-        ),
-        actions: [
-          InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: () => AssistantDrawer.show(context),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-              decoration: BoxDecoration(
-                color: Colors.purple.withAlpha(25),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.purple.withAlpha(60), width: 0.8),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.auto_awesome_rounded, color: Colors.purple, size: 14),
-                  if (screenWidth >= 440) ...[
-                    const SizedBox(width: 4),
-                    Text(
-                      'AI Bot',
-                      style: AppTheme.body(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 11,
-                        color: Colors.purple.shade700,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.f2): () {
+          _searchFocusNode.requestFocus();
+        },
+        const SingleActivator(LogicalKeyboardKey.f4): () {
+          if (_cart.isNotEmpty) {
+            setState(() => _isMobileCartExpanded = false);
+            _showCheckoutDialog(tr);
+          }
+        },
+        const SingleActivator(LogicalKeyboardKey.escape): () {
+          if (_searchController.text.isNotEmpty) {
+            _searchController.clear();
+          } else if (_isMobileCartExpanded) {
+            setState(() => _isMobileCartExpanded = false);
+          }
+        },
+      },
+      child: Scaffold(
+        appBar: FrostAppBar(
+          titleSpacing: hasRail ? 16 : 0,
+          leadingWidth: hasRail ? 0 : 36,
+          leading: hasRail
+              ? const SizedBox.shrink()
+              : const Padding(
+                  padding: EdgeInsets.only(left: 6),
+                  child: Icon(Icons.storefront_rounded, color: AppColors.primary, size: 22),
+                ),
+          title: Text(
+            hasRail ? (tr.isTaglish ? 'Kahera (POS)' : 'Point of Sale') : tr.appName,
+            style: AppTheme.heading(
+              fontWeight: FontWeight.w800,
+              fontSize: 18,
+              letterSpacing: -0.3,
             ),
           ),
-          const SizedBox(width: 8),
-        ],
+          actions: [
+            if (screenWidth >= 1024) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: borderColor, width: 0.8),
+                ),
+                child: Text(
+                  'F2 Search  •  F4 Pay  •  Esc Clear',
+                  style: AppTheme.mono(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: subTextColor,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
+            InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => AssistantDrawer.show(context),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(
+                  color: Colors.purple.withAlpha(25),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.purple.withAlpha(60), width: 0.8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.auto_awesome_rounded, color: Colors.purple, size: 14),
+                    if (screenWidth >= 440) ...[
+                      const SizedBox(width: 4),
+                      Text(
+                        'AI Bot',
+                        style: AppTheme.body(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 11,
+                          color: Colors.purple.shade700,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+          ],
+        ),
+        body: ResponsiveLayout(
+          mobile: _buildMobileLayout(tr, borderColor),
+          desktop: _buildDesktopLayout(tr, borderColor),
+        ),
+        bottomNavigationBar: ResponsiveLayout.showTwoPaneStation(context)
+            ? null
+            : _buildMobileCartBottomBar(tr, borderColor),
       ),
-      body: ResponsiveLayout(
-        mobile: _buildMobileLayout(tr, borderColor),
-        desktop: _buildDesktopLayout(tr, borderColor),
-      ),
-      bottomNavigationBar: ResponsiveLayout.showTwoPaneStation(context)
-          ? null
-          : _buildMobileCartBottomBar(tr, borderColor),
     );
   }
 
@@ -923,33 +969,57 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
 
   Widget _buildDesktopLayout(AppStrings tr, Color borderColor) {
     final isLight = Theme.of(context).brightness == Brightness.light;
+    final subTextColor =
+        isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final isShort = constraints.maxHeight < 520;
-        final cartWidth = (constraints.maxWidth * 0.36).clamp(250.0, 350.0);
+        final cartWidth = (constraints.maxWidth * 0.34).clamp(280.0, 400.0);
+        final leftPaneWidth = constraints.maxWidth - cartWidth;
+        final pairTopRow = leftPaneWidth >= 740 && !isShort;
         final contentPadding = isShort ? 12.0 : 20.0;
         final cartPadding = isShort ? 12.0 : 18.0;
 
         return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              flex: 6,
-              child: SingleChildScrollView(
-                padding: EdgeInsets.all(contentPadding),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildTodaySummaryStrip(tr, borderColor),
-                    SizedBox(height: isShort ? 10 : 14),
-                    _buildSearchBar(tr),
-                    if (_matchedPlu != null || _predictiveSearchResults.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      _buildPredictiveSuggestions(tr),
-                    ],
-                    SizedBox(height: isShort ? 10 : 14),
-                    _buildCatalogSwitcher(tr, borderColor),
-                  ],
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1120),
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.all(contentPadding),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (pairTopRow)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Expanded(flex: 6, child: _buildSearchBar(tr)),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                flex: 4,
+                                child: _buildTodaySummaryStrip(tr, borderColor),
+                              ),
+                            ],
+                          )
+                        else ...[
+                          _buildTodaySummaryStrip(tr, borderColor),
+                          SizedBox(height: isShort ? 10 : 14),
+                          _buildSearchBar(tr),
+                        ],
+                        if (_matchedPlu != null || _predictiveSearchResults.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          _buildPredictiveSuggestions(tr),
+                        ],
+                        SizedBox(height: isShort ? 10 : 16),
+                        _buildCatalogSwitcher(tr, borderColor),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -958,13 +1028,6 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
               decoration: BoxDecoration(
                 color: isLight ? AppColors.surfaceLight : AppColors.surfaceDark,
                 border: Border(left: BorderSide(color: borderColor, width: 1.0)),
-                boxShadow: [
-                  BoxShadow(
-                    color: isLight ? const Color(0x060F172A) : const Color(0x1F000000),
-                    blurRadius: 12,
-                    offset: const Offset(-2, 0),
-                  ),
-                ],
               ),
               padding: EdgeInsets.all(cartPadding),
               child: Column(
@@ -1016,13 +1079,13 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                             ),
                           ),
                         ),
-                      ]
-                      else
+                      ] else
                         Text(
                           '$_totalItems ${tr.itemsCountLabel}',
                           style: AppTheme.body(
                             fontSize: isShort ? 12 : 13,
                             fontWeight: FontWeight.w500,
+                            color: subTextColor,
                           ),
                         ),
                     ],
@@ -1034,6 +1097,40 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                   SizedBox(height: isShort ? 8 : 12),
                   Divider(color: borderColor, height: 1),
                   SizedBox(height: isShort ? 8 : 12),
+                  if (!isShort) ...[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          tr.isTaglish ? 'Bilang ng Items' : 'Items',
+                          style: AppTheme.body(fontSize: 12, color: subTextColor),
+                        ),
+                        Text(
+                          '$_totalItems',
+                          style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          tr.isTaglish ? 'Tinatayang Tubo' : 'Est. Profit',
+                          style: AppTheme.body(fontSize: 12, color: subTextColor),
+                        ),
+                        Text(
+                          _hideProfit ? '₱ ••••' : '₱${_totalProfit.toStringAsFixed(2)}',
+                          style: AppTheme.body(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.success,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -1057,7 +1154,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                       ),
                     ],
                   ),
-                  SizedBox(height: isShort ? 10 : 16),
+                  SizedBox(height: isShort ? 10 : 14),
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
                       padding: EdgeInsets.symmetric(vertical: isShort ? 10 : 14),
@@ -1300,6 +1397,167 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                   style: AppTheme.body(fontSize: 13, color: subTextColor),
                 ),
               )
+            else if (MediaQuery.of(context).size.width >= 1024)
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: pageItems.length,
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 340,
+                  mainAxisExtent: 74,
+                  crossAxisSpacing: 8,
+                  mainAxisSpacing: 8,
+                ),
+                itemBuilder: (_, idx) {
+                  final p = pageItems[idx];
+                  final qtyInCart = _cartQuantityMap[p.name] ?? 0;
+                  final isOut = p.currentStock <= 0;
+                  final isLow = !isOut && p.currentStock <= 5;
+                  final stockText = isOut
+                      ? (tr.isTaglish ? 'Ubos' : 'Out')
+                      : '${p.currentStock == p.currentStock.roundToDouble() ? p.currentStock.toInt() : p.currentStock.toStringAsFixed(1)} ${p.unit}';
+
+                  return Container(
+                    decoration: SoftDecorations.card(
+                      context,
+                      radius: 13,
+                      borderColor: qtyInCart > 0
+                          ? AppColors.primary.withValues(alpha: 0.65)
+                          : null,
+                    ),
+                    child: Material(
+                      color: qtyInCart > 0
+                          ? AppColors.primary.withValues(alpha: 0.04)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(13),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(13),
+                        onTap: () {
+                          final added = _addTingiItem(
+                            p.name,
+                            p.sellingPrice,
+                            1,
+                            productId: p.id,
+                            costPrice: p.costPrice,
+                            availableStock: p.currentStock,
+                          );
+                          if (added) FeedbackHelper.triggerSuccessFeedback();
+                        },
+                        onLongPress: qtyInCart > 0
+                            ? () {
+                                _decrementTingiItem(p.name);
+                                FeedbackHelper.triggerSuccessFeedback();
+                              }
+                            : null,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            p.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: AppTheme.body(
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 13.5,
+                                              color: isOut ? subTextColor : null,
+                                            ),
+                                          ),
+                                        ),
+                                        if (qtyInCart > 0) ...[
+                                          const SizedBox(width: 6),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                              vertical: 1.5,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: AppColors.primary,
+                                              borderRadius: BorderRadius.circular(10),
+                                            ),
+                                            child: Text(
+                                              'x$qtyInCart',
+                                              style: AppTheme.heading(
+                                                color: Colors.white,
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Row(
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            p.category,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: AppTheme.body(
+                                              fontSize: 11,
+                                              color: subTextColor,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 1,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: isOut
+                                                ? AppColors.alert.withValues(alpha: 0.12)
+                                                : (isLow
+                                                    ? AppColors.warning.withValues(alpha: 0.12)
+                                                    : AppColors.success.withValues(alpha: 0.1)),
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          child: Text(
+                                            stockText,
+                                            style: AppTheme.body(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w700,
+                                              color: isOut
+                                                  ? AppColors.alert
+                                                  : (isLow
+                                                      ? AppColors.warning
+                                                      : AppColors.success),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                '₱${p.sellingPrice.toStringAsFixed(2)}',
+                                style: AppTheme.heading(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: isOut ? subTextColor : AppColors.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              )
             else
               Container(
                 decoration: SoftDecorations.card(context, radius: 14),
@@ -1499,6 +1757,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
 
     return TextField(
       controller: _searchController,
+      focusNode: _searchFocusNode,
       decoration: InputDecoration(
         hintText: tr.isTaglish
             ? 'Maghanap, i-scan, o mag-type ng 2-digit PLU (hal. 01)...'
@@ -1716,10 +1975,22 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
     if (_cart.isEmpty) {
       return Center(
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 24),
-          child: Text(
-            tr?.emptyCartPrompt ?? 'Cart is empty. Select products.',
-            style: AppTheme.body(color: Colors.grey, fontStyle: FontStyle.italic),
+          padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.shopping_bag_outlined,
+                size: 36,
+                color: Colors.grey.withValues(alpha: 0.45),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                tr?.emptyCartPrompt ?? 'Cart is empty. Select products.',
+                textAlign: TextAlign.center,
+                style: AppTheme.body(color: Colors.grey, fontSize: 13),
+              ),
+            ],
           ),
         ),
       );

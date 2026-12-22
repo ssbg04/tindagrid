@@ -206,9 +206,10 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
         ResponsiveLayout.isShortLandscape(context) || MediaQuery.of(context).size.height < 520;
 
     final railLabelStyle = Theme.of(context).textTheme.titleSmall?.copyWith(
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: FontWeight.w700,
     );
+    final isExtendedRail = MediaQuery.of(context).size.width >= 1280 && !isShortScreen;
 
     if (useRail) {
       return Scaffold(
@@ -217,52 +218,90 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
             FrostSurface(
               border: Border(right: BorderSide(color: borderColor, width: 1.0)),
               child: NavigationRail(
+                extended: isExtendedRail,
+                minExtendedWidth: 184,
                 backgroundColor: Colors.transparent,
+                indicatorColor: isLight
+                    ? AppColors.primaryLight
+                    : AppColors.primaryDark.withAlpha(42),
                 selectedIndex: _currentIndex,
                 onDestinationSelected: (index) => setState(() => _currentIndex = index),
-                labelType:
-                    isShortScreen ? NavigationRailLabelType.none : NavigationRailLabelType.all,
+                labelType: isExtendedRail
+                    ? NavigationRailLabelType.none
+                    : (isShortScreen
+                        ? NavigationRailLabelType.none
+                        : NavigationRailLabelType.all),
                 minWidth: isShortScreen ? 60 : 78,
                 leading: Padding(
-                  padding: EdgeInsets.symmetric(vertical: isShortScreen ? 8 : 14),
-                  child: isShortScreen
-                      ? Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryLight,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Icon(
-                            Icons.storefront_rounded,
-                            color: AppColors.primary,
-                            size: 20,
-                          ),
-                        )
-                      : Column(
+                  padding: EdgeInsets.symmetric(
+                    vertical: isShortScreen ? 8 : 14,
+                    horizontal: isExtendedRail ? 12 : 0,
+                  ),
+                  child: isExtendedRail
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             Container(
-                              padding: const EdgeInsets.all(8),
+                              padding: const EdgeInsets.all(7),
                               decoration: BoxDecoration(
                                 color: AppColors.primaryLight,
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(10),
                               ),
                               child: const Icon(
                                 Icons.storefront_rounded,
                                 color: AppColors.primary,
-                                size: 24,
+                                size: 20,
                               ),
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(width: 10),
                             Text(
                               'TindaGrid',
                               style: railLabelStyle?.copyWith(
                                 fontWeight: FontWeight.w800,
-                                fontSize: 12,
+                                fontSize: 16,
                                 color: AppColors.primary,
                               ),
                             ),
                           ],
-                        ),
+                        )
+                      : isShortScreen
+                          ? Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryLight,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Icon(
+                                Icons.storefront_rounded,
+                                color: AppColors.primary,
+                                size: 20,
+                              ),
+                            )
+                          : Column(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primaryLight,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: const Icon(
+                                    Icons.storefront_rounded,
+                                    color: AppColors.primary,
+                                    size: 24,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'TindaGrid',
+                                  style: railLabelStyle?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                              ],
+                            ),
                 ),
                 destinations: [
                   NavigationRailDestination(
