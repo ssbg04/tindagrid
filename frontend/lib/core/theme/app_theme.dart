@@ -264,7 +264,6 @@ class AppTheme {
         backgroundColor: AppColors.frostSolidLight,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-          side: BorderSide(color: AppColors.borderLight, width: 1.0),
         ),
       ),
       dividerTheme: const DividerThemeData(
@@ -463,7 +462,6 @@ class AppTheme {
         backgroundColor: AppColors.frostSolidDark,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-          side: BorderSide(color: AppColors.borderDark, width: 1.0),
         ),
       ),
       dividerTheme: const DividerThemeData(

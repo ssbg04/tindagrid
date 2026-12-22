@@ -498,6 +498,56 @@ class AppDatabase extends _$AppDatabase {
   // PAYABLES (SUPPLIER / BODEGA) OPERATIONS
   // --------------------------------------------------------------------------
 
+  /// Add additional items/amount to an existing customer debt
+  Future<void> addAmountToDebt({
+    required String debtId,
+    required double addedAmount,
+    required String description,
+  }) async {
+    await transaction(() async {
+      final current = await (select(debts)..where((d) => d.id.equals(debtId))).getSingle();
+      final newTotal = current.totalAmount + addedAmount;
+      final newBalance = current.remainingBalance + addedAmount;
+      final newStatus = newBalance >= newTotal ? 'PENDING' : 'PARTIALLY_PAID';
+      final now = DateTime.now();
+
+      await into(debtItems).insert(DebtItemsCompanion.insert(
+        id: _uuid.v4(),
+        debtId: debtId,
+        description: description,
+        quantity: const Value(1.0),
+        amount: addedAmount,
+      ));
+
+      await (update(debts)..where((d) => d.id.equals(debtId))).write(
+        DebtsCompanion(
+          totalAmount: Value(newTotal),
+          remainingBalance: Value(newBalance),
+          status: Value(newStatus),
+          updatedAt: Value(now),
+        ),
+      );
+
+      await _enqueueSync(
+        entityTable: 'debts',
+        entityId: debtId,
+        operation: 'UPDATE',
+        payload: {
+          'id': debtId,
+          'totalAmount': newTotal,
+          'remainingBalance': newBalance,
+          'status': newStatus,
+          'updatedAt': now.toIso8601String(),
+        },
+      );
+    });
+  }
+
+  /// Watch all bodega/supplier payables (both active and paid history)
+  Stream<List<Payable>> watchAllPayables() {
+    return (select(payables)..orderBy([(p) => OrderingTerm.asc(p.dueDate)])).watch();
+  }
+
   /// Watch pending bodega/supplier payables
   Stream<List<Payable>> watchPendingPayables() {
     return (select(payables)
