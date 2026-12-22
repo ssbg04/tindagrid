@@ -3,205 +3,299 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TindaGrid — Offline-First POS & Neighborhood Web Storefront</title>
-  <meta name="description" content="Free offline-first Philippine sari-sari store POS, Inventory, Utang Ledger, E-Wallet Float, and Public Web Storefront." />
+  <title>TindaGrid — Offline-First Sari-Sari Store POS &amp; Neighborhood Catalog</title>
+  <meta name="description" content="Offline-first Philippine sari-sari store POS, stock ledger, utang tracker, GCash/Maya e-wallet float, and free neighborhood web catalog." />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-  <link rel="stylesheet" href="/styles.css?v=2" />
+  <link rel="stylesheet" href="/styles.css?v=3" />
 </head>
 <body>
-  <div class="app-container">
-    <!-- Top Header -->
-    <header class="top-nav">
-      <a href="/" class="brand" style="text-decoration: none;">
-        <span class="brand-badge">TindaGrid</span>
-        <span class="live-dot" id="live-indicator">OFFLINE-FIRST POS</span>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <!-- Full-bleed hairline navigation -->
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="/" class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/></svg>
+        </span>
+        <span class="brand-name">TindaGrid</span>
       </a>
-      <div class="nav-actions">
-        <a href="/" id="nav-home-link" class="nav-link hidden">All Stores</a>
-        <button class="theme-toggle" id="theme-toggle" title="Toggle Dark/Light Mode" aria-label="Toggle theme">🌙</button>
-      </div>
-    </header>
 
+      <nav class="header-nav" aria-label="Primary">
+        <span class="status-label" id="live-indicator">Offline-first POS</span>
+        <a href="/" id="nav-home-link" class="nav-link hidden">Directory</a>
+        <button type="button" class="icon-btn" id="theme-toggle" aria-label="Switch color theme" title="Switch color theme">
+          <svg id="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          <svg id="icon-sun" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content">
     <!-- ============================================================ -->
-    <!-- ROOT LANDING PAGE (tindagrid.us.ci/)                         -->
+    <!-- ROOT LANDING VIEW (tindagrid.us.ci/)                         -->
     <!-- ============================================================ -->
-    <main id="landing-view" class="hidden">
-      <section class="landing-hero">
-        <div class="hero-kicker">Philippine Sari-Sari Store OS • $0/month</div>
-        <h1 class="hero-title">Run your sari-sari store offline. Sell to neighbors online.</h1>
-        <p class="hero-subtitle">
-          Fast barcode &amp; tingi POS, stock alerts, utang &amp; supplier ledger, GCash/Maya e-wallet float tracking, and your own free web storefront on <strong>tindagrid.us.ci</strong>.
-        </p>
+    <section id="landing-view" class="hidden" aria-label="TindaGrid Home">
+      <!-- Asymmetric Split Hero -->
+      <div class="container hero-split">
+        <div class="hero-copy">
+          <p class="eyebrow">Philippine Sari-Sari Store OS</p>
+          <h1 class="hero-title">Run the counter offline. Publish prices for the street.</h1>
+          <p class="hero-subtitle">
+            Barcode and tingi cashiering, stock alerts, suki utang ledger, GCash and Maya float tracking, and a live neighborhood catalog at <strong>tindagrid.us.ci</strong>.
+          </p>
 
-        <!-- Quick Store Lookup -->
-        <form id="store-lookup-form" class="lookup-bar">
-          <span class="lookup-prefix">tindagrid.us.ci/</span>
-          <input
-            type="text"
-            id="store-slug-input"
-            placeholder="enter-store-slug (e.g. aling-nena)"
-            autocomplete="off"
-          />
-          <button type="submit" class="btn btn-primary">Visit Store</button>
-        </form>
+          <form id="store-lookup-form" class="lookup-form" novalidate>
+            <label for="store-slug-input" class="sr-only">Store slug</label>
+            <div class="lookup-field">
+              <span class="lookup-prefix" aria-hidden="true">tindagrid.us.ci/</span>
+              <input
+                type="text"
+                id="store-slug-input"
+                name="slug"
+                placeholder="aling-nena"
+                autocomplete="off"
+                spellcheck="false"
+                aria-describedby="lookup-error"
+              />
+            </div>
+            <button type="submit" class="btn btn-primary">Open Store</button>
+          </form>
+          <p id="lookup-error" class="field-error hidden" role="alert"></p>
 
-        <div class="hero-cta-row">
-          <button type="button" id="btn-find-nearby" class="btn btn-secondary">
-            Find Nearby Stores (GPS)
-          </button>
+          <div class="hero-secondary-row">
+            <button type="button" id="btn-find-nearby" class="text-action">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+              <span id="btn-nearby-label">Find nearby stores using GPS</span>
+            </button>
+          </div>
         </div>
-      </section>
+
+        <!-- Editorial Live Spec Ledger (Sample layout clearly labelled) -->
+        <aside class="hero-ledger" aria-label="Sample storefront ledger">
+          <div class="ledger-head">
+            <span class="ledger-title">Sample Counter Sheet</span>
+            <span class="ledger-tag" data-sample="true">Sample data</span>
+          </div>
+          <ul class="ledger-list">
+            <li class="ledger-row">
+              <div>
+                <span class="ledger-item">Bigas 1 kg</span>
+                <span class="ledger-meta">Rice &middot; Tingi</span>
+              </div>
+              <span class="ledger-price">₱50.00</span>
+            </li>
+            <li class="ledger-row">
+              <div>
+                <span class="ledger-item">Nescafe Classic Sachet</span>
+                <span class="ledger-meta">Coffee &middot; Tingi</span>
+              </div>
+              <span class="ledger-price">₱5.00</span>
+            </li>
+            <li class="ledger-row">
+              <div>
+                <span class="ledger-item">Lucky Me Pancit Canton</span>
+                <span class="ledger-meta">Noodles &middot; 1 pc</span>
+              </div>
+              <span class="ledger-price">₱16.00</span>
+            </li>
+            <li class="ledger-row">
+              <div>
+                <span class="ledger-item">GCash Cash-In (₱500)</span>
+                <span class="ledger-meta">E-Wallet &middot; Fee +₱10</span>
+              </div>
+              <span class="ledger-price">₱510.00</span>
+            </li>
+          </ul>
+          <div class="ledger-foot">
+            <span>SQLite on-device &middot; Works without signal</span>
+          </div>
+        </aside>
+      </div>
 
       <!-- Nearby Stores Directory (populated on GPS lookup) -->
-      <section id="nearby-section" class="nearby-section hidden">
-        <div class="section-header">
+      <div id="nearby-section" class="container nearby-section hidden">
+        <div class="section-bar">
           <h2>Nearby Public Stores</h2>
-          <span id="nearby-status" class="item-counter"></span>
+          <span id="nearby-status" class="counter-text"></span>
         </div>
-        <div id="nearby-grid" class="nearby-grid"></div>
-      </section>
+        <div id="nearby-list" class="directory-list"></div>
+      </div>
 
-      <!-- Bento Features Grid -->
-      <section class="features-section">
-        <div class="section-header">
-          <h2>Built for Philippine Sari-Sari Stores</h2>
+      <!-- Full-bleed Contrast Strip (breaks single-container rhythm) -->
+      <div class="full-bleed-band">
+        <div class="container band-grid">
+          <div class="band-lead">
+            <h2>Built for slow data, brownouts, and busy windows.</h2>
+            <p>Every sale, utang entry, and stock deduction writes to local SQLite first. Sync to cloud only when Wi-Fi or data returns.</p>
+          </div>
+          <dl class="band-specs">
+            <div class="spec-item">
+              <dt>Monthly Cost</dt>
+              <dd>₱0 / month</dd>
+            </div>
+            <div class="spec-item">
+              <dt>Offline Mode</dt>
+              <dd>100% local SQLite</dd>
+            </div>
+            <div class="spec-item">
+              <dt>Web Catalog</dt>
+              <dd>tindagrid.us.ci/your-store</dd>
+            </div>
+          </dl>
         </div>
-        <div class="features-grid">
-          <div class="feature-card">
-            <div class="feature-tag">POS &amp; Tingi</div>
-            <h3>1-Tap Cashier &amp; Auto-Zoom Barcode</h3>
-            <p>Scan barcodes rapidly with auto-zoom or ring up sachets and tingi items with zero internet required.</p>
-          </div>
-          <div class="feature-card">
-            <div class="feature-tag">Inventory</div>
-            <h3>Live Stock &amp; Margin Tracking</h3>
-            <p>Automatic low-stock alerts, out-of-stock guards at checkout, and 1-tap restock list export.</p>
-          </div>
-          <div class="feature-card">
-            <div class="feature-tag">Utang &amp; Bodega</div>
-            <h3>Bi-Directional Debt Ledger</h3>
-            <p>Track customer utang grouped by suki, partial payments, SMS reminders, and supplier payables.</p>
-          </div>
-          <div class="feature-card">
-            <div class="feature-tag">E-Wallet Float</div>
-            <h3>GCash, Maya &amp; Cash Drawer</h3>
-            <p>Real-time dual-float balance tracking, tiered convenience fees, duplicate receipt checks, and rate card PDFs.</p>
-          </div>
-          <div class="feature-card">
-            <div class="feature-tag">Web Storefront</div>
-            <h3>Free Neighborhood Catalog</h3>
-            <p>Publish in-stock goods, cover photo, and GPS pin so neighbors can check prices and message to order.</p>
-          </div>
-          <div class="feature-card">
-            <div class="feature-tag">Offline-First</div>
-            <h3>Zero Monthly Fees</h3>
-            <p>All data stays safe on your phone or browser first, with optional cloud sync and offline JSON backup.</p>
-          </div>
+      </div>
+
+      <!-- Editorial 2-Column Capability Index (NOT a 3-card grid) -->
+      <div class="container capabilities-section">
+        <div class="section-bar">
+          <h2>What runs inside TindaGrid</h2>
         </div>
-      </section>
-    </main>
+        <ol class="capability-index">
+          <li class="capability-row">
+            <span class="cap-num">01</span>
+            <div class="cap-body">
+              <h3>Barcode &amp; 1-Tap Tingi POS</h3>
+              <p>Auto-zoom camera scanning, 2-digit PLU shortcuts, sachet multipliers, suki discounts, and instant change calculation.</p>
+            </div>
+          </li>
+          <li class="capability-row">
+            <span class="cap-num">02</span>
+            <div class="cap-body">
+              <h3>Stock Guards &amp; Margin Tracking</h3>
+              <p>Live cost-vs-price margins, low-stock warnings, out-of-stock prevention at checkout, and 1-tap restock list copy.</p>
+            </div>
+          </li>
+          <li class="capability-row">
+            <span class="cap-num">03</span>
+            <div class="cap-body">
+              <h3>Suki Utang &amp; Supplier Payables</h3>
+              <p>Bi-directional debt ledger grouped by borrower, partial settlements, due-date alerts, and SMS payment reminders.</p>
+            </div>
+          </li>
+          <li class="capability-row">
+            <span class="cap-num">04</span>
+            <div class="cap-body">
+              <h3>GCash, Maya &amp; Cash Drawer Float</h3>
+              <p>Dual-float tracking for Cash-In, Cash-Out, and E-Load, customizable fee brackets, duplicate reference checks, and printable rate cards.</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
 
     <!-- ============================================================ -->
     <!-- STORE NOT FOUND / PRIVATE STATE                              -->
     <!-- ============================================================ -->
-    <main id="not-found-view" class="hidden">
-      <section class="empty-state-card">
-        <div class="empty-icon">🏪</div>
-        <h1 id="not-found-title">Store not found or private</h1>
-        <p id="not-found-desc">
-          This storefront is either still in Draft mode or does not exist yet.
-        </p>
-        <div class="empty-actions">
-          <a href="/" class="btn btn-primary">Back to TindaGrid Home</a>
+    <section id="not-found-view" class="container hidden" aria-label="Store unavailable">
+      <div class="state-panel">
+        <div class="state-icon" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M2 7h20"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
         </div>
-      </section>
-    </main>
+        <h1 id="not-found-title">Store not found or private</h1>
+        <p id="not-found-desc">This storefront is either still in Draft mode or has not been published yet.</p>
+        <a href="/" class="btn btn-primary">Back to TindaGrid Directory</a>
+      </div>
+    </section>
 
     <!-- ============================================================ -->
     <!-- PUBLIC STOREFRONT VIEW (tindagrid.us.ci/:slug)               -->
     <!-- ============================================================ -->
-    <main id="storefront-view" class="hidden">
-      <section class="store-hero" id="store-hero">
-        <div class="store-cover-container">
-          <img id="store-photo" src="" alt="Store Cover" class="store-cover hidden" />
-          <div id="store-photo-fallback" class="store-cover-fallback">
-            <span>🏪</span>
-          </div>
-          <div class="cover-gradient"></div>
-          <div class="verified-tag">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="#059669"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
-            <span>Verified Neighborhood Store</span>
-          </div>
-        </div>
-
-        <div class="store-details">
-          <h1 id="store-name" class="store-name">Loading store...</h1>
-          <p id="store-address" class="store-address"></p>
-          <p id="store-footer-note" class="store-footer-note hidden"></p>
-          <div class="store-meta">
-            <span class="meta-pill">Cash &amp; E-Wallet Accepted</span>
-            <span class="meta-pill meta-emerald" id="store-status-pill">Live Catalog</span>
+    <section id="storefront-view" class="hidden" aria-label="Storefront Catalog">
+      <!-- Store Masthead -->
+      <div class="container">
+        <header class="store-masthead" id="store-hero">
+          <div class="store-media">
+            <img id="store-photo" src="" alt="Storefront cover" class="store-cover hidden" />
+            <div id="store-photo-fallback" class="store-monogram" aria-hidden="true">
+              <span id="store-monogram-letter">T</span>
+            </div>
           </div>
 
-          <div class="cta-actions hidden" id="cta-actions">
-            <a id="btn-call" href="#" class="btn btn-primary">Call Store</a>
-            <a id="btn-sms" href="#" class="btn btn-secondary">Text / Order via SMS</a>
+          <div class="store-info">
+            <p class="store-verified">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+              <span>Published TindaGrid Store</span>
+            </p>
+            <h1 id="store-name" class="store-name">Loading store...</h1>
+            <p id="store-address" class="store-address"></p>
+            <p id="store-footer-note" class="store-note hidden"></p>
+
+            <div class="store-meta-row">
+              <span class="meta-item">Cash &amp; E-Wallet accepted</span>
+              <span class="meta-dot" aria-hidden="true">&middot;</span>
+              <span class="meta-item meta-live" id="store-status-pill">Live stock</span>
+            </div>
+
+            <div class="store-actions hidden" id="cta-actions">
+              <a id="btn-call" href="#" class="btn btn-primary">Call Store</a>
+              <a id="btn-sms" href="#" class="btn btn-outline">Order via SMS</a>
+            </div>
           </div>
-        </div>
-      </section>
+        </header>
+      </div>
 
-      <!-- Live Catalog Section -->
-      <section class="catalog-section">
-        <div class="catalog-header">
-          <h2>Available Products</h2>
-          <span class="item-counter" id="item-counter">0 items</span>
+      <!-- Compact Price List Catalog -->
+      <div class="container catalog-section">
+        <div class="section-bar">
+          <h2>Available Goods</h2>
+          <span class="counter-text" id="item-counter">0 items</span>
         </div>
 
-        <div class="search-filter-box">
-          <div class="search-wrapper">
-            <span class="search-icon">🔍</span>
-            <input type="text" id="search-input" placeholder="Search products (e.g. coffee, noodles, eggs)..." />
+        <div class="catalog-controls">
+          <div class="search-field">
+            <label for="search-input" class="sr-only">Search available products</label>
+            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="search" id="search-input" placeholder="Search coffee, noodles, eggs, load..." />
           </div>
-          <div class="category-chips" id="category-chips"></div>
+          <div class="category-chips" id="category-chips" role="group" aria-label="Filter by category"></div>
         </div>
 
-        <div class="product-grid" id="product-grid"></div>
-
-        <div id="pagination-bar" class="pagination-bar hidden">
-          <button type="button" id="btn-prev-page" class="btn btn-secondary btn-sm">Prev</button>
-          <span id="page-indicator" class="item-counter">Page 1 of 1</span>
-          <button type="button" id="btn-next-page" class="btn btn-secondary btn-sm">Next</button>
+        <div class="product-list-shell">
+          <div class="product-list-head" aria-hidden="true">
+            <span>Item</span>
+            <span>Price</span>
+          </div>
+          <ul class="product-list" id="product-list"></ul>
         </div>
-      </section>
 
-      <!-- Location & GPS Map Section -->
-      <section class="map-section hidden" id="map-section">
-        <div class="map-header-row">
+        <nav id="pagination-bar" class="pagination-bar hidden" aria-label="Catalog pagination">
+          <button type="button" id="btn-prev-page" class="btn btn-outline btn-sm">Previous</button>
+          <span id="page-indicator" class="counter-text">Page 1 of 1</span>
+          <button type="button" id="btn-next-page" class="btn btn-outline btn-sm">Next</button>
+        </nav>
+      </div>
+
+      <!-- Location & GPS Map -->
+      <div class="container map-section hidden" id="map-section">
+        <div class="section-bar">
           <div>
             <h2>Store Location</h2>
-            <p id="map-address-label">Visit our neighborhood store</p>
+            <p id="map-address-label" class="section-sub"></p>
           </div>
-          <a id="btn-directions" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">
+          <a id="btn-directions" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
             Open in Google Maps
           </a>
         </div>
         <div id="map" class="map-container"></div>
-      </section>
-    </main>
+      </div>
+    </section>
+  </main>
 
-    <!-- Footer -->
-    <footer class="footer">
-      <p>Powered by <strong>TindaGrid</strong> — Offline-First POS &amp; Neighborhood Web Directory</p>
-      <p class="sub-footer">Built for Philippine Sari-Sari Stores</p>
-    </footer>
-  </div>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span><strong>TindaGrid</strong> &middot; Offline-First POS &amp; Neighborhood Catalog</span>
+      <span class="footer-sub">Built for Philippine Sari-Sari Stores</span>
+    </div>
+  </footer>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="/app.js?v=2"></script>
+  <script src="/app.js?v=3"></script>
 </body>
 </html>

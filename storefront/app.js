@@ -7,48 +7,46 @@ const API_BASE_URL =
       : 'https://api.tindagrid.us.ci'
     : 'https://api.tindagrid.us.ci';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 25;
 
 let allProducts = [];
 let currentCategory = 'all';
 let currentPage = 0;
 let mapInstance = null;
 
-// Return store slug if visiting /:slug or /?store=:slug, or null on root landing page
 function getStoreSlug() {
   const urlParams = new URLSearchParams(window.location.search);
   const querySlug = (urlParams.get('store') || '').trim();
   if (querySlug) return querySlug;
 
   const path = window.location.pathname.replace(/^\/+|\/+$/g, '');
-  if (!path || path === 'index.html' || path === '200.html') return null;
+  if (!path || path === 'index.html' || path === '200.html' || path === '404.html') {
+    return null;
+  }
   return decodeURIComponent(path.split('/')[0]);
 }
 
-function escapeHtml(text) {
-  const div = document.createElement('div');
-  div.textContent = text == null ? '' : String(text);
-  return div.innerHTML;
-}
-
-// Theme toggle (Light default)
 function initTheme() {
   const toggleBtn = document.getElementById('theme-toggle');
-  const saved = localStorage.getItem('tindagrid_theme');
-  if (saved === 'dark') {
-    document.documentElement.setAttribute('data-theme', 'dark');
-    toggleBtn.textContent = '☀️';
-  } else {
-    document.documentElement.setAttribute('data-theme', 'light');
-    toggleBtn.textContent = '🌙';
+  const moonIcon = document.getElementById('icon-moon');
+  const sunIcon = document.getElementById('icon-sun');
+
+  function applyTheme(mode) {
+    const isDark = mode === 'dark';
+    document.documentElement.setAttribute('data-theme', mode);
+    moonIcon.classList.toggle('hidden', isDark);
+    sunIcon.classList.toggle('hidden', !isDark);
+    toggleBtn.setAttribute('aria-label', isDark ? 'Switch to light theme' : 'Switch to dark theme');
   }
+
+  const saved = localStorage.getItem('tindagrid_theme');
+  applyTheme(saved === 'dark' ? 'dark' : 'light');
 
   toggleBtn.addEventListener('click', () => {
     const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
     const next = isDark ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', next);
     localStorage.setItem('tindagrid_theme', next);
-    toggleBtn.textContent = next === 'dark' ? '☀️' : '🌙';
+    applyTheme(next);
   });
 }
 
@@ -58,10 +56,18 @@ function initTheme() {
 
 function initLandingPage() {
   document.getElementById('landing-view').classList.remove('hidden');
-  document.getElementById('live-indicator').textContent = 'OFFLINE-FIRST POS';
+  document.getElementById('live-indicator').textContent = 'Offline-first POS';
 
   const lookupForm = document.getElementById('store-lookup-form');
   const slugInput = document.getElementById('store-slug-input');
+  const errorEl = document.getElementById('lookup-error');
+
+  slugInput.addEventListener('input', () => {
+    errorEl.classList.add('hidden');
+    errorEl.textContent = '';
+    slugInput.removeAttribute('aria-invalid');
+  });
+
   lookupForm.addEventListener('submit', (e) => {
     e.preventDefault();
     const raw = slugInput.value
@@ -69,7 +75,15 @@ function initLandingPage() {
       .toLowerCase()
       .replace(/[^a-z0-9-]+/g, '-')
       .replace(/^-+|-+$/g, '');
-    if (!raw) return;
+
+    if (!raw) {
+      errorEl.textContent = 'Enter a store slug first (for example: aling-nena).';
+      errorEl.classList.remove('hidden');
+      slugInput.setAttribute('aria-invalid', 'true');
+      slugInput.focus();
+      return;
+    }
+
     window.location.href = `/${encodeURIComponent(raw)}`;
   });
 
@@ -80,19 +94,20 @@ function initLandingPage() {
 async function findNearbyStores(btn) {
   const section = document.getElementById('nearby-section');
   const status = document.getElementById('nearby-status');
-  const grid = document.getElementById('nearby-grid');
+  const list = document.getElementById('nearby-list');
+  const labelEl = document.getElementById('btn-nearby-label');
 
   if (!navigator.geolocation) {
     section.classList.remove('hidden');
-    status.textContent = 'GPS not supported in this browser.';
+    status.textContent = 'GPS not supported in this browser';
     return;
   }
 
   btn.disabled = true;
-  btn.textContent = 'Locating...';
+  labelEl.textContent = 'Locating nearby stores...';
   section.classList.remove('hidden');
   status.textContent = 'Searching within 5 km...';
-  grid.innerHTML = '';
+  list.replaceChildren();
 
   navigator.geolocation.getCurrentPosition(
     async (pos) => {
@@ -105,38 +120,53 @@ async function findNearbyStores(btn) {
         const stores = await res.json();
 
         if (!Array.isArray(stores) || stores.length === 0) {
-          status.textContent = '0 stores found within 5 km';
-          grid.innerHTML =
-            '<p style="color: var(--text-muted); font-size: 0.9rem;">No public TindaGrid stores found near your location yet.</p>';
+          status.textContent = '0 stores within 5 km';
+          const empty = document.createElement('p');
+          empty.className = 'empty-row';
+          empty.textContent = 'No public TindaGrid stores found near your location yet.';
+          list.appendChild(empty);
         } else {
-          status.textContent = `${stores.length} store${stores.length === 1 ? '' : 's'} nearby`;
+          status.textContent = `${stores.length} ${stores.length === 1 ? 'store' : 'stores'} nearby`;
           for (const s of stores) {
-            const card = document.createElement('a');
-            card.className = 'nearby-card';
-            card.href = `/${encodeURIComponent(s.slug)}`;
-            const distText =
+            const row = document.createElement('a');
+            row.className = 'directory-row';
+            row.href = `/${encodeURIComponent(s.slug)}`;
+
+            const info = document.createElement('div');
+            const name = document.createElement('span');
+            name.className = 'directory-name';
+            name.textContent = s.name || s.slug;
+
+            const addr = document.createElement('span');
+            addr.className = 'directory-addr';
+            addr.textContent = s.address || 'Neighborhood Sari-Sari Store';
+
+            info.appendChild(name);
+            info.appendChild(addr);
+
+            const dist = document.createElement('span');
+            dist.className = 'directory-dist';
+            dist.textContent =
               s.distanceMeters >= 1000
-                ? `${(s.distanceMeters / 1000).toFixed(1)} km away`
-                : `${Math.round(s.distanceMeters)} m away`;
-            card.innerHTML = `
-              <span class="nearby-dist">${escapeHtml(distText)}</span>
-              <h3>${escapeHtml(s.name)}</h3>
-              <p>${escapeHtml(s.address || 'Neighborhood Sari-Sari Store')}</p>
-            `;
-            grid.appendChild(card);
+                ? `${(s.distanceMeters / 1000).toFixed(1)} km`
+                : `${Math.round(s.distanceMeters)} m`;
+
+            row.appendChild(info);
+            row.appendChild(dist);
+            list.appendChild(row);
           }
         }
       } catch (_err) {
-        status.textContent = 'Could not load nearby stores.';
+        status.textContent = 'Could not load nearby stores';
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Find Nearby Stores (GPS)';
+        labelEl.textContent = 'Find nearby stores using GPS';
       }
     },
     (err) => {
-      status.textContent = err.message || 'Location permission denied.';
+      status.textContent = err.message || 'Location permission denied';
       btn.disabled = false;
-      btn.textContent = 'Find Nearby Stores (GPS)';
+      labelEl.textContent = 'Find nearby stores using GPS';
     },
     { enableHighAccuracy: true, timeout: 12000 },
   );
@@ -148,7 +178,7 @@ async function findNearbyStores(btn) {
 
 async function loadStorefront(slug) {
   document.getElementById('nav-home-link').classList.remove('hidden');
-  document.getElementById('live-indicator').textContent = '● LIVE STORE';
+  document.getElementById('live-indicator').textContent = 'Live catalog';
 
   try {
     const storeRes = await fetch(`${API_BASE_URL}/storefront/${encodeURIComponent(slug)}`);
@@ -190,7 +220,8 @@ async function loadStorefront(slug) {
 
 function showNotFound(slug, customMsg) {
   document.getElementById('not-found-view').classList.remove('hidden');
-  document.getElementById('live-indicator').textContent = 'OFFLINE / PRIVATE';
+  document.getElementById('nav-home-link').classList.remove('hidden');
+  document.getElementById('live-indicator').textContent = 'Unavailable';
   document.getElementById('not-found-title').textContent = `Store "${slug}" is unavailable`;
   if (customMsg) {
     document.getElementById('not-found-desc').textContent = customMsg;
@@ -198,11 +229,11 @@ function showNotFound(slug, customMsg) {
 }
 
 function renderStoreHero(store) {
-  document.title = `${store.name} — TindaGrid Storefront`;
-  document.getElementById('store-name').textContent = store.name;
-  document.getElementById('store-address').textContent = store.address
-    ? `📍 ${store.address}`
-    : 'Neighborhood Sari-Sari Store';
+  const safeName = store.name || 'Neighborhood Store';
+  document.title = `${safeName} — TindaGrid Storefront`;
+  document.getElementById('store-name').textContent = safeName;
+  document.getElementById('store-monogram-letter').textContent = safeName.trim().charAt(0).toUpperCase() || 'T';
+  document.getElementById('store-address').textContent = store.address || 'Neighborhood Sari-Sari Store';
 
   if (store.receiptFooter) {
     const noteEl = document.getElementById('store-footer-note');
@@ -214,7 +245,7 @@ function renderStoreHero(store) {
     const img = document.getElementById('store-photo');
     const fallback = document.getElementById('store-photo-fallback');
     img.src = store.photoUrl;
-    img.alt = store.name;
+    img.alt = `${safeName} storefront`;
     img.onload = () => {
       img.classList.remove('hidden');
       fallback.classList.add('hidden');
@@ -231,7 +262,7 @@ function renderStoreHero(store) {
     ctaBox.classList.remove('hidden');
     document.getElementById('btn-call').href = `tel:${rawPhone}`;
     document.getElementById('btn-sms').href =
-      `sms:${rawPhone}?body=${encodeURIComponent(`Hi ${store.name}, available pa po ba ito?`)}`;
+      `sms:${rawPhone}?body=${encodeURIComponent(`Hi ${safeName}, available pa po ba ito?`)}`;
   }
 }
 
@@ -239,12 +270,9 @@ function renderMap(lat, lng, storeName, address) {
   const section = document.getElementById('map-section');
   section.classList.remove('hidden');
 
-  if (address) {
-    document.getElementById('map-address-label').textContent = address;
-  }
-
-  const dirBtn = document.getElementById('btn-directions');
-  dirBtn.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${lat},${lng}`)}`;
+  document.getElementById('map-address-label').textContent = address || 'Neighborhood store pin';
+  document.getElementById('btn-directions').href =
+    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${lat},${lng}`)}`;
 
   if (typeof L === 'undefined') return;
   if (!mapInstance) {
@@ -257,15 +285,14 @@ function renderMap(lat, lng, storeName, address) {
     mapInstance.setView([lat, lng], 16);
   }
 
-  L.marker([lat, lng])
-    .addTo(mapInstance)
-    .bindPopup(`<b>${escapeHtml(storeName)}</b>`)
-    .openPopup();
+  const popupNode = document.createElement('strong');
+  popupNode.textContent = storeName || 'Store';
+  L.marker([lat, lng]).addTo(mapInstance).bindPopup(popupNode).openPopup();
 }
 
 function buildCategoryChips(products) {
   const container = document.getElementById('category-chips');
-  container.innerHTML = '';
+  container.replaceChildren();
 
   const categories = new Set();
   let hasTingi = false;
@@ -285,13 +312,19 @@ function buildCategoryChips(products) {
   for (const c of chips) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = `chip${c.key === currentCategory ? ' active' : ''}`;
+    const isActive = c.key === currentCategory;
+    btn.className = `chip${isActive ? ' active' : ''}`;
+    btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     btn.textContent = c.label;
     btn.addEventListener('click', () => {
       currentCategory = c.key;
       currentPage = 0;
-      container.querySelectorAll('.chip').forEach((el) => el.classList.remove('active'));
+      container.querySelectorAll('.chip').forEach((el) => {
+        el.classList.remove('active');
+        el.setAttribute('aria-pressed', 'false');
+      });
       btn.classList.add('active');
+      btn.setAttribute('aria-pressed', 'true');
       renderProducts();
     });
     container.appendChild(btn);
@@ -300,9 +333,9 @@ function buildCategoryChips(products) {
 
 function renderProducts() {
   const query = (document.getElementById('search-input').value || '').toLowerCase().trim();
-  const grid = document.getElementById('product-grid');
+  const list = document.getElementById('product-list');
   const paginationBar = document.getElementById('pagination-bar');
-  grid.innerHTML = '';
+  list.replaceChildren();
 
   const filtered = allProducts.filter((p) => {
     const matchesQuery =
@@ -321,12 +354,13 @@ function renderProducts() {
 
   if (filtered.length === 0) {
     paginationBar.classList.add('hidden');
-    grid.innerHTML = `
-      <div style="grid-column: 1 / -1; text-align: center; padding: 36px; color: var(--text-muted); background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px;">
-        <p style="font-size: 1.8rem; margin-bottom: 6px;">🛒</p>
-        <p style="font-weight: 700;">${allProducts.length === 0 ? 'No products published yet.' : 'No matching products.'}</p>
-      </div>
-    `;
+    const empty = document.createElement('li');
+    empty.className = 'empty-row';
+    empty.textContent =
+      allProducts.length === 0
+        ? 'No products published in this catalog yet.'
+        : 'No matching products for that filter.';
+    list.appendChild(empty);
     return;
   }
 
@@ -336,25 +370,51 @@ function renderProducts() {
   const pageItems = filtered.slice(start, start + PAGE_SIZE);
 
   for (const p of pageItems) {
-    const card = document.createElement('div');
-    card.className = 'product-card';
+    const row = document.createElement('li');
+    row.className = 'product-row';
 
-    const tingiBadge = p.isTingi ? '<span class="product-badge">Tingi</span>' : '';
-    const imgContent = p.imageUrl
-      ? `<img src="${escapeHtml(p.imageUrl)}" alt="${escapeHtml(p.name)}" loading="lazy" />`
-      : '🛍️';
+    const main = document.createElement('div');
+    main.className = 'product-main';
 
-    card.innerHTML = `
-      ${tingiBadge}
-      <div class="product-img-box">${imgContent}</div>
-      <div class="product-title">${escapeHtml(p.name)}</div>
-      <div class="product-cat">${escapeHtml(p.category || 'General')}</div>
-      <div class="product-footer">
-        <div class="product-price">₱${Number(p.sellingPrice || 0).toFixed(2)}</div>
-        <div class="product-unit">per ${escapeHtml(p.unit || 'piece')}</div>
-      </div>
-    `;
-    grid.appendChild(card);
+    const nameLine = document.createElement('div');
+    nameLine.className = 'product-name-line';
+
+    const title = document.createElement('span');
+    title.className = 'product-title';
+    title.textContent = p.name || 'Unnamed item';
+    nameLine.appendChild(title);
+
+    if (p.isTingi) {
+      const tag = document.createElement('span');
+      tag.className = 'tingi-tag';
+      tag.textContent = 'Tingi';
+      nameLine.appendChild(tag);
+    }
+
+    const cat = document.createElement('div');
+    cat.className = 'product-cat';
+    cat.textContent = p.category || 'General';
+
+    main.appendChild(nameLine);
+    main.appendChild(cat);
+
+    const priceCol = document.createElement('div');
+    priceCol.className = 'product-price-col';
+
+    const price = document.createElement('div');
+    price.className = 'product-price';
+    price.textContent = `₱${Number(p.sellingPrice || 0).toFixed(2)}`;
+
+    const unit = document.createElement('div');
+    unit.className = 'product-unit';
+    unit.textContent = `per ${p.unit || 'piece'}`;
+
+    priceCol.appendChild(price);
+    priceCol.appendChild(unit);
+
+    row.appendChild(main);
+    row.appendChild(priceCol);
+    list.appendChild(row);
   }
 
   if (totalPages > 1) {
@@ -368,7 +428,6 @@ function renderProducts() {
   }
 }
 
-// Search & Pagination Listeners
 document.getElementById('search-input').addEventListener('input', () => {
   currentPage = 0;
   renderProducts();
@@ -388,7 +447,6 @@ document.getElementById('btn-next-page').addEventListener('click', () => {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 });
 
-// Bootstrap
 window.addEventListener('DOMContentLoaded', () => {
   initTheme();
   const slug = getStoreSlug();
