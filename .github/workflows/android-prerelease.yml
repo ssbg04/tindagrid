@@ -1,0 +1,141 @@
+name: Android Pre-Release (Auto)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/android-prerelease.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-prerelease
+  cancel-in-progress: true
+
+jobs:
+  build-and-prerelease:
+    name: Build & Publish Pre-Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Compute next pre-release version (vX.Y.Z-pre.P+N)
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          RAW_VERSION=$(grep -E '^version:' frontend/pubspec.yaml | head -n1 | awk '{print $2}' | tr -d '\r')
+          BASE_SEMVER="${RAW_VERSION%%+*}"
+          BASE_SEMVER="${BASE_SEMVER%%-*}"
+          PUBSPEC_BUILD="${RAW_VERSION##*+}"
+          if [ "$PUBSPEC_BUILD" = "$RAW_VERSION" ] || ! [[ "$PUBSPEC_BUILD" =~ ^[0-9]+$ ]]; then
+            PUBSPEC_BUILD=0
+          fi
+
+          # Monotonically increasing Android versionCode (+N) across all releases and pre-releases
+          MAX_TAG_BUILD=$(git tag -l 'v*' | grep -oE '\+[0-9]+$' | tr -d '+' | sort -n | tail -n1 || true)
+          MAX_TAG_BUILD=${MAX_TAG_BUILD:-0}
+
+          if [ "$MAX_TAG_BUILD" -gt "$PUBSPEC_BUILD" ]; then
+            NEXT_BUILD=$((MAX_TAG_BUILD + 1))
+          else
+            NEXT_BUILD=$((PUBSPEC_BUILD + 1))
+          fi
+
+          # Increment pre-release counter for current base semver (vX.Y.Z-pre.1+N, vX.Y.Z-pre.2+N, ...)
+          MAX_PRE=$(git tag -l "v${BASE_SEMVER}-pre.*" | sed -E "s/^v${BASE_SEMVER}-pre\.([0-9]+).*/\1/" | grep -E '^[0-9]+$' | sort -n | tail -n1 || true)
+          MAX_PRE=${MAX_PRE:-0}
+          NEXT_PRE=$((MAX_PRE + 1))
+
+          BUILD_NAME="${BASE_SEMVER}-pre.${NEXT_PRE}"
+          TAG_NAME="v${BUILD_NAME}+${NEXT_BUILD}"
+
+          echo "build_name=${BUILD_NAME}" >> "$GITHUB_OUTPUT"
+          echo "build_number=${NEXT_BUILD}" >> "$GITHUB_OUTPUT"
+          echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "Resolved pre-release version: ${TAG_NAME}"
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install Flutter dependencies
+        working-directory: frontend
+        run: flutter pub get
+
+      - name: Build Android Pre-Release APK
+        working-directory: frontend
+        env:
+          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+        run: |
+          DART_DEFINES=""
+          if [ -n "${GOOGLE_WEB_CLIENT_ID:-}" ]; then
+            DART_DEFINES="--dart-define=GOOGLE_WEB_CLIENT_ID=${GOOGLE_WEB_CLIENT_ID}"
+          fi
+          flutter build apk --release \
+            --build-name="${{ steps.version.outputs.build_name }}" \
+            --build-number="${{ steps.version.outputs.build_number }}" \
+            ${DART_DEFINES}
+
+          APK_SRC="build/app/outputs/flutter-apk/app-release.apk"
+          APK_OUT="build/app/outputs/flutter-apk/TindaGrid-${{ steps.version.outputs.tag_name }}.apk"
+          cp "$APK_SRC" "$APK_OUT"
+          sha256sum "$APK_OUT" > "${APK_OUT}.sha256"
+
+      - name: Upload APK artifact (1 day retention)
+        uses: actions/upload-artifact@v4
+        with:
+          name: tindagrid-prerelease-${{ steps.version.outputs.tag_name }}
+          path: |
+            frontend/build/app/outputs/flutter-apk/TindaGrid-${{ steps.version.outputs.tag_name }}.apk
+            frontend/build/app/outputs/flutter-apk/TindaGrid-${{ steps.version.outputs.tag_name }}.apk.sha256
+          retention-days: 1
+
+      - name: Create GitHub Pre-Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK_OUT="frontend/build/app/outputs/flutter-apk/TindaGrid-${{ steps.version.outputs.tag_name }}.apk"
+          gh release create "${{ steps.version.outputs.tag_name }}" \
+            "$APK_OUT" \
+            "${APK_OUT}.sha256" \
+            --target "${GITHUB_SHA}" \
+            --title "TindaGrid ${{ steps.version.outputs.tag_name }} (Pre-Release)" \
+            --generate-notes \
+            --prerelease
+
+      - name: Keep only 3 latest pre-releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          OLD_TAGS=$(gh release list --limit 100 --json tagName,isPrerelease,isDraft,createdAt \
+            --jq '[.[] | select(.isPrerelease == true and .isDraft == false)] | sort_by(.createdAt) | reverse | .[3:] | .[].tagName')
+
+          if [ -n "$OLD_TAGS" ]; then
+            while IFS= read -r tag; do
+              [ -z "$tag" ] && continue
+              echo "Deleting old pre-release and tag: $tag"
+              gh release delete "$tag" --yes --cleanup-tag || true
+            done <<< "$OLD_TAGS"
+          else
+            echo "3 or fewer pre-releases exist; nothing to prune."
+          fi
