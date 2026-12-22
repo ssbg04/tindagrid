@@ -846,6 +846,19 @@ class AppDatabase extends _$AppDatabase {
     return (select(gcashLedger)..orderBy([(g) => OrderingTerm.desc(g.timestamp)])).watch();
   }
 
+  /// Void/delete an E-Wallet ledger entry (auto-recalculates float & cash drawer)
+  Future<void> deleteGcashTransaction(String txId) async {
+    await transaction(() async {
+      await (delete(gcashLedger)..where((g) => g.id.equals(txId))).go();
+      await _enqueueSync(
+        entityTable: 'gcash_ledger',
+        entityId: txId,
+        operation: 'DELETE',
+        payload: {'id': txId, 'deletedAt': DateTime.now().toIso8601String()},
+      );
+    });
+  }
+
   /// Check if a GCash reference number has already been logged (anti-fraud/scam check)
   Future<bool> isReferenceNumberUsed(String refNo) async {
     final clean = refNo.replaceAll(RegExp(r'\s+'), '').trim();
@@ -1067,9 +1080,9 @@ class AppDatabase extends _$AppDatabase {
 
       for (final tx in txList) {
         fees += tx.feeCharged;
-        if (tx.transactionType == 'CASH_IN') {
+        if (tx.transactionType == 'CASH_IN' || tx.transactionType == 'ELOAD') {
           cashIn++;
-          gcash -= tx.amount; // Store sent GCash
+          gcash -= tx.amount; // Store sent E-Wallet / Load
           cash += (tx.amount + tx.feeCharged); // Store received cash + fee
         } else if (tx.transactionType == 'CASH_OUT') {
           cashOut++;

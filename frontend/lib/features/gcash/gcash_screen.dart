@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:drift/drift.dart' as drift;
+import 'package:forui/forui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
 
@@ -29,12 +31,14 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
 
   final TextEditingController _ledgerSearchCtrl = TextEditingController();
   String _ledgerQuery = '';
-  String _ledgerTypeFilter = 'ALL'; // 'ALL', 'CASH_IN', 'CASH_OUT', 'STORE_PAYMENT'
+  String _ledgerTypeFilter = 'ALL'; // 'ALL', 'CASH_IN', 'CASH_OUT', 'ELOAD', 'STORE_PAYMENT'
   String _ledgerProviderFilter = 'ALL'; // 'ALL', 'GCash', 'Maya', 'Other'
+  bool _ledgerTodayOnly = false;
   int _ledgerPage = 0;
   static const int _ledgerPageSize = 20;
 
   static const List<String> _walletProviders = ['GCash', 'Maya', 'Other'];
+  static const List<String> _eloadNetworks = ['Smart', 'Globe', 'DITO', 'Other'];
 
   late final Stream<DualFloatBalance> _balanceStream;
   late final Stream<List<GcashTransaction>> _transactionsStream;
@@ -69,10 +73,13 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
 
   String _extractProvider(String? notes) {
     if (notes == null || notes.isEmpty) return 'GCash';
-    final match = RegExp(r'^\[(GCash|Maya|Other)\]').firstMatch(notes.trim());
+    final match = RegExp(r'^\[(GCash|Maya|Smart|Globe|DITO|Other)\]').firstMatch(notes.trim());
     if (match != null) return match.group(1)!;
     final lower = notes.toLowerCase();
     if (lower.contains('maya')) return 'Maya';
+    if (lower.contains('smart')) return 'Smart';
+    if (lower.contains('globe')) return 'Globe';
+    if (lower.contains('dito')) return 'DITO';
     if (lower.contains('maribank') || lower.contains('gotyme') || lower.contains('other')) {
       return 'Other';
     }
@@ -82,7 +89,10 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
   Color _providerColor(String provider) {
     switch (provider) {
       case 'Maya':
+      case 'Smart':
         return const Color(0xFF00A859);
+      case 'DITO':
+        return Colors.red.shade600;
       case 'Other':
         return Colors.indigo.shade600;
       default:
@@ -118,6 +128,11 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
           style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 20),
         ),
         actions: [
+          IconButton(
+            tooltip: tr.isTaglish ? 'Kopyahin EOD Report' : 'Copy End-of-Day Report',
+            icon: const Icon(Icons.summarize_outlined),
+            onPressed: () => _copyEndOfDayReport(context, db, tr),
+          ),
           IconButton(
             tooltip: tr.isTaglish ? 'I-adjust ang Float' : 'Rebalance Float',
             icon: const Icon(Icons.tune_rounded),
@@ -181,51 +196,63 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                         ),
                         SizedBox(height: isShort ? 6 : 12),
 
-                        // Quick Action Buttons
+                        // Quick Action Buttons (Cash-In, Cash-Out, E-Load)
                         Row(
                           children: [
                             Expanded(
-                              child: ElevatedButton.icon(
-                                onPressed: () => _showTransactionModal(
+                              child: FButton(
+                                size: isShort ? .sm : .md,
+                                prefix: const Icon(Icons.arrow_upward_rounded, size: 16),
+                                onPress: () => _showTransactionModal(
                                   context,
                                   db,
                                   tr,
                                   isCashIn: true,
                                   currentBalance: balance,
                                 ),
-                                icon: const Icon(Icons.arrow_upward_rounded, size: 18),
-                                label: Text(
-                                  tr.cashInAction,
-                                  style: AppTheme.heading(fontSize: 13, fontWeight: FontWeight.w700),
-                                ),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.blue.shade600,
-                                  foregroundColor: Colors.white,
-                                  padding: EdgeInsets.symmetric(vertical: isShort ? 8 : 12),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                child: const Text(
+                                  'Cash-In',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                             ),
                             const SizedBox(width: 8),
                             Expanded(
-                              child: ElevatedButton.icon(
-                                onPressed: () => _showTransactionModal(
+                              child: FButton(
+                                variant: .secondary,
+                                size: isShort ? .sm : .md,
+                                prefix: const Icon(Icons.arrow_downward_rounded, size: 16),
+                                onPress: () => _showTransactionModal(
                                   context,
                                   db,
                                   tr,
                                   isCashIn: false,
                                   currentBalance: balance,
                                 ),
-                                icon: const Icon(Icons.arrow_downward_rounded, size: 18),
-                                label: Text(
-                                  tr.cashOutAction,
-                                  style: AppTheme.heading(fontSize: 13, fontWeight: FontWeight.w700),
+                                child: const Text(
+                                  'Cash-Out',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.primary,
-                                  foregroundColor: Colors.white,
-                                  padding: EdgeInsets.symmetric(vertical: isShort ? 8 : 12),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: FButton(
+                                variant: .outline,
+                                size: isShort ? .sm : .md,
+                                prefix: const Icon(Icons.sim_card_outlined, size: 16),
+                                onPress: () => _showEloadModal(
+                                  context,
+                                  db,
+                                  tr,
+                                  currentBalance: balance,
+                                ),
+                                child: const Text(
+                                  'E-Load',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                             ),
@@ -284,7 +311,21 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
       stream: _transactionsStream,
       builder: (context, snapshot) {
         final allTransactions = snapshot.data ?? [];
+        final now = DateTime.now();
+        final todayStart = DateTime(now.year, now.month, now.day);
+        final todayTxns = allTransactions.where((t) => !t.timestamp.isBefore(todayStart)).toList();
+        final todayCashIn = todayTxns
+            .where((t) => t.transactionType == 'CASH_IN')
+            .fold<double>(0.0, (s, t) => s + t.amount);
+        final todayCashOut = todayTxns
+            .where((t) => t.transactionType == 'CASH_OUT')
+            .fold<double>(0.0, (s, t) => s + t.amount);
+        final todayFees = todayTxns.fold<double>(0.0, (s, t) => s + t.feeCharged);
+
         final transactions = allTransactions.where((tx) {
+          if (_ledgerTodayOnly && tx.timestamp.isBefore(todayStart)) {
+            return false;
+          }
           if (_ledgerTypeFilter != 'ALL' && tx.transactionType != _ledgerTypeFilter) {
             return false;
           }
@@ -312,10 +353,38 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
         return Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  FCard(
+                    clipBehavior: Clip.antiAlias,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${tr.isTaglish ? 'Ngayon' : 'Today'}: In ₱${todayCashIn.toStringAsFixed(0)} • Out ₱${todayCashOut.toStringAsFixed(0)}',
+                              style: AppTheme.body(fontSize: 11.5, fontWeight: FontWeight.w600)
+                                  .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            '+₱${todayFees.toStringAsFixed(2)} ${tr.isTaglish ? 'Tubo' : 'Fees'}',
+                            style: AppTheme.heading(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.success,
+                            ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   TextField(
                     controller: _ledgerSearchCtrl,
                     decoration: InputDecoration(
@@ -337,11 +406,26 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
+                        ChoiceChip(
+                          label: Text(
+                            tr.isTaglish ? 'Ngayon (${todayTxns.length})' : 'Today (${todayTxns.length})',
+                            style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600),
+                          ),
+                          selected: _ledgerTodayOnly,
+                          selectedColor: AppColors.success.withValues(alpha: 0.18),
+                          onSelected: (_) => setState(() {
+                            _ledgerTodayOnly = !_ledgerTodayOnly;
+                            _ledgerPage = 0;
+                          }),
+                        ),
+                        const SizedBox(width: 6),
                         _buildLedgerFilterChip('ALL', tr.isTaglish ? 'Lahat' : 'All'),
                         const SizedBox(width: 6),
                         _buildLedgerFilterChip('CASH_IN', 'Cash-In'),
                         const SizedBox(width: 6),
                         _buildLedgerFilterChip('CASH_OUT', 'Cash-Out'),
+                        const SizedBox(width: 6),
+                        _buildLedgerFilterChip('ELOAD', 'E-Load'),
                         const SizedBox(width: 6),
                         _buildLedgerFilterChip('STORE_PAYMENT', 'Store Sale'),
                         const SizedBox(width: 10),
@@ -389,6 +473,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                             itemBuilder: (context, index) {
                                   final tx = pagedTransactions[index];
                                   final isCashOut = tx.transactionType == 'CASH_OUT';
+                                  final isEload = tx.transactionType == 'ELOAD';
                                   final isStorePayment = tx.transactionType == 'STORE_PAYMENT';
                                   final isFloatAdj = tx.transactionType == 'FLOAT_ADJUSTMENT';
                                   final isCashAdj = tx.transactionType == 'CASH_ADJUSTMENT';
@@ -403,17 +488,21 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                     typeColor = AppColors.primary;
                                     typeLabel = 'Cash-Out';
                                     typeIcon = Icons.arrow_downward_rounded;
+                                  } else if (isEload) {
+                                    typeColor = AppColors.success;
+                                    typeLabel = 'E-Load';
+                                    typeIcon = Icons.sim_card_outlined;
                                   } else if (isStorePayment) {
                                     typeColor = Colors.purple.shade600;
                                     typeLabel = 'Store Sale';
                                     typeIcon = Icons.shopping_bag_outlined;
                                   } else if (isFloatAdj) {
                                     typeColor = Colors.teal.shade600;
-                                    typeLabel = 'E-Wallet Top-up';
+                                    typeLabel = tx.amount >= 0 ? 'E-Wallet Top-up' : 'E-Wallet Withdraw';
                                     typeIcon = Icons.account_balance_wallet_rounded;
                                   } else if (isCashAdj) {
                                     typeColor = Colors.amber.shade800;
-                                    typeLabel = 'Cash Top-up';
+                                    typeLabel = tx.amount >= 0 ? 'Cash Top-up' : 'Cash Withdraw';
                                     typeIcon = Icons.payments_rounded;
                                   }
 
@@ -421,9 +510,20 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                   final timeLabel =
                                       '${ts.month}/${ts.day} ${ts.hour.toString().padLeft(2, '0')}:${ts.minute.toString().padLeft(2, '0')}';
 
-                                  return Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                                    child: Row(
+                                  return Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                      onTap: () => _showLedgerDetailsModal(
+                                        context,
+                                        db,
+                                        tr,
+                                        tx: tx,
+                                        typeLabel: typeLabel,
+                                        provider: provider,
+                                      ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                        child: Row(
                                       children: [
                                         CircleAvatar(
                                           backgroundColor: typeColor.withAlpha(25),
@@ -537,6 +637,8 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                           ),
                                         ),
                                       ],
+                                    ),
+                                      ),
                                     ),
                                   );
                                 },
@@ -848,62 +950,424 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
   }
 
   // --------------------------------------------------------------------------
-  // CASH-IN & CASH-OUT TRANSACTION MODAL
+  // END-OF-DAY REPORT, LEDGER DETAILS/VOID, E-LOAD & REBALANCE MODALS
   // --------------------------------------------------------------------------
 
-  void _showAdjustFloatDialog(BuildContext context, AppDatabase db, AppStrings tr) {
-    final amountCtrl = TextEditingController();
-    bool addToGcash = true;
+  Future<void> _copyEndOfDayReport(
+    BuildContext context,
+    AppDatabase db,
+    AppStrings tr,
+  ) async {
+    final balance = await db.watchDualFloatBalance().first;
+    final allTxns = await db.watchGcashTransactions().first;
+    final profile = ref.read(storeProfileProvider);
+    final now = DateTime.now();
+    final todayStart = DateTime(now.year, now.month, now.day);
+    final todayTxns = allTxns.where((t) => !t.timestamp.isBefore(todayStart)).toList();
 
-    showDialog<void>(
-      context: context,
-      builder: (dlgCtx) => StatefulBuilder(
-        builder: (dlgCtx, setDialogState) => AlertDialog(
-          title: Text(
-            tr.isTaglish ? 'I-adjust ang E-Wallet / Cash Float' : 'Rebalance E-Wallet / Cash Float',
-            style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 17),
+    final todayIn = todayTxns
+        .where((t) => t.transactionType == 'CASH_IN')
+        .fold<double>(0.0, (s, t) => s + t.amount);
+    final todayOut = todayTxns
+        .where((t) => t.transactionType == 'CASH_OUT')
+        .fold<double>(0.0, (s, t) => s + t.amount);
+    final todayEload = todayTxns
+        .where((t) => t.transactionType == 'ELOAD')
+        .fold<double>(0.0, (s, t) => s + t.amount);
+    final todayFees = todayTxns.fold<double>(0.0, (s, t) => s + t.feeCharged);
+
+    final report = StringBuffer()
+      ..writeln('${profile.storeName} — E-Wallet EOD (${now.month}/${now.day}/${now.year})')
+      ..writeln('E-Wallet Balance: ₱${balance.gcashFloat.toStringAsFixed(2)}')
+      ..writeln('Cash Drawer: ₱${balance.cashDrawer.toStringAsFixed(2)}')
+      ..writeln('Today Cash-In: ₱${todayIn.toStringAsFixed(2)}')
+      ..writeln('Today Cash-Out: ₱${todayOut.toStringAsFixed(2)}')
+      ..writeln('Today E-Load: ₱${todayEload.toStringAsFixed(2)}')
+      ..writeln('Today Fee Profit: +₱${todayFees.toStringAsFixed(2)} (${todayTxns.length} txns)');
+
+    await Clipboard.setData(ClipboardData(text: report.toString().trim()));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr.isTaglish ? 'Nakopya ang E-Wallet EOD Report!' : 'E-Wallet EOD Report copied!',
           ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
+          backgroundColor: AppColors.primary,
+        ),
+      );
+    }
+  }
+
+  void _showLedgerDetailsModal(
+    BuildContext context,
+    AppDatabase db,
+    AppStrings tr, {
+    required GcashTransaction tx,
+    required String typeLabel,
+    required String provider,
+  }) {
+    final profile = ref.read(storeProfileProvider);
+    final ts = tx.timestamp;
+    final dateStr =
+        '${ts.month}/${ts.day}/${ts.year} ${ts.hour.toString().padLeft(2, '0')}:${ts.minute.toString().padLeft(2, '0')}';
+
+    _showAdaptiveModal(
+      context,
+      maxWidth: 460,
+      builder: (ctx, isDialog) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             children: [
-              SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: true, label: Text('Top-up E-Wallet')),
-                  ButtonSegment(value: false, label: Text('Top-up Cash')),
-                ],
-                selected: {addToGcash},
-                onSelectionChanged: (v) => setDialogState(() => addToGcash = v.first),
+              Expanded(
+                child: Text(
+                  '$typeLabel • $provider',
+                  style: AppTheme.heading(fontSize: 17, fontWeight: FontWeight.w700),
+                ),
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: amountCtrl,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(
-                  labelText: 'Amount (₱)',
-                  hintText: 'e.g. 2000',
+              if (isDialog)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () => Navigator.pop(ctx),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '₱ ${tx.amount.toStringAsFixed(2)}',
+            style: AppTheme.heading(fontSize: 28, fontWeight: FontWeight.w800, color: AppColors.primary)
+                .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+          ),
+          if (tx.feeCharged > 0)
+            Text(
+              '+₱${tx.feeCharged.toStringAsFixed(2)} ${tr.isTaglish ? 'Patong (Fee)' : 'Convenience Fee'}',
+              style: AppTheme.body(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.success),
+            ),
+          const SizedBox(height: 10),
+          const FDivider(style: .delta(padding: .value(EdgeInsets.zero))),
+          const SizedBox(height: 10),
+          Text('Time: $dateStr', style: AppTheme.body(fontSize: 12)),
+          if (tx.customerName != null && tx.customerName!.isNotEmpty)
+            Text('Customer: ${tx.customerName!}', style: AppTheme.body(fontSize: 12)),
+          if (tx.customerPhone != null && tx.customerPhone!.isNotEmpty)
+            Text('Phone: ${tx.customerPhone!}', style: AppTheme.body(fontSize: 12)),
+          if (tx.referenceNumber != null && tx.referenceNumber!.isNotEmpty)
+            Text('Ref No.: ${tx.referenceNumber!}', style: AppTheme.mono(fontSize: 12)),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: FButton(
+                  variant: .outline,
+                  size: .sm,
+                  prefix: const Icon(Icons.copy_rounded, size: 15),
+                  onPress: () async {
+                    final footer = profile.receiptFooter.isNotEmpty ? '\n${profile.receiptFooter}' : '';
+                    final refLine = (tx.referenceNumber != null && tx.referenceNumber!.isNotEmpty)
+                        ? '\nRef: ${tx.referenceNumber}'
+                        : '';
+                    final receipt =
+                        '${profile.storeName}\n$typeLabel ($provider) • $dateStr\nAmount: ₱${tx.amount.toStringAsFixed(2)} | Fee: ₱${tx.feeCharged.toStringAsFixed(2)}$refLine$footer';
+                    await Clipboard.setData(ClipboardData(text: receipt));
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(tr.isTaglish ? 'Nakopya ang resibo!' : 'Receipt copied!'),
+                          backgroundColor: AppColors.primary,
+                        ),
+                      );
+                    }
+                  },
+                  child: Text(tr.isTaglish ? 'Resibo' : 'Copy Receipt'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FButton(
+                  variant: .destructive,
+                  size: .sm,
+                  prefix: const Icon(Icons.delete_outline_rounded, size: 15),
+                  onPress: () async {
+                    final confirm = await showDialog<bool>(
+                      context: ctx,
+                      builder: (dCtx) => AlertDialog(
+                        title: Text(
+                          tr.isTaglish ? 'I-void ang Transaksyon?' : 'Void Transaction?',
+                          style: AppTheme.heading(fontWeight: FontWeight.w700),
+                        ),
+                        content: Text(
+                          '$typeLabel ($provider) • ₱${tx.amount.toStringAsFixed(2)}',
+                          style: AppTheme.body(fontSize: 13),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(dCtx, false),
+                            child: Text(tr.isTaglish ? 'Hindi' : 'Cancel'),
+                          ),
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.alert,
+                              foregroundColor: Colors.white,
+                            ),
+                            onPressed: () => Navigator.pop(dCtx, true),
+                            child: Text(tr.isTaglish ? 'I-void' : 'Void'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirm != true) return;
+                    await db.deleteGcashTransaction(tx.id);
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            tr.isTaglish
+                                ? 'Na-void ang transaksyon at na-update ang balanse.'
+                                : 'Transaction voided & balances recalculated.',
+                          ),
+                          backgroundColor: AppColors.alert,
+                        ),
+                      );
+                    }
+                  },
+                  child: Text(tr.isTaglish ? 'I-void' : 'Void'),
                 ),
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dlgCtx),
-              child: Text(tr.isTaglish ? 'Kanselahin' : 'Cancel'),
+        ],
+      ),
+    );
+  }
+
+  void _showEloadModal(
+    BuildContext context,
+    AppDatabase db,
+    AppStrings tr, {
+    required DualFloatBalance currentBalance,
+  }) {
+    final phoneCtrl = TextEditingController();
+    final amountCtrl = TextEditingController(text: '50');
+    final feeCtrl = TextEditingController(text: '3.00');
+    String selectedNetwork = 'Smart';
+
+    _showAdaptiveModal(
+      context,
+      maxWidth: 480,
+      builder: (ctx, isDialog) => StatefulBuilder(
+        builder: (sheetCtx, setModalState) {
+          final amt = double.tryParse(amountCtrl.text.trim()) ?? 0.0;
+          final fee = double.tryParse(feeCtrl.text.trim()) ?? 0.0;
+          final totalCollect = amt + fee;
+
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      tr.isTaglish ? 'Mag-Load (E-Load)' : 'Record E-Load',
+                      style: AppTheme.heading(fontSize: 18, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  if (isDialog)
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                children: _eloadNetworks.map((net) {
+                  return ChoiceChip(
+                    label: Text(net, style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w700)),
+                    selected: selectedNetwork == net,
+                    onSelected: (_) => setModalState(() => selectedNetwork = net),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: phoneCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: InputDecoration(
+                  labelText: tr.isTaglish ? 'Mobile Number (09xx...)' : 'Mobile Number',
+                  prefixIcon: const Icon(Icons.phone_android_rounded, size: 18),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: TextField(
+                      controller: amountCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      onChanged: (_) => setModalState(() {}),
+                      decoration: const InputDecoration(labelText: 'Load Amount (₱)'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: feeCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      onChanged: (_) => setModalState(() {}),
+                      decoration: InputDecoration(labelText: tr.isTaglish ? 'Patong (₱)' : 'Fee (₱)'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                children: [15, 20, 50, 100, 300].map((v) {
+                  return ActionChip(
+                    label: Text('₱$v', style: AppTheme.body(fontSize: 11)),
+                    onPressed: () {
+                      amountCtrl.text = '$v';
+                      setModalState(() {});
+                    },
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 12),
+              FCard(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        tr.isTaglish ? 'Singilin sa Customer:' : 'Collect Cash:',
+                        style: AppTheme.body(fontSize: 12.5, fontWeight: FontWeight.w700),
+                      ),
+                      Text(
+                        '₱ ${totalCollect.toStringAsFixed(2)}',
+                        style: AppTheme.heading(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              FButton(
+                onPress: () async {
+                  if (amt <= 0) return;
+                  await db.recordGcash(
+                    transactionType: 'ELOAD',
+                    amount: amt,
+                    feeCharged: fee,
+                    customerPhone: phoneCtrl.text.trim().isEmpty ? null : phoneCtrl.text.trim(),
+                    notes: '[$selectedNetwork] E-Load',
+                  );
+                  await FeedbackHelper.triggerSuccessFeedback();
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('$selectedNetwork E-Load ₱${amt.toStringAsFixed(0)} logged!'),
+                        backgroundColor: AppColors.success,
+                      ),
+                    );
+                  }
+                },
+                child: Text(tr.isTaglish ? 'I-SAVE ANG E-LOAD' : 'RECORD E-LOAD'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  void _showAdjustFloatDialog(BuildContext context, AppDatabase db, AppStrings tr) {
+    final amountCtrl = TextEditingController();
+    bool targetWallet = true;
+    bool isTopUp = true;
+
+    _showAdaptiveModal(
+      context,
+      maxWidth: 460,
+      builder: (dlgCtx, isDialog) => StatefulBuilder(
+        builder: (dlgCtx, setDialogState) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    tr.isTaglish ? 'I-adjust ang E-Wallet / Cash Float' : 'Rebalance E-Wallet / Cash Float',
+                    style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 17),
+                  ),
+                ),
+                if (isDialog)
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.pop(dlgCtx),
+                  ),
+              ],
             ),
-            ElevatedButton(
-              onPressed: () async {
+            const SizedBox(height: 12),
+            SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(value: true, label: Text('E-Wallet')),
+                ButtonSegment(value: false, label: Text('Cash Drawer')),
+              ],
+              selected: {targetWallet},
+              onSelectionChanged: (v) => setDialogState(() => targetWallet = v.first),
+            ),
+            const SizedBox(height: 10),
+            SegmentedButton<bool>(
+              segments: [
+                ButtonSegment(
+                  value: true,
+                  label: Text(tr.isTaglish ? 'Dagdag (+)' : 'Top-up (+)'),
+                ),
+                ButtonSegment(
+                  value: false,
+                  label: Text(tr.isTaglish ? 'Bawas (-)' : 'Withdraw (-)'),
+                ),
+              ],
+              selected: {isTopUp},
+              onSelectionChanged: (v) => setDialogState(() => isTopUp = v.first),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: amountCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'Amount (₱)',
+                hintText: 'e.g. 2000',
+              ),
+            ),
+            const SizedBox(height: 16),
+            FButton(
+              onPress: () async {
                 final amt = double.tryParse(amountCtrl.text.trim()) ?? 0.0;
                 if (amt <= 0) return;
+                final signedAmt = isTopUp ? amt : -amt;
                 await db.recordGcash(
-                  transactionType: addToGcash ? 'FLOAT_ADJUSTMENT' : 'CASH_ADJUSTMENT',
-                  amount: amt,
+                  transactionType: targetWallet ? 'FLOAT_ADJUSTMENT' : 'CASH_ADJUSTMENT',
+                  amount: signedAmt,
                   feeCharged: 0.0,
-                  notes: addToGcash ? 'E-Wallet Top-up' : 'Cash Drawer Top-up',
+                  notes: '${targetWallet ? 'E-Wallet' : 'Cash Drawer'} ${isTopUp ? 'Top-up' : 'Withdraw'}',
                 );
                 await FeedbackHelper.triggerSuccessFeedback();
                 if (dlgCtx.mounted) Navigator.pop(dlgCtx);
               },
-              child: Text(tr.isTaglish ? 'I-save' : 'Apply'),
+              child: Text(tr.isTaglish ? 'I-save' : 'Apply Adjustment'),
             ),
           ],
         ),
@@ -1357,68 +1821,74 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
       onExtracted(result.referenceNumber, result.amount);
     }
 
-    showDialog(
-      context: context,
-      builder: (dlgCtx) => AlertDialog(
-        title: Row(
-          children: [
-            const Icon(Icons.document_scanner_rounded, color: Colors.blue),
-            const SizedBox(width: 8),
-            Text(
-              tr.isTaglish ? 'Scan / I-paste ang Resibo' : 'Scan / Paste Receipt',
-              style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 16),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (_supportsMobileOcr) ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () => pickAndScan(dlgCtx, ImageSource.camera),
-                      icon: const Icon(Icons.camera_alt_rounded, size: 16),
-                      label: const Text('Camera OCR'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => pickAndScan(dlgCtx, ImageSource.gallery),
-                      icon: const Icon(Icons.photo_library_outlined, size: 16),
-                      label: const Text('Screenshot'),
-                    ),
-                  ),
-                ],
+    _showAdaptiveModal(
+      context,
+      maxWidth: 480,
+      builder: (dlgCtx, isDialog) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.document_scanner_rounded, color: Colors.blue),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  tr.isTaglish ? 'Scan / I-paste ang Resibo' : 'Scan / Paste Receipt',
+                  style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 16),
+                ),
               ),
-              const SizedBox(height: 12),
+              if (isDialog)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () => Navigator.pop(dlgCtx),
+                ),
             ],
-            Text(
-              tr.isTaglish
-                  ? 'O i-paste ang SMS resibo ng E-Wallet para kunin ang 13-digit Reference No. at halaga.'
-                  : 'Or paste E-Wallet SMS receipt text to extract 13-digit Reference No. and amount.',
-              style: AppTheme.body(fontSize: 12, color: Colors.grey.shade600),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: pasteCtrl,
-              maxLines: 4,
-              decoration: const InputDecoration(
-                hintText: 'e.g. You have received PHP 500.00 of GCash... Ref. No. 1002 481 029412',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dlgCtx),
-            child: Text(tr.isTaglish ? 'Kanselahin' : 'Cancel'),
           ),
-          ElevatedButton(
-            onPressed: () {
+          const SizedBox(height: 12),
+          if (_supportsMobileOcr) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: FButton(
+                    size: .sm,
+                    prefix: const Icon(Icons.camera_alt_rounded, size: 15),
+                    onPress: () => pickAndScan(dlgCtx, ImageSource.camera),
+                    child: const Text('Camera OCR'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FButton(
+                    variant: .outline,
+                    size: .sm,
+                    prefix: const Icon(Icons.photo_library_outlined, size: 15),
+                    onPress: () => pickAndScan(dlgCtx, ImageSource.gallery),
+                    child: const Text('Screenshot'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
+          Text(
+            tr.isTaglish
+                ? 'O i-paste ang SMS resibo ng E-Wallet para kunin ang 13-digit Reference No. at halaga.'
+                : 'Or paste E-Wallet SMS receipt text to extract 13-digit Reference No. and amount.',
+            style: AppTheme.body(fontSize: 12, color: Colors.grey.shade600),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: pasteCtrl,
+            maxLines: 4,
+            decoration: const InputDecoration(
+              hintText: 'e.g. You have received PHP 500.00 of GCash... Ref. No. 1002 481 029412',
+            ),
+          ),
+          const SizedBox(height: 14),
+          FButton(
+            onPress: () {
               final result = GcashReceiptOcrService.parseRawText(pasteCtrl.text);
               Navigator.pop(dlgCtx);
               onExtracted(result.referenceNumber, result.amount);
