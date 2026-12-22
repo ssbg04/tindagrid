@@ -4,10 +4,10 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, Tar
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:forui/forui.dart';
 import 'package:http/http.dart' as http;
 import '../../core/auth/auth_provider.dart';
+import '../../core/auth/security_provider.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/database/app_database.dart';
@@ -799,6 +799,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     required Color subColor,
   }) {
     final db = ref.read(databaseProvider);
+    final sec = ref.watch(securityProvider);
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final accentColor = isLight ? AppColors.primary : AppColors.primaryDark;
+    final successColor = isLight ? AppColors.success : AppColors.successDark;
 
     return FCard(
       clipBehavior: Clip.antiAlias,
@@ -814,17 +818,51 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
+                  color: isLight ? AppColors.primaryLight : AppColors.surfaceMutedDark,
                   borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: borderColor),
                 ),
-                child: const Icon(Icons.lock_outline_rounded, color: AppColors.primary, size: 18),
+                child: Icon(FLucideIcons.lock, color: accentColor, size: 17),
               ),
-              title: Text(
-                tr.securitySection,
-                style: AppTheme.body(fontWeight: FontWeight.w700, fontSize: 14),
+              title: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      tr.securitySection,
+                      style: AppTheme.body(fontWeight: FontWeight.w700, fontSize: 14),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (sec.hasPin) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: successColor.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        tr.isTaglish ? 'Aktibo' : 'Active',
+                        style: AppTheme.body(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: successColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
               subtitle: Text(
-                tr.isTaglish ? '4-6 digit Store PIN & Fingerprint' : '4-6 digit Store PIN & Biometrics',
+                sec.hasPin
+                    ? (sec.timeoutMinutes > 0
+                        ? (tr.isTaglish
+                            ? 'Lock sa reopen • Auto-lock ${sec.timeoutMinutes}m'
+                            : 'Lock on reopen • Auto-lock ${sec.timeoutMinutes}m')
+                        : (tr.isTaglish ? 'Lock sa muling pagbukas' : 'Lock on app reopen'))
+                    : (tr.isTaglish
+                        ? '4-6 digit Store PIN & Fingerprint'
+                        : '4-6 digit Store PIN & Biometrics'),
                 style: AppTheme.body(fontSize: 12, color: subColor),
               ),
               trailing: const Icon(Icons.chevron_right_rounded, size: 20),
@@ -860,7 +898,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                   style: AppTheme.heading(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w800,
-                                    color: AppColors.primary,
+                                    color: accentColor,
                                   ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
                                 ),
                                 Text(
@@ -1122,144 +1160,466 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _showSecurityModal(BuildContext context, WidgetRef ref, AppStrings tr) async {
-    const storage = FlutterSecureStorage();
-    const pinKey = 'tg_local_store_pin';
-    String? existingPin;
-    try {
-      existingPin = await storage.read(key: pinKey);
-    } catch (_) {}
-
-    if (!context.mounted) return;
+    final currentPinCtrl = TextEditingController();
     final pinCtrl = TextEditingController();
+    final confirmPinCtrl = TextEditingController();
+    final recoveryAnswerCtrl = TextEditingController();
+
+    const recoveryQuestions = <String>[
+      'Name of your store?',
+      "Mother's maiden name?",
+      'Favorite pet name?',
+      'City where you were born?',
+    ];
+    String selectedQuestion =
+        ref.read(securityProvider).recoveryQuestion ?? recoveryQuestions.first;
+
+    const timeoutOptions = <(int, String, String)>[
+      (0, 'Reopen only', 'Reopen lang'),
+      (1, '1 min', '1 min'),
+      (5, '5 min', '5 min'),
+      (15, '15 min', '15 min'),
+      (30, '30 min', '30 min'),
+    ];
+
+    Future<bool> confirmRemovePin(BuildContext modalCtx, WidgetRef modalRef) async {
+      final sec = modalRef.read(securityProvider);
+      final verifyCtrl = TextEditingController();
+      String? dialogErr;
+
+      final confirmed = await showDialog<bool>(
+        context: modalCtx,
+        builder: (dCtx) => StatefulBuilder(
+          builder: (dCtx, setDlgState) => AlertDialog(
+            title: Text(
+              tr.isTaglish ? 'Alisin ang Store PIN?' : 'Remove Store PIN?',
+              style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 17),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  tr.isTaglish
+                      ? 'Ilagay ang kasalukuyang Store PIN o gumamit ng Biometrics upang kumpirmahin.'
+                      : 'Enter your current Store PIN or use Biometrics to confirm.',
+                  style: AppTheme.body(fontSize: 12),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: verifyCtrl,
+                  obscureText: true,
+                  maxLength: 6,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: tr.isTaglish ? 'Kasalukuyang PIN' : 'Current PIN',
+                    isDense: true,
+                  ),
+                ),
+                if (sec.biometricsAvailable) ...[
+                  const SizedBox(height: 6),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final ok = await modalRef
+                          .read(securityProvider.notifier)
+                          .authenticateForAdminAction(
+                            reason: tr.isTaglish
+                                ? 'Kumpirmahin ang pag-alis ng Store PIN'
+                                : 'Confirm removing Store PIN',
+                          );
+                      if (ok && dCtx.mounted) {
+                        Navigator.pop(dCtx, true);
+                      } else {
+                        setDlgState(() {
+                          dialogErr = tr.isTaglish
+                              ? 'Hindi na-verify ang Biometrics.'
+                              : 'Biometrics verification canceled.';
+                        });
+                      }
+                    },
+                    icon: const Icon(Icons.fingerprint_rounded, size: 17),
+                    label: Text(tr.isTaglish ? 'Kumpirmahin gamit Biometrics' : 'Verify with Biometrics'),
+                  ),
+                ],
+                if (dialogErr != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    dialogErr!,
+                    style: AppTheme.body(fontSize: 11.5, color: AppColors.alertDark),
+                  ),
+                ],
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dCtx, false),
+                child: Text(tr.isTaglish ? 'Kanselahin' : 'Cancel'),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.alert,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(0, 40),
+                ),
+                onPressed: () async {
+                  final ok = await modalRef
+                      .read(securityProvider.notifier)
+                      .verifyPinOnly(verifyCtrl.text.trim());
+                  if (ok) {
+                    if (dCtx.mounted) Navigator.pop(dCtx, true);
+                  } else {
+                    setDlgState(() {
+                      dialogErr = tr.isTaglish ? 'Maling PIN.' : 'Incorrect current PIN.';
+                    });
+                  }
+                },
+                child: Text(tr.isTaglish ? 'Alisin' : 'Remove'),
+              ),
+            ],
+          ),
+        ),
+      );
+      return confirmed == true;
+    }
 
     await showTindaAdaptiveModal<void>(
       context,
       maxWidth: 480,
-      builder: (ctx, isDialog) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  tr.securitySection,
-                  style: AppTheme.heading(fontSize: 18, fontWeight: FontWeight.w700),
-                ),
-              ),
-              if (isDialog)
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.close_rounded),
-                  onPressed: () => Navigator.pop(ctx),
-                ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            existingPin != null
-                ? (tr.isTaglish
-                    ? 'May naka-set na Store PIN sa device na ito.'
-                    : 'A local Store PIN is currently set on this device.')
-                : (tr.isTaglish
-                    ? 'Magtakda ng 4-6 digit Store PIN para protektahan ang settings.'
-                    : 'Set a 4-6 digit Store PIN stored in device secure storage.'),
-            style: AppTheme.body(fontSize: 12, color: Colors.grey.shade600),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: pinCtrl,
-            obscureText: true,
-            maxLength: 6,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-              labelText: existingPin != null
-                  ? (tr.isTaglish ? 'Bagong 4-6 digit PIN' : 'New 4-6 digit PIN')
-                  : '4-6 digit Store PIN',
-              prefixIcon: const Icon(Icons.pin_outlined, size: 20),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: () async {
-                    final pin = pinCtrl.text.trim();
-                    if (!RegExp(r'^\d{4,6}$').hasMatch(pin)) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            tr.isTaglish
-                                ? 'Ang PIN ay dapat 4 hanggang 6 na numero.'
-                                : 'PIN must be 4 to 6 digits.',
-                          ),
-                          backgroundColor: Colors.red.shade700,
-                        ),
-                      );
-                      return;
-                    }
-                    await storage.write(key: pinKey, value: pin);
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            tr.isTaglish ? 'Na-save ang Store PIN!' : 'Store PIN saved!',
-                          ),
-                          backgroundColor: AppColors.primary,
-                        ),
-                      );
-                    }
-                  },
-                  child: Text(tr.isTaglish ? 'I-save ang PIN' : 'Save PIN'),
-                ),
-              ),
-              if (existingPin != null) ...[
-                const SizedBox(width: 8),
-                OutlinedButton(
-                  onPressed: () async {
-                    await storage.delete(key: pinKey);
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            tr.isTaglish ? 'Tinanggal ang Store PIN.' : 'Store PIN removed.',
-                          ),
-                        ),
-                      );
-                    }
-                  },
-                  child: Text(tr.isTaglish ? 'Alisin' : 'Remove'),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: () async {
-              final ok = await ref.read(authProvider.notifier).unlockWithBiometrics();
-              if (ctx.mounted) Navigator.pop(ctx);
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      ok
-                          ? (tr.isTaglish ? 'Verified ang Biometrics!' : 'Biometrics verified!')
-                          : (tr.isTaglish
-                              ? 'Hindi available o kinansela ang Biometrics.'
-                              : 'Biometrics unavailable or canceled.'),
+      builder: (ctx, isDialog) => StatefulBuilder(
+        builder: (ctx, setLocalState) => Consumer(
+          builder: (ctx, modalRef, _) {
+            final sec = modalRef.watch(securityProvider);
+            final isLight = Theme.of(ctx).brightness == Brightness.light;
+            final subColor = isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
+            final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
+
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        tr.securitySection,
+                        style: AppTheme.heading(fontSize: 18, fontWeight: FontWeight.w700),
+                      ),
                     ),
-                    backgroundColor: ok ? AppColors.primary : Colors.amber.shade800,
+                    if (isDialog)
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(FLucideIcons.x, size: 18),
+                        onPressed: () => Navigator.pop(ctx),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  sec.hasPin
+                      ? (tr.isTaglish
+                          ? 'Aktibo ang Store PIN. Maglo-lock ang app kapag binuksan muli o walang galaw.'
+                          : 'Store PIN is active. App locks automatically on reopen or inactivity.')
+                      : (tr.isTaglish
+                          ? 'Magtakda ng 4-6 digit Store PIN para protektahan ang TindaGrid.'
+                          : 'Set a 4-6 digit Store PIN to lock TindaGrid on reopen and inactivity.'),
+                  style: AppTheme.body(fontSize: 12, color: subColor),
+                ),
+                const SizedBox(height: 12),
+                if (sec.hasPin) ...[
+                  TextField(
+                    controller: currentPinCtrl,
+                    obscureText: true,
+                    maxLength: 6,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: tr.isTaglish ? 'Kasalukuyang PIN (para palitan)' : 'Current PIN (to change)',
+                      prefixIcon: const Icon(FLucideIcons.lock, size: 18),
+                      isDense: true,
+                    ),
                   ),
-                );
-              }
-            },
-            icon: const Icon(Icons.fingerprint_rounded, size: 18),
-            label: Text(tr.isTaglish ? 'I-test ang Fingerprint / Face ID' : 'Test Biometrics'),
-          ),
-        ],
+                  const SizedBox(height: 8),
+                ],
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: pinCtrl,
+                        obscureText: true,
+                        maxLength: 6,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: sec.hasPin
+                              ? (tr.isTaglish ? 'Bagong PIN *' : 'New PIN *')
+                              : '4-6 digit PIN *',
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: confirmPinCtrl,
+                        obscureText: true,
+                        maxLength: 6,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: tr.isTaglish ? 'Ulitin PIN *' : 'Confirm PIN *',
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  tr.isTaglish
+                      ? 'Offline Recovery Question (Opsyonal kung makalimutan ang PIN):'
+                      : 'Offline Recovery Question (Optional backup if PIN forgotten):',
+                  style: AppTheme.body(fontSize: 11, color: subColor, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: borderColor),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: recoveryQuestions.contains(selectedQuestion)
+                          ? selectedQuestion
+                          : recoveryQuestions.first,
+                      isExpanded: true,
+                      isDense: true,
+                      style: AppTheme.body(
+                        fontSize: 12.5,
+                        color: isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark,
+                      ),
+                      items: recoveryQuestions
+                          .map((q) => DropdownMenuItem(value: q, child: Text(q)))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) setLocalState(() => selectedQuestion = v);
+                      },
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: recoveryAnswerCtrl,
+                  decoration: InputDecoration(
+                    labelText: sec.recoveryQuestion != null
+                        ? (tr.isTaglish ? 'Bagong Sagot (Opsyonal)' : 'New Recovery Answer (Optional)')
+                        : (tr.isTaglish ? 'Sagot sa Recovery (Opsyonal)' : 'Recovery Answer (Optional)'),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: () async {
+                          final pin = pinCtrl.text.trim();
+                          final confirm = confirmPinCtrl.text.trim();
+                          if (!RegExp(r'^\d{4,6}$').hasMatch(pin)) {
+                            showTindaToast(
+                              context,
+                              tr.isTaglish
+                                  ? 'Ang PIN ay dapat 4 hanggang 6 na numero.'
+                                  : 'PIN must be 4 to 6 digits.',
+                              type: TindaToastType.error,
+                            );
+                            return;
+                          }
+                          if (pin != confirm) {
+                            showTindaToast(
+                              context,
+                              tr.isTaglish
+                                  ? 'Hindi magkatugma ang PIN at Confirm PIN.'
+                                  : 'PIN and Confirm PIN do not match.',
+                              type: TindaToastType.error,
+                            );
+                            return;
+                          }
+                          if (sec.hasPin) {
+                            bool authorized = false;
+                            final enteredCurrent = currentPinCtrl.text.trim();
+                            if (enteredCurrent.isNotEmpty) {
+                              authorized = await modalRef
+                                  .read(securityProvider.notifier)
+                                  .verifyPinOnly(enteredCurrent);
+                            } else if (sec.biometricsAvailable) {
+                              authorized = await modalRef
+                                  .read(securityProvider.notifier)
+                                  .authenticateForAdminAction(
+                                    reason: tr.isTaglish
+                                        ? 'Kumpirmahin ang pagpapalit ng Store PIN'
+                                        : 'Verify identity to change Store PIN',
+                                  );
+                            }
+                            if (!authorized) {
+                              if (context.mounted) {
+                                showTindaToast(
+                                  context,
+                                  tr.isTaglish
+                                      ? 'Ilagay ang tamang kasalukuyang PIN para magpalit.'
+                                      : 'Enter your current PIN (or verify biometrics) to change PIN.',
+                                  type: TindaToastType.error,
+                                );
+                              }
+                              return;
+                            }
+                          }
+
+                          final ans = recoveryAnswerCtrl.text.trim();
+                          await modalRef.read(securityProvider.notifier).setPin(
+                                pin,
+                                recoveryQuestion: ans.isNotEmpty ? selectedQuestion : null,
+                                recoveryAnswer: ans.isNotEmpty ? ans : null,
+                              );
+                          currentPinCtrl.clear();
+                          pinCtrl.clear();
+                          confirmPinCtrl.clear();
+                          recoveryAnswerCtrl.clear();
+                          if (context.mounted) {
+                            showTindaToast(
+                              context,
+                              tr.isTaglish ? 'Na-save ang Store PIN!' : 'Store PIN saved!',
+                              type: TindaToastType.success,
+                            );
+                          }
+                        },
+                        child: Text(tr.isTaglish ? 'I-save ang PIN' : 'Save PIN'),
+                      ),
+                    ),
+                    if (sec.hasPin) ...[
+                      const SizedBox(width: 8),
+                      OutlinedButton(
+                        onPressed: () async {
+                          final ok = await confirmRemovePin(ctx, modalRef);
+                          if (!ok) return;
+                          await modalRef.read(securityProvider.notifier).removePin();
+                          if (ctx.mounted) Navigator.pop(ctx);
+                          if (context.mounted) {
+                            showTindaToast(
+                              context,
+                              tr.isTaglish ? 'Tinanggal ang Store PIN.' : 'Store PIN removed.',
+                              type: TindaToastType.info,
+                            );
+                          }
+                        },
+                        child: Text(tr.isTaglish ? 'Alisin' : 'Remove'),
+                      ),
+                    ],
+                  ],
+                ),
+                if (sec.hasPin) ...[
+                  const SizedBox(height: 14),
+                  const Divider(height: 1),
+                  const SizedBox(height: 12),
+                  Text(
+                    tr.isTaglish ? 'Auto-Lock Inactivity Timeout:' : 'Auto-Lock Inactivity Timeout:',
+                    style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: timeoutOptions.map((opt) {
+                      final (mins, enLabel, tlLabel) = opt;
+                      final selected = sec.timeoutMinutes == mins;
+                      return ChoiceChip(
+                        label: Text(tr.isTaglish ? tlLabel : enLabel),
+                        selected: selected,
+                        visualDensity: VisualDensity.compact,
+                        onSelected: (_) =>
+                            modalRef.read(securityProvider.notifier).setTimeoutMinutes(mins),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 10),
+                  if (sec.biometricsAvailable)
+                    Material(
+                      type: MaterialType.transparency,
+                      child: SwitchListTile.adaptive(
+                        contentPadding: EdgeInsets.zero,
+                        value: sec.biometricsEnabled,
+                        onChanged: (val) async {
+                          if (val) {
+                            final verified = await modalRef
+                                .read(securityProvider.notifier)
+                                .authenticateForAdminAction(
+                                  reason: tr.isTaglish
+                                      ? 'I-verify ang Fingerprint / Face ID upang i-enable'
+                                      : 'Verify Fingerprint / Face ID to enable biometric unlock',
+                                );
+                            if (!verified) {
+                              if (context.mounted) {
+                                showTindaToast(
+                                  context,
+                                  tr.isTaglish
+                                      ? 'Hindi na-verify ang Biometrics.'
+                                      : 'Biometrics verification canceled.',
+                                  type: TindaToastType.warning,
+                                );
+                              }
+                              return;
+                            }
+                          }
+                          await modalRef.read(securityProvider.notifier).setBiometricsEnabled(val);
+                          if (context.mounted) {
+                            showTindaToast(
+                              context,
+                              val
+                                  ? (tr.isTaglish
+                                      ? 'Naka-on na ang Biometrics unlock!'
+                                      : 'Biometric unlock enabled!')
+                                  : (tr.isTaglish
+                                      ? 'Naka-off na ang Biometrics unlock.'
+                                      : 'Biometric unlock disabled.'),
+                              type: val ? TindaToastType.success : TindaToastType.info,
+                            );
+                          }
+                        },
+                        title: Text(
+                          tr.isTaglish
+                              ? 'Buksan gamit ang Fingerprint / Face ID'
+                              : 'Unlock with Biometrics',
+                          style: AppTheme.body(fontSize: 13, fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: Text(
+                          tr.isTaglish
+                              ? 'Gamitin ang biometrics ng device sa lock screen'
+                              : 'Use device fingerprint or Face ID on lock screen',
+                          style: AppTheme.body(fontSize: 11, color: subColor),
+                        ),
+                      ),
+                    )
+                  else
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4, bottom: 6),
+                      child: Text(
+                        tr.isTaglish
+                            ? 'Walang nakitang biometrics hardware sa device na ito.'
+                            : 'Biometrics hardware is not available on this device.',
+                        style: AppTheme.body(fontSize: 11.5, color: subColor),
+                      ),
+                    ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      modalRef.read(securityProvider.notifier).lockNow();
+                    },
+                    icon: const Icon(FLucideIcons.lock, size: 16),
+                    label: Text(tr.isTaglish ? 'I-lock Ngayon' : 'Lock App Now'),
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
       ),
     );
   }

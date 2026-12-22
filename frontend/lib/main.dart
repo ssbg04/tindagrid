@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forui/forui.dart';
+import 'core/auth/security_provider.dart';
 import 'core/constants/app_colors.dart';
 import 'core/database/app_database.dart';
 import 'core/localization/language_provider.dart';
@@ -18,6 +19,7 @@ import 'features/debts/debts_screen.dart';
 import 'features/gcash/gcash_screen.dart';
 import 'features/inventory/inventory_screen.dart';
 import 'features/pos/pos_screen.dart';
+import 'features/settings/pin_lock_screen.dart';
 import 'features/settings/settings_screen.dart';
 
 export 'features/pos/cart_item.dart';
@@ -61,13 +63,106 @@ class TindaGridApp extends ConsumerWidget {
         return FTheme(
           data: foruiTheme,
           child: FToaster(
-            child: _GlobalUnfocusWrapper(
-              child: child ?? const SizedBox.shrink(),
+            child: _AppSecurityGate(
+              child: _GlobalUnfocusWrapper(
+                child: child ?? const SizedBox.shrink(),
+              ),
             ),
           ),
         );
       },
       home: const MainNavigationShell(),
+    );
+  }
+}
+
+/// App-level security gate:
+/// 1. Locks on cold launch & app resume from background when Store PIN is enabled.
+/// 2. Tracks user pointer inactivity and auto-locks after configured timeout.
+/// 3. Keeps underlying [MainNavigationShell] mounted so active POS cart is never lost.
+class _AppSecurityGate extends ConsumerStatefulWidget {
+  final Widget child;
+
+  const _AppSecurityGate({required this.child});
+
+  @override
+  ConsumerState<_AppSecurityGate> createState() => _AppSecurityGateState();
+}
+
+class _AppSecurityGateState extends ConsumerState<_AppSecurityGate>
+    with WidgetsBindingObserver {
+  Timer? _inactivityTimer;
+  bool _wasBackgrounded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    _inactivityTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  void _resetInactivityTimer(SecurityState sec) {
+    _inactivityTimer?.cancel();
+    if (!sec.hasPin || sec.isLocked || sec.timeoutMinutes <= 0) return;
+    _inactivityTimer = Timer(Duration(minutes: sec.timeoutMinutes), () {
+      if (!mounted) return;
+      ref.read(securityProvider.notifier).lockNow();
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final sec = ref.read(securityProvider);
+    if (!sec.hasPin) return;
+
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      if (!sec.isAuthenticatingBiometrics) {
+        _wasBackgrounded = true;
+        _inactivityTimer?.cancel();
+      }
+    } else if (state == AppLifecycleState.resumed) {
+      if (_wasBackgrounded && !sec.isAuthenticatingBiometrics) {
+        _wasBackgrounded = false;
+        ref.read(securityProvider.notifier).lockNow();
+      } else {
+        _resetInactivityTimer(ref.read(securityProvider));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sec = ref.watch(securityProvider);
+
+    ref.listen<SecurityState>(securityProvider, (prev, next) {
+      if (!next.hasPin || next.isLocked || next.timeoutMinutes <= 0) {
+        _inactivityTimer?.cancel();
+      } else if (prev == null ||
+          prev.isLocked != next.isLocked ||
+          prev.timeoutMinutes != next.timeoutMinutes ||
+          prev.hasPin != next.hasPin) {
+        _resetInactivityTimer(next);
+      }
+    });
+
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) => _resetInactivityTimer(sec),
+      child: Stack(
+        children: [
+          widget.child,
+          if (sec.hasPin && sec.isLocked)
+            const Positioned.fill(
+              child: PinLockScreen(),
+            ),
+        ],
+      ),
     );
   }
 }
