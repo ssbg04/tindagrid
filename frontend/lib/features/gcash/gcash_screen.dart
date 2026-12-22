@@ -130,17 +130,17 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
         actions: [
           IconButton(
             tooltip: tr.isTaglish ? 'Kopyahin EOD Report' : 'Copy End-of-Day Report',
-            icon: const Icon(Icons.summarize_outlined),
+            icon: const Icon(FLucideIcons.receiptText, size: 20),
             onPressed: () => _copyEndOfDayReport(context, db, tr),
           ),
           IconButton(
             tooltip: tr.isTaglish ? 'I-adjust ang Float' : 'Rebalance Float',
-            icon: const Icon(Icons.tune_rounded),
+            icon: const Icon(FLucideIcons.slidersHorizontal, size: 20),
             onPressed: () => _showAdjustFloatDialog(context, db, tr),
           ),
           IconButton(
             tooltip: tr.isTaglish ? 'I-print ang Rate Card (PDF)' : 'Print Rate Card (PDF)',
-            icon: const Icon(Icons.print_rounded),
+            icon: const Icon(FLucideIcons.printer, size: 20),
             onPressed: () => _showPrintRateCardDialog(context, db, tr),
           ),
         ],
@@ -284,15 +284,19 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                         // Sub-Tabs Header
                         Container(
                           decoration: BoxDecoration(
-                            color: isLight ? Colors.grey.shade100 : Colors.grey.shade900,
+                            color: isLight
+                                ? AppColors.surfaceMutedLight
+                                : AppColors.surfaceMutedDark,
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(color: borderColor),
                           ),
                           child: TabBar(
                             controller: _tabController,
-                            indicatorColor: AppColors.primary,
-                            labelColor: isLight ? AppColors.primary : Colors.white,
-                            unselectedLabelColor: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
+                            indicatorColor: isLight ? AppColors.primary : AppColors.primaryDark,
+                            labelColor: isLight ? AppColors.primary : AppColors.primaryDark,
+                            unselectedLabelColor: isLight
+                                ? AppColors.textSecondaryLight
+                                : AppColors.textSecondaryDark,
                             indicatorSize: TabBarIndicatorSize.tab,
                             tabs: [
                               Tab(text: tr.isTaglish ? 'Kwaderno (Ledger)' : 'Ledger History'),
@@ -499,30 +503,37 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                   final provider = _extractProvider(tx.notes);
                                   final providerCol = _providerColor(provider);
 
-                                  Color typeColor = Colors.blue.shade600;
+                                  Color typeColor =
+                                      isLight ? Colors.blue.shade600 : AppColors.gcashDark;
                                   String typeLabel = 'Cash-In';
-                                  IconData typeIcon = Icons.arrow_upward_rounded;
+                                  IconData typeIcon = FLucideIcons.arrowUp;
 
                                   if (isCashOut) {
                                     typeColor = isLight ? AppColors.primary : AppColors.primaryDark;
                                     typeLabel = 'Cash-Out';
-                                    typeIcon = Icons.arrow_downward_rounded;
+                                    typeIcon = FLucideIcons.arrowDown;
                                   } else if (isEload) {
-                                    typeColor = AppColors.success;
+                                    typeColor = isLight ? AppColors.success : AppColors.successDark;
                                     typeLabel = 'E-Load';
                                     typeIcon = Icons.sim_card_outlined;
                                   } else if (isStorePayment) {
-                                    typeColor = Colors.purple.shade600;
+                                    typeColor = isLight
+                                        ? Colors.purple.shade600
+                                        : Colors.purple.shade300;
                                     typeLabel = 'Store Sale';
-                                    typeIcon = Icons.shopping_bag_outlined;
+                                    typeIcon = FLucideIcons.shoppingBag;
                                   } else if (isFloatAdj) {
-                                    typeColor = Colors.teal.shade600;
+                                    typeColor = isLight
+                                        ? Colors.teal.shade600
+                                        : AppColors.successDark;
                                     typeLabel = tx.amount >= 0 ? 'E-Wallet Top-up' : 'E-Wallet Withdraw';
-                                    typeIcon = Icons.account_balance_wallet_rounded;
+                                    typeIcon = FLucideIcons.wallet;
                                   } else if (isCashAdj) {
-                                    typeColor = Colors.amber.shade800;
+                                    typeColor = isLight
+                                        ? Colors.amber.shade800
+                                        : const Color(0xFFFBBF24);
                                     typeLabel = tx.amount >= 0 ? 'Cash Top-up' : 'Cash Withdraw';
-                                    typeIcon = Icons.payments_rounded;
+                                    typeIcon = FLucideIcons.banknote;
                                   }
 
                                   final ts = tx.timestamp;
@@ -731,7 +742,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                 ),
                 TextButton.icon(
                   onPressed: () => _showEditBracketModal(context, db, tr),
-                  icon: const Icon(Icons.add_rounded, size: 18),
+                  icon: const Icon(FLucideIcons.plus, size: 17),
                   label: Text(
                     tr.isTaglish ? 'Magdagdag ng Bracket' : 'Add Bracket',
                     style: AppTheme.heading(fontWeight: FontWeight.w700),
@@ -795,24 +806,27 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                             style: AppTheme.heading(
                               fontWeight: FontWeight.w800,
                               fontSize: 14,
-                              color: AppColors.primary,
+                              color: isLight ? AppColors.primary : AppColors.primaryDark,
                             ),
                           ),
                           const SizedBox(width: 6),
                           IconButton(
-                            icon: const Icon(Icons.edit_outlined, size: 16),
+                            icon: const Icon(FLucideIcons.pencil, size: 16),
                             onPressed: () => _showEditBracketModal(context, db, tr, bracket: b),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.delete_outline, size: 16, color: Colors.redAccent),
+                            icon: Icon(
+                              FLucideIcons.trash2,
+                              size: 16,
+                              color: isLight ? AppColors.alert : AppColors.alertDark,
+                            ),
                             onPressed: () async {
                               await db.deleteFeeBracket(b.id);
                               if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(tr.isTaglish ? 'Naalis ang bracket!' : 'Bracket removed!'),
-                                    duration: const Duration(seconds: 1),
-                                  ),
+                                showTindaToast(
+                                  context,
+                                  tr.isTaglish ? 'Naalis ang bracket!' : 'Bracket removed!',
+                                  type: TindaToastType.info,
                                 );
                               }
                             },
@@ -1289,11 +1303,10 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                   await FeedbackHelper.triggerSuccessFeedback();
                   if (ctx.mounted) Navigator.pop(ctx);
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('$selectedNetwork E-Load ₱${amt.toStringAsFixed(0)} logged!'),
-                        backgroundColor: AppColors.success,
-                      ),
+                    showTindaToast(
+                      context,
+                      '$selectedNetwork E-Load ₱${amt.toStringAsFixed(0)} logged!',
+                      type: TindaToastType.success,
                     );
                   }
                 },
@@ -1448,6 +1461,11 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
             final cashOutHandToCustomer = deductFeeFromCashOut
                 ? (currentAmount - calculatedFee).clamp(0.0, double.infinity)
                 : currentAmount;
+            final isLight = Theme.of(sheetContext).brightness == Brightness.light;
+            final modalAccent = isLight ? AppColors.primary : AppColors.primaryDark;
+            final headerAccent = isCashIn
+                ? (isLight ? Colors.blue.shade600 : AppColors.gcashDark)
+                : modalAccent;
 
             return Column(
               mainAxisSize: MainAxisSize.min,
@@ -1456,11 +1474,11 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                 Row(
                   children: [
                     CircleAvatar(
-                      backgroundColor: (isCashIn ? Colors.blue.shade600 : AppColors.primary).withAlpha(25),
+                      backgroundColor: headerAccent.withAlpha(28),
                       radius: 16,
                       child: Icon(
                         isCashIn ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
-                        color: isCashIn ? Colors.blue.shade600 : AppColors.primary,
+                        color: headerAccent,
                         size: 18,
                       ),
                     ),
@@ -1484,7 +1502,14 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                 Wrap(
                   spacing: 8,
                   children: _walletProviders.map((provider) {
-                    final col = _providerColor(provider);
+                    final baseCol = _providerColor(provider);
+                    final col = isLight
+                        ? baseCol
+                        : (provider == 'GCash'
+                            ? AppColors.gcashDark
+                            : (provider == 'Maya'
+                                ? AppColors.successDark
+                                : AppColors.primaryDark));
                     final isSelected = selectedProvider == provider;
                     return ChoiceChip(
                       label: Text(
@@ -1496,7 +1521,13 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                         ),
                       ),
                       selected: isSelected,
+                      checkmarkColor: col,
                       selectedColor: col.withValues(alpha: 0.16),
+                      side: BorderSide(
+                        color: isSelected
+                            ? col.withValues(alpha: 0.65)
+                            : (isLight ? AppColors.borderLight : AppColors.borderDark),
+                      ),
                       onSelected: (_) => setModalState(() => selectedProvider = provider),
                     );
                   }).toList(),
@@ -1589,13 +1620,23 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                           decoration: BoxDecoration(
-                            color: Colors.amber.shade50,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Colors.amber.shade400),
+                            color: isLight
+                                ? Colors.amber.shade50
+                                : AppColors.warning.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: isLight
+                                  ? Colors.amber.shade400
+                                  : AppColors.warning.withValues(alpha: 0.45),
+                            ),
                           ),
                           child: Row(
                             children: [
-                              Icon(Icons.info_outline_rounded, color: Colors.amber.shade900, size: 18),
+                              Icon(
+                                Icons.info_outline_rounded,
+                                color: isLight ? Colors.amber.shade900 : const Color(0xFFFBBF24),
+                                size: 18,
+                              ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
@@ -1604,7 +1645,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                       : 'Amount exceeds Cash Drawer (₱${currentBalance.cashDrawer.toStringAsFixed(2)}).',
                                   style: AppTheme.body(
                                     fontSize: 11,
-                                    color: Colors.amber.shade900,
+                                    color: isLight ? Colors.amber.shade900 : const Color(0xFFFBBF24),
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -1619,15 +1660,25 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                           decoration: BoxDecoration(
-                            color: Colors.red.shade50,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Colors.red.shade300),
+                            color: isLight
+                                ? Colors.red.shade50
+                                : AppColors.alertDark.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: isLight
+                                  ? Colors.red.shade300
+                                  : AppColors.alertDark.withValues(alpha: 0.45),
+                            ),
                           ),
                           child: Column(
                             children: [
                               Row(
                                 children: [
-                                  const Icon(Icons.warning_amber_rounded, color: Colors.red, size: 18),
+                                  Icon(
+                                    Icons.warning_amber_rounded,
+                                    color: isLight ? Colors.red : AppColors.alertDark,
+                                    size: 18,
+                                  ),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
@@ -1636,7 +1687,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                           : 'Warning: Duplicate Reference No. detected! Possible recycled screenshot.',
                                       style: AppTheme.body(
                                         fontSize: 11,
-                                        color: Colors.red.shade900,
+                                        color: isLight ? Colors.red.shade900 : AppColors.alertDark,
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
@@ -1653,7 +1704,10 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                   tr.isTaglish
                                       ? 'Sigurado akong lehitimo ito (I-override)'
                                       : 'I verified this receipt is legitimate (override)',
-                                  style: AppTheme.body(fontSize: 11, color: Colors.red.shade900),
+                                  style: AppTheme.body(
+                                    fontSize: 11,
+                                    color: isLight ? Colors.red.shade900 : AppColors.alertDark,
+                                  ),
                                 ),
                               ),
                             ],
@@ -1666,9 +1720,16 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: AppColors.primaryLight.withAlpha(180),
+                          color: isLight
+                              ? AppColors.primaryLight.withAlpha(180)
+                              : AppColors.surfaceMutedDark,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.primary.withAlpha(80), width: 1.0),
+                          border: Border.all(
+                            color: isLight
+                                ? AppColors.primary.withAlpha(80)
+                                : AppColors.borderDark,
+                            width: 1.0,
+                          ),
                         ),
                         child: Column(
                           children: [
@@ -1680,7 +1741,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                     style: AppTheme.body(
                                       fontWeight: FontWeight.w600,
                                       fontSize: 12,
-                                      color: AppColors.primary,
+                                      color: modalAccent,
                                     ),
                                   ),
                                 ),
@@ -1693,7 +1754,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                     style: AppTheme.heading(
                                       fontWeight: FontWeight.w800,
                                       fontSize: 15,
-                                      color: AppColors.primary,
+                                      color: modalAccent,
                                     ),
                                     decoration: const InputDecoration(
                                       prefixText: '₱',
@@ -1739,7 +1800,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                     style: AppTheme.heading(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w800,
-                                      color: AppColors.primary,
+                                      color: modalAccent,
                                     ),
                                   ),
                                 ],
@@ -1756,15 +1817,12 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                             : () async {
                                 final amt = double.tryParse(amountCtrl.text.trim()) ?? 0.0;
                                 if (amt <= 0) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        tr.isTaglish
-                                            ? 'Maglagay ng wastong halaga!'
-                                            : 'Please enter a valid amount!',
-                                      ),
-                                      backgroundColor: Colors.redAccent,
-                                    ),
+                                  showTindaToast(
+                                    context,
+                                    tr.isTaglish
+                                        ? 'Maglagay ng wastong halaga!'
+                                        : 'Please enter a valid amount!',
+                                    type: TindaToastType.error,
                                   );
                                   return;
                                 }

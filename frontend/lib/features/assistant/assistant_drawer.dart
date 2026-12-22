@@ -266,9 +266,14 @@ class _AssistantDrawerState extends ConsumerState<AssistantDrawer> {
               child: Row(
                 children: [
                   CircleAvatar(
-                    backgroundColor: AppColors.primary.withAlpha(25),
+                    backgroundColor: (isLight ? AppColors.primary : AppColors.primaryDark)
+                        .withAlpha(28),
                     radius: 18,
-                    child: const Icon(Icons.auto_awesome_rounded, color: AppColors.primary, size: 20),
+                    child: Icon(
+                      Icons.auto_awesome_rounded,
+                      color: isLight ? AppColors.primary : AppColors.primaryDark,
+                      size: 20,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

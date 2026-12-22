@@ -315,12 +315,14 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
                             Container(
                               padding: const EdgeInsets.all(7),
                               decoration: BoxDecoration(
-                                color: AppColors.primaryLight,
+                                color: isLight
+                                    ? AppColors.primaryLight
+                                    : AppColors.surfaceMutedDark,
                                 borderRadius: BorderRadius.circular(10),
                               ),
-                              child: const Icon(
-                                Icons.storefront_rounded,
-                                color: AppColors.primary,
+                              child: Icon(
+                                FLucideIcons.store,
+                                color: isLight ? AppColors.primary : AppColors.primaryDark,
                                 size: 20,
                               ),
                             ),
@@ -330,7 +332,7 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
                               style: railLabelStyle?.copyWith(
                                 fontWeight: FontWeight.w800,
                                 fontSize: 16,
-                                color: AppColors.primary,
+                                color: isLight ? AppColors.primary : AppColors.primaryDark,
                               ),
                             ),
                           ],
@@ -339,12 +341,14 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
                           ? Container(
                               padding: const EdgeInsets.all(6),
                               decoration: BoxDecoration(
-                                color: AppColors.primaryLight,
+                                color: isLight
+                                    ? AppColors.primaryLight
+                                    : AppColors.surfaceMutedDark,
                                 borderRadius: BorderRadius.circular(10),
                               ),
-                              child: const Icon(
-                                Icons.storefront_rounded,
-                                color: AppColors.primary,
+                              child: Icon(
+                                FLucideIcons.store,
+                                color: isLight ? AppColors.primary : AppColors.primaryDark,
                                 size: 20,
                               ),
                             )
@@ -353,13 +357,15 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
                                 Container(
                                   padding: const EdgeInsets.all(8),
                                   decoration: BoxDecoration(
-                                    color: AppColors.primaryLight,
+                                    color: isLight
+                                        ? AppColors.primaryLight
+                                        : AppColors.surfaceMutedDark,
                                     borderRadius: BorderRadius.circular(12),
                                   ),
-                                  child: const Icon(
-                                    Icons.storefront_rounded,
-                                    color: AppColors.primary,
-                                    size: 24,
+                                  child: Icon(
+                                    FLucideIcons.store,
+                                    color: isLight ? AppColors.primary : AppColors.primaryDark,
+                                    size: 22,
                                   ),
                                 ),
                                 const SizedBox(height: 4),
@@ -368,7 +374,7 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
                                   style: railLabelStyle?.copyWith(
                                     fontWeight: FontWeight.w800,
                                     fontSize: 12,
-                                    color: AppColors.primary,
+                                    color: isLight ? AppColors.primary : AppColors.primaryDark,
                                   ),
                                 ),
                               ],
@@ -376,31 +382,48 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
                 ),
                 destinations: [
                   NavigationRailDestination(
-                    icon: const Icon(Icons.point_of_sale_outlined),
-                    selectedIcon: const Icon(Icons.point_of_sale_rounded, color: AppColors.primary),
+                    icon: const Icon(FLucideIcons.calculator, size: 20),
+                    selectedIcon: Icon(
+                      FLucideIcons.calculator,
+                      size: 20,
+                      color: isLight ? AppColors.primary : AppColors.primaryDark,
+                    ),
                     label: Text(tr.navPos, style: railLabelStyle),
                   ),
                   NavigationRailDestination(
-                    icon: const Icon(Icons.inventory_2_outlined),
-                    selectedIcon: const Icon(Icons.inventory_2_rounded, color: AppColors.primary),
+                    icon: const Icon(FLucideIcons.package, size: 20),
+                    selectedIcon: Icon(
+                      FLucideIcons.package,
+                      size: 20,
+                      color: isLight ? AppColors.primary : AppColors.primaryDark,
+                    ),
                     label: Text(tr.navInventory, style: railLabelStyle),
                   ),
                   NavigationRailDestination(
-                    icon: const Icon(Icons.menu_book_outlined),
-                    selectedIcon: const Icon(Icons.menu_book_rounded, color: AppColors.primary),
+                    icon: const Icon(FLucideIcons.bookOpen, size: 20),
+                    selectedIcon: Icon(
+                      FLucideIcons.bookOpen,
+                      size: 20,
+                      color: isLight ? AppColors.primary : AppColors.primaryDark,
+                    ),
                     label: Text(tr.navDebts, style: railLabelStyle),
                   ),
                   NavigationRailDestination(
-                    icon: const Icon(Icons.account_balance_wallet_outlined),
-                    selectedIcon: const Icon(
-                      Icons.account_balance_wallet_rounded,
-                      color: AppColors.primary,
+                    icon: const Icon(FLucideIcons.wallet, size: 20),
+                    selectedIcon: Icon(
+                      FLucideIcons.wallet,
+                      size: 20,
+                      color: isLight ? AppColors.primary : AppColors.primaryDark,
                     ),
                     label: Text(tr.navGcash, style: railLabelStyle),
                   ),
                   NavigationRailDestination(
-                    icon: const Icon(Icons.settings_outlined),
-                    selectedIcon: const Icon(Icons.settings_rounded, color: AppColors.primary),
+                    icon: const Icon(FLucideIcons.settings, size: 20),
+                    selectedIcon: Icon(
+                      FLucideIcons.settings,
+                      size: 20,
+                      color: isLight ? AppColors.primary : AppColors.primaryDark,
+                    ),
                     label: Text(tr.navSettings, style: railLabelStyle),
                   ),
                 ],
@@ -443,19 +466,12 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
                         ),
                         children: [
                           FBottomNavigationBarItem(
-                            icon: Icon(
-                              _currentIndex == 0
-                                  ? Icons.point_of_sale_rounded
-                                  : Icons.point_of_sale_outlined,
-                              size: 21,
-                            ),
+                            icon: const Icon(FLucideIcons.calculator, size: 20),
                             label: Text(tr.navPos),
                           ),
                           FBottomNavigationBarItem(
                             icon: _NavBadgeIcon(
-                              icon: _currentIndex == 1
-                                  ? Icons.inventory_2_rounded
-                                  : Icons.inventory_2_outlined,
+                              icon: FLucideIcons.package,
                               showDot: hasLowStock,
                               dotColor: AppColors.warning,
                             ),
@@ -463,28 +479,19 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
                           ),
                           FBottomNavigationBarItem(
                             icon: _NavBadgeIcon(
-                              icon: _currentIndex == 2
-                                  ? Icons.menu_book_rounded
-                                  : Icons.menu_book_outlined,
+                              icon: FLucideIcons.bookOpen,
                               showDot: hasOverdueDebt,
                               dotColor: AppColors.alert,
                             ),
                             label: Text(tr.navDebts),
                           ),
                           FBottomNavigationBarItem(
-                            icon: Icon(
-                              _currentIndex == 3
-                                  ? Icons.account_balance_wallet_rounded
-                                  : Icons.account_balance_wallet_outlined,
-                              size: 21,
-                            ),
+                            icon: const Icon(FLucideIcons.wallet, size: 20),
                             label: Text(tr.navGcash),
                           ),
                           FBottomNavigationBarItem(
                             icon: _NavBadgeIcon(
-                              icon: _currentIndex == 4
-                                  ? Icons.settings_rounded
-                                  : Icons.settings_outlined,
+                              icon: FLucideIcons.settings,
                               showDot: hasPendingSync,
                               dotColor: AppColors.warning,
                             ),

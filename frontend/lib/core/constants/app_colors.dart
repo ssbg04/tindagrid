@@ -5,21 +5,21 @@ import 'package:flutter/material.dart';
 class AppColors {
   AppColors._();
 
-  // Primary Tinda Navy (Brand CTA, Active Navigation, Focus Rings)
+  // Primary Tinda Navy (Light) / Neutral Carbon Off-White (Dark — Vercel/Shadcn)
   static const Color primary = Color(0xFF123C7C);
-  static const Color primaryDark = Color(0xFF3B82F6);
+  static const Color primaryDark = Color(0xFFFAFAFA);
   static const Color primaryLight = Color(0xFFE0ECFF);
   static const Color primarySubtle = Color(0xFFF0F5FF);
   static const Color brandNavy = Color(0xFF123C7C);
 
   // Success Emerald (Cash In, Profit, Paid, Safe Stock)
   static const Color success = Color(0xFF059669);
-  static const Color successDark = Color(0xFF10B981);
+  static const Color successDark = Color(0xFF34D399);
   static const Color successLight = Color(0xFFD1FAE5);
 
-  // GCash Blue (E-Wallet, Digital Payments, Floats, OCR)
+  // E-Wallet Accent (Restrained Slate Blue in Dark)
   static const Color gcash = Color(0xFF007DFE);
-  static const Color gcashDark = Color(0xFF38BDF8);
+  static const Color gcashDark = Color(0xFF60A5FA);
   static const Color gcashLight = Color(0xFFE0F2FE);
 
   // Utang Coral / Red (Receivables, Supplier Payables, Low Stock Alert)
@@ -43,16 +43,16 @@ class AppColors {
   static const Color frostSolidLight = Color(0xF5FFFFFF);
   static const Color frostBorderLight = Color(0xCCE2E8F2);
 
-  // Dark Mode Surfaces & Text (OLED Battery-Saver Deep Navy Obsidian)
-  static const Color backgroundDark = Color(0xFF04070D);
-  static const Color surfaceDark = Color(0xFF0E1525);
-  static const Color surfaceMutedDark = Color(0xFF162036);
-  static const Color borderDark = Color(0x1AFFFFFF);
-  static const Color textPrimaryDark = Color(0xFFF8FAFC);
-  static const Color textSecondaryDark = Color(0xFF94A3B8);
-  static const Color frostDark = Color(0xBF0E1525);
-  static const Color frostSolidDark = Color(0xF50E1525);
-  static const Color frostBorderDark = Color(0x24FFFFFF);
+  // Dark Mode Surfaces & Text (True Neutral Carbon / Zinc — Zero Blue Tint)
+  static const Color backgroundDark = Color(0xFF09090B);
+  static const Color surfaceDark = Color(0xFF111113);
+  static const Color surfaceMutedDark = Color(0xFF18181B);
+  static const Color borderDark = Color(0xFF27272A);
+  static const Color textPrimaryDark = Color(0xFFFAFAFA);
+  static const Color textSecondaryDark = Color(0xFFA1A1AA);
+  static const Color frostDark = Color(0xD9111113);
+  static const Color frostSolidDark = Color(0xF5111113);
+  static const Color frostBorderDark = Color(0xFF27272A);
 
   // Zero-Shadow Tokens (Eliminates multi-pass GPU blur shadows on scrolling cards)
   static const List<BoxShadow> softShadowLight = [];

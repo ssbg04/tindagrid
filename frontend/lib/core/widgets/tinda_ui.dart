@@ -172,6 +172,91 @@ class TindaPaginationBar extends StatelessWidget {
   }
 }
 
+/// Toast severity for [showTindaToast].
+enum TindaToastType { info, success, warning, error }
+
+/// Standard auto-dismiss duration for all TindaGrid toasts.
+const Duration kTindaToastDuration = Duration(seconds: 3);
+
+/// Single unified floating toast: clears any existing toast, enforces high-contrast
+/// colors in both light and dark themes, and reliably auto-dismisses after [duration].
+void showTindaToast(
+  BuildContext context,
+  String message, {
+  TindaToastType type = TindaToastType.info,
+  String? actionLabel,
+  VoidCallback? onAction,
+  Duration duration = kTindaToastDuration,
+}) {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  if (messenger == null) return;
+
+  final isLight = Theme.of(context).brightness == Brightness.light;
+  final (Color bg, IconData icon) = switch (type) {
+    TindaToastType.success => (const Color(0xFF065F46), Icons.check_circle_outline_rounded),
+    TindaToastType.warning => (const Color(0xFF92400E), Icons.info_outline_rounded),
+    TindaToastType.error => (const Color(0xFF991B1B), Icons.error_outline_rounded),
+    TindaToastType.info => (
+        isLight ? const Color(0xFF18181B) : const Color(0xFF27272A),
+        Icons.notifications_none_rounded,
+      ),
+  };
+
+  messenger
+    ..hideCurrentSnackBar()
+    ..clearSnackBars();
+
+  final controller = messenger.showSnackBar(
+    SnackBar(
+      behavior: SnackBarBehavior.floating,
+      elevation: 0,
+      backgroundColor: bg,
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: Colors.white.withValues(alpha: 0.12),
+          width: 0.8,
+        ),
+      ),
+      duration: duration,
+      content: Row(
+        children: [
+          Icon(icon, color: Colors.white, size: 18),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: AppTheme.body(
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
+      ),
+      action: actionLabel != null && onAction != null
+          ? SnackBarAction(
+              label: actionLabel,
+              textColor: const Color(0xFF93C5FD),
+              onPressed: onAction,
+            )
+          : null,
+    ),
+  );
+
+  // Guarantee auto-dismiss even when an action button (e.g. Undo) is attached.
+  Future<void>.delayed(duration, () {
+    try {
+      controller.close();
+    } catch (_) {
+      // Already dismissed by user or replaced by a newer toast.
+    }
+  });
+}
+
 /// Adaptive frosted modal: centered Dialog on landscape/desktop, bottom sheet on portrait mobile.
 Future<T?> showTindaAdaptiveModal<T>(
   BuildContext context, {
@@ -237,10 +322,26 @@ Future<T?> showTindaAdaptiveModal<T>(
                 width: 1,
               ),
             ),
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
             child: SafeArea(
               top: false,
-              child: SingleChildScrollView(child: builder(ctx, false)),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 38,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 14),
+                    decoration: BoxDecoration(
+                      color: isLight ? AppColors.borderLight : const Color(0xFF3F3F46),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  Flexible(
+                    child: SingleChildScrollView(child: builder(ctx, false)),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

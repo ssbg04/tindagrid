@@ -35,7 +35,7 @@ class TindaForuiTheme {
     background: AppColors.backgroundDark,
     foreground: AppColors.textPrimaryDark,
     primary: AppColors.primaryDark,
-    primaryForeground: Colors.white,
+    primaryForeground: const Color(0xFF09090B),
     secondary: AppColors.surfaceMutedDark,
     secondaryForeground: AppColors.textPrimaryDark,
     muted: AppColors.surfaceMutedDark,

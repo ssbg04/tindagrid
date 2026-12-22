@@ -135,11 +135,28 @@ Future<T?> showFrostModalBottomSheet<T>({
     isScrollControlled: isScrollControlled,
     backgroundColor: Colors.transparent,
     elevation: 0,
-    builder: (ctx) => FrostSurface(
-      sigma: sigma,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-      child: builder(ctx),
-    ),
+    builder: (ctx) {
+      final isLight = Theme.of(ctx).brightness == Brightness.light;
+      return FrostSurface(
+        sigma: sigma,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 38,
+              height: 4,
+              margin: const EdgeInsets.only(top: 10, bottom: 4),
+              decoration: BoxDecoration(
+                color: isLight ? AppColors.borderLight : const Color(0xFF3F3F46),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            Flexible(child: builder(ctx)),
+          ],
+        ),
+      );
+    },
   );
 }
 

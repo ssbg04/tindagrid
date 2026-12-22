@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forui/forui.dart';
 import '../../core/catalog/catalog_client.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/database/app_database.dart';
@@ -133,20 +134,26 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
     String message, {
     Color? backgroundColor,
     SnackBarAction? action,
-    Duration duration = const Duration(milliseconds: 1400),
+    Duration duration = kTindaToastDuration,
   }) {
     if (!mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.clearSnackBars();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: backgroundColor,
-        action: action,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        duration: duration,
-      ),
+    TindaToastType type = TindaToastType.info;
+    if (backgroundColor == AppColors.success || backgroundColor == Colors.green) {
+      type = TindaToastType.success;
+    } else if (backgroundColor == AppColors.warning || backgroundColor == Colors.orange) {
+      type = TindaToastType.warning;
+    } else if (backgroundColor == AppColors.alert ||
+        backgroundColor == Colors.red ||
+        backgroundColor == Colors.redAccent) {
+      type = TindaToastType.error;
+    }
+    showTindaToast(
+      context,
+      message,
+      type: type,
+      actionLabel: action?.label,
+      onAction: action?.onPressed,
+      duration: duration,
     );
   }
 
@@ -788,9 +795,13 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
           leadingWidth: hasRail ? 0 : 36,
           leading: hasRail
               ? const SizedBox.shrink()
-              : const Padding(
-                  padding: EdgeInsets.only(left: 6),
-                  child: Icon(Icons.storefront_rounded, color: AppColors.primary, size: 22),
+              : Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: Icon(
+                    FLucideIcons.store,
+                    color: isLight ? AppColors.primary : AppColors.primaryDark,
+                    size: 21,
+                  ),
                 ),
           title: Text(
             hasRail ? (tr.isTaglish ? 'Kahera (POS)' : 'Point of Sale') : tr.appName,
@@ -833,7 +844,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.auto_awesome_rounded, color: Colors.purple, size: 14),
+                    const Icon(FLucideIcons.sparkles, color: Colors.purple, size: 14),
                     if (screenWidth >= 440) ...[
                       const SizedBox(width: 4),
                       Text(
@@ -905,7 +916,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                         style: AppTheme.heading(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
-                          color: AppColors.primary,
+                          color: isLight ? AppColors.primary : AppColors.primaryDark,
                         ),
                       ),
                     ],
@@ -966,9 +977,9 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                       ? (tr.isTaglish ? 'Ipakita ang tubo' : 'Show profit')
                       : (tr.isTaglish ? 'Itago ang tubo' : 'Hide profit'),
                   icon: Icon(
-                    _hideProfit ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                    size: 18,
-                    color: Colors.grey.shade600,
+                    _hideProfit ? FLucideIcons.eyeOff : FLucideIcons.eye,
+                    size: 17,
+                    color: isLight ? Colors.grey.shade600 : AppColors.textSecondaryDark,
                   ),
                   onPressed: () => setState(() => _hideProfit = !_hideProfit),
                 ),
@@ -1191,7 +1202,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                         child: Text(
                           '₱ ${_totalPrice.toStringAsFixed(2)}',
                           style: AppTheme.heading(
-                            color: AppColors.primary,
+                            color: isLight ? AppColors.primary : AppColors.primaryDark,
                             fontWeight: FontWeight.w800,
                             fontSize: isShort ? 20 : 24,
                           ),
@@ -1228,6 +1239,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
     final isLight = Theme.of(context).brightness == Brightness.light;
     final subTextColor =
         isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
+    final activeAccent = isLight ? AppColors.primary : AppColors.primaryDark;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1258,9 +1270,9 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(
-                          Icons.grid_view_rounded,
+                          FLucideIcons.layoutGrid,
                           size: 14,
-                          color: _catalogTabIndex == 0 ? AppColors.primary : subTextColor,
+                          color: _catalogTabIndex == 0 ? activeAccent : subTextColor,
                         ),
                         const SizedBox(width: 4),
                         Flexible(
@@ -1271,7 +1283,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                             style: AppTheme.heading(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
-                              color: _catalogTabIndex == 0 ? AppColors.primary : subTextColor,
+                              color: _catalogTabIndex == 0 ? activeAccent : subTextColor,
                             ),
                           ),
                         ),
@@ -1297,9 +1309,9 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(
-                          Icons.inventory_2_outlined,
+                          FLucideIcons.package,
                           size: 14,
-                          color: _catalogTabIndex == 1 ? AppColors.primary : subTextColor,
+                          color: _catalogTabIndex == 1 ? activeAccent : subTextColor,
                         ),
                         const SizedBox(width: 4),
                         Flexible(
@@ -1310,7 +1322,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                             style: AppTheme.heading(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
-                              color: _catalogTabIndex == 1 ? AppColors.primary : subTextColor,
+                              color: _catalogTabIndex == 1 ? activeAccent : subTextColor,
                             ),
                           ),
                         ),
@@ -1336,9 +1348,9 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(
-                          Icons.local_fire_department_rounded,
+                          FLucideIcons.flame,
                           size: 14,
-                          color: _catalogTabIndex == 2 ? AppColors.primary : subTextColor,
+                          color: _catalogTabIndex == 2 ? activeAccent : subTextColor,
                         ),
                         const SizedBox(width: 4),
                         Flexible(
@@ -1349,7 +1361,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                             style: AppTheme.heading(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
-                              color: _catalogTabIndex == 2 ? AppColors.primary : subTextColor,
+                              color: _catalogTabIndex == 2 ? activeAccent : subTextColor,
                             ),
                           ),
                         ),
@@ -1452,7 +1464,8 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                         height: 28,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.1),
+                          color: (isLight ? AppColors.primary : AppColors.primaryDark)
+                              .withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
@@ -1460,7 +1473,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                           style: AppTheme.heading(
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
-                            color: AppColors.primary,
+                            color: isLight ? AppColors.primary : AppColors.primaryDark,
                           ),
                         ),
                       ),
@@ -1522,7 +1535,9 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                         style: AppTheme.heading(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w800,
-                          color: isOut ? subTextColor : AppColors.primary,
+                          color: isOut
+                              ? subTextColor
+                              : (isLight ? AppColors.primary : AppColors.primaryDark),
                         ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
                       ),
                     ],
@@ -1609,19 +1624,10 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                   final cat = sortedCategories[idx];
                   final selected = cat == activeCategory;
                   return ChoiceChip(
-                    label: Text(
-                      cat,
-                      style: AppTheme.body(
-                        fontSize: 11.5,
-                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                        color: selected ? Colors.white : null,
-                      ),
-                    ),
+                    label: Text(cat),
                     selected: selected,
-                    selectedColor: AppColors.primary,
                     visualDensity: VisualDensity.compact,
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    side: BorderSide(color: selected ? AppColors.primary : borderColor),
                     onSelected: (_) => setState(() {
                       _catalogCategory = cat;
                       _catalogPage = 0;
@@ -1792,7 +1798,9 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                                 style: AppTheme.heading(
                                   fontSize: 14.5,
                                   fontWeight: FontWeight.w800,
-                                  color: isOut ? subTextColor : AppColors.primary,
+                                  color: isOut
+                                      ? subTextColor
+                                      : (isLight ? AppColors.primary : AppColors.primaryDark),
                                 ),
                               ),
                             ],
@@ -1939,7 +1947,9 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                                   style: AppTheme.heading(
                                     fontSize: 14.5,
                                     fontWeight: FontWeight.w800,
-                                    color: isOut ? subTextColor : AppColors.primary,
+                                    color: isOut
+                                        ? subTextColor
+                                        : (isLight ? AppColors.primary : AppColors.primaryDark),
                                   ),
                                 ),
                               ],
@@ -1976,6 +1986,9 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
 
   Widget _buildSearchBar(AppStrings tr) {
     final hasText = _searchController.text.isNotEmpty;
+    final iconAccent = Theme.of(context).brightness == Brightness.light
+        ? AppColors.primary
+        : AppColors.primaryDark;
 
     return TextField(
       controller: _searchController,
@@ -1984,27 +1997,27 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
         hintText: tr.isTaglish
             ? 'Maghanap, i-scan, o mag-type ng 2-digit PLU (hal. 01)...'
             : 'Search items, scan barcode, or type 2-digit PLU (e.g. 01)...',
-        prefixIcon: const Icon(Icons.search_rounded, size: 22),
+        prefixIcon: const Icon(FLucideIcons.search, size: 19),
         suffixIcon: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (hasText)
               IconButton(
-                icon: const Icon(Icons.clear_rounded, size: 18),
+                icon: const Icon(FLucideIcons.x, size: 17),
                 onPressed: () => _searchController.clear(),
               ),
             IconButton(
-              icon: const Icon(Icons.add_shopping_cart_rounded, color: AppColors.primary, size: 20),
+              icon: Icon(FLucideIcons.shoppingCart, color: iconAccent, size: 19),
               tooltip: tr.isTaglish ? 'Custom na Presyo (+ ₱)' : 'Quick Misc Price (+ ₱)',
               onPressed: () => _showQuickMiscItemDialog(tr),
             ),
             IconButton(
-              icon: const Icon(Icons.qr_code_scanner_rounded, color: AppColors.primary, size: 22),
+              icon: Icon(FLucideIcons.scanBarcode, color: iconAccent, size: 20),
               tooltip: 'Camera / Webcam Scanner',
               onPressed: () => _openScanner(tr),
             ),
             IconButton(
-              icon: const Icon(Icons.phonelink_ring_rounded, color: AppColors.primary, size: 20),
+              icon: Icon(FLucideIcons.smartphone, color: iconAccent, size: 19),
               tooltip: tr.isTaglish ? 'I-pair ang Smartphone' : 'Pair Smartphone Scanner',
               onPressed: () => _openCompanionScanner(tr),
             ),
@@ -2053,12 +2066,18 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
   }
 
   Widget _buildPredictiveSuggestions(AppStrings tr) {
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final accentColor = isLight ? AppColors.primary : AppColors.primaryDark;
+    final subColor = isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+        border: Border.all(
+          color: isLight ? AppColors.primary.withValues(alpha: 0.3) : AppColors.borderDark,
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.05),
@@ -2074,7 +2093,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: Colors.amber.shade100,
+                color: isLight ? Colors.amber.shade100 : AppColors.warning.withValues(alpha: 0.16),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
@@ -2085,7 +2104,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                     child: Text(
                       'PLU ${_searchController.text}: ${_matchedPlu!.name} — ₱${_matchedPlu!.price.toStringAsFixed(2)}',
                       style: AppTheme.heading(
-                        color: Colors.brown.shade900,
+                        color: isLight ? Colors.brown.shade900 : const Color(0xFFFBBF24),
                         fontWeight: FontWeight.w700,
                         fontSize: 13,
                       ),
@@ -2116,7 +2135,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                 style: AppTheme.body(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: Colors.grey.shade600,
+                  color: subColor,
                 ),
               ),
             ),
@@ -2130,14 +2149,14 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                 return ListTile(
                   dense: true,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
-                  leading: const Icon(Icons.inventory_2_rounded, color: AppColors.primary, size: 20),
+                  leading: Icon(FLucideIcons.package, color: accentColor, size: 19),
                   title: Text(
                     p.name,
                     style: AppTheme.body(fontWeight: FontWeight.w600, fontSize: 13),
                   ),
                   subtitle: Text(
                     '${p.category} • Stock: ${p.currentStock.toInt()}',
-                    style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                    style: TextStyle(fontSize: 11, color: subColor),
                   ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -2146,15 +2165,15 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                         '₱${p.sellingPrice.toStringAsFixed(2)}',
                         style: AppTheme.heading(
                           fontWeight: FontWeight.w700,
-                          color: AppColors.primary,
+                          color: accentColor,
                         ),
                       ),
                       const SizedBox(width: 8),
                       IconButton(
-                        icon: const Icon(
-                          Icons.add_circle_outline_rounded,
-                          color: AppColors.primary,
-                          size: 20,
+                        icon: Icon(
+                          FLucideIcons.circlePlus,
+                          color: accentColor,
+                          size: 19,
                         ),
                         onPressed: () {
                           final added = _addTingiItem(
@@ -2470,10 +2489,12 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                                 AnimatedRotation(
                                   turns: _isMobileCartExpanded ? 0.5 : 0.0,
                                   duration: const Duration(milliseconds: 200),
-                                  child: const Icon(
+                                  child: Icon(
                                     Icons.keyboard_arrow_up_rounded,
                                     size: 16,
-                                    color: AppColors.primary,
+                                    color: Theme.of(context).brightness == Brightness.light
+                                        ? AppColors.primary
+                                        : AppColors.primaryDark,
                                   ),
                                 ),
                               ],
@@ -2483,7 +2504,9 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                               style: AppTheme.heading(
                                 fontSize: 21,
                                 fontWeight: FontWeight.w800,
-                                color: AppColors.primary,
+                                color: Theme.of(context).brightness == Brightness.light
+                                    ? AppColors.primary
+                                    : AppColors.primaryDark,
                               ),
                             ),
                           ],

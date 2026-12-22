@@ -89,7 +89,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
         ),
         bottom: TabBar(
           controller: _tabController,
-          indicatorColor: AppColors.primary,
+          indicatorColor: isLight ? AppColors.primary : AppColors.primaryDark,
           labelColor: isLight ? AppColors.primary : Colors.white,
           unselectedLabelColor: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
           tabs: [
@@ -100,7 +100,10 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
         actions: [
           IconButton(
             tooltip: tr.recordNewDebt,
-            icon: const Icon(Icons.person_add_alt_1_rounded, color: AppColors.primary),
+            icon: Icon(
+              Icons.person_add_alt_1_rounded,
+              color: isLight ? AppColors.primary : AppColors.primaryDark,
+            ),
             onPressed: () {
               if (_tabController.index == 0) {
                 _showAddCustomerDebtModal(context, db, tr);

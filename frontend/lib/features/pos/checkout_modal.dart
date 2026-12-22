@@ -55,8 +55,10 @@ Future<void> showPosCheckoutModal({
               : (paymentMethod == 'UTANG' ? customerName.isNotEmpty : true);
 
           final accentColor = paymentMethod == 'GCASH'
-              ? const Color(0xFF007DFE)
-              : (paymentMethod == 'UTANG' ? Colors.deepOrange : AppColors.primary);
+              ? (isLight ? const Color(0xFF007DFE) : AppColors.gcashDark)
+              : (paymentMethod == 'UTANG'
+                  ? (isLight ? Colors.deepOrange : const Color(0xFFFB923C))
+                  : (isLight ? AppColors.primary : AppColors.primaryDark));
 
           return Column(
             mainAxisSize: MainAxisSize.min,
@@ -89,7 +91,7 @@ Future<void> showPosCheckoutModal({
                       label: 'Cash',
                       icon: Icons.payments_rounded,
                       selected: paymentMethod == 'CASH',
-                      activeColor: AppColors.primary,
+                      activeColor: isLight ? AppColors.primary : AppColors.primaryDark,
                       onTap: () => setModalState(() => paymentMethod = 'CASH'),
                     ),
                   ),
@@ -222,14 +224,14 @@ Future<void> showPosCheckoutModal({
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
-                      color: Colors.green.withValues(alpha: 0.1),
+                      color: (isLight ? Colors.green : AppColors.successDark).withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
                       '${tr.isTaglish ? 'Tubo' : 'Profit'}: ₱${netProfit.toStringAsFixed(2)}',
                       style: AppTheme.heading(
                         fontWeight: FontWeight.w700,
-                        color: Colors.green.shade800,
+                        color: isLight ? Colors.green.shade800 : AppColors.successDark,
                         fontSize: 13,
                       ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
                     ),
@@ -324,13 +326,21 @@ Future<void> showPosCheckoutModal({
                             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                             decoration: BoxDecoration(
                               color: sukli >= 0
-                                  ? AppColors.primaryLight.withAlpha(200)
-                                  : AppColors.alertLight.withAlpha(200),
+                                  ? (isLight
+                                      ? AppColors.primaryLight.withAlpha(200)
+                                      : AppColors.surfaceMutedDark)
+                                  : (isLight
+                                      ? AppColors.alertLight.withAlpha(200)
+                                      : AppColors.alertDark.withValues(alpha: 0.14)),
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
                                 color: sukli >= 0
-                                    ? AppColors.primary.withAlpha(120)
-                                    : AppColors.alert.withAlpha(120),
+                                    ? (isLight
+                                        ? AppColors.primary.withAlpha(120)
+                                        : AppColors.borderDark)
+                                    : (isLight
+                                        ? AppColors.alert.withAlpha(120)
+                                        : AppColors.alertDark.withValues(alpha: 0.45)),
                                 width: 1.0,
                               ),
                             ),
@@ -341,7 +351,9 @@ Future<void> showPosCheckoutModal({
                                   style: AppTheme.body(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w700,
-                                    color: sukli >= 0 ? AppColors.primary : AppColors.alert,
+                                    color: sukli >= 0
+                                        ? (isLight ? AppColors.primary : AppColors.textSecondaryDark)
+                                        : (isLight ? AppColors.alert : AppColors.alertDark),
                                   ),
                                 ),
                                 const SizedBox(height: 4),
@@ -350,7 +362,9 @@ Future<void> showPosCheckoutModal({
                                   style: AppTheme.heading(
                                     fontSize: 34,
                                     fontWeight: FontWeight.w800,
-                                    color: sukli >= 0 ? AppColors.primary : AppColors.alert,
+                                    color: sukli >= 0
+                                        ? (isLight ? AppColors.primary : AppColors.successDark)
+                                        : (isLight ? AppColors.alert : AppColors.alertDark),
                                   ),
                                 ),
                               ],
@@ -406,7 +420,9 @@ Future<void> showPosCheckoutModal({
                                       : 'Customer pays via $ewalletProvider QR. Exactly ₱${netTotal.toStringAsFixed(2)} arrives in e-wallet.',
                                   style: AppTheme.body(
                                     fontSize: 12,
-                                    color: Colors.grey.shade700,
+                                    color: isLight
+                                        ? Colors.grey.shade700
+                                        : AppColors.textSecondaryDark,
                                   ),
                                 ),
                                 const SizedBox(height: 12),
@@ -555,7 +571,9 @@ Future<void> showPosCheckoutModal({
                           style: ElevatedButton.styleFrom(
                             minimumSize: const Size.fromHeight(50),
                             backgroundColor: accentColor,
-                            foregroundColor: Colors.white,
+                            foregroundColor: accentColor.computeLuminance() > 0.5
+                                ? const Color(0xFF09090B)
+                                : Colors.white,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                             ),
@@ -633,20 +651,16 @@ Future<void> showPosCheckoutModal({
 
                                   if (context.mounted) {
                                     Navigator.pop(ctx);
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          paymentMethod == 'UTANG'
-                                              ? (tr.isTaglish
-                                                  ? 'Nailista sa utang ni $customerName (₱${netTotal.toStringAsFixed(2)}).'
-                                                  : 'Charged ₱${netTotal.toStringAsFixed(2)} to $customerName.')
-                                              : (tr.isTaglish
-                                                  ? 'Benta naitala! Ligtas sa lokal database (${paymentMethod == 'GCASH' ? ewalletProvider : paymentMethod}).'
-                                                  : 'Sale recorded! Saved to local database (${paymentMethod == 'GCASH' ? ewalletProvider : paymentMethod}).'),
-                                        ),
-                                        backgroundColor: accentColor,
-                                        duration: const Duration(seconds: 3),
-                                      ),
+                                    showTindaToast(
+                                      context,
+                                      paymentMethod == 'UTANG'
+                                          ? (tr.isTaglish
+                                              ? 'Nailista sa utang ni $customerName (₱${netTotal.toStringAsFixed(2)}).'
+                                              : 'Charged ₱${netTotal.toStringAsFixed(2)} to $customerName.')
+                                          : (tr.isTaglish
+                                              ? 'Benta naitala! Ligtas sa lokal database (${paymentMethod == 'GCASH' ? ewalletProvider : paymentMethod}).'
+                                              : 'Sale recorded! Saved to local database (${paymentMethod == 'GCASH' ? ewalletProvider : paymentMethod}).'),
+                                      type: TindaToastType.success,
                                     );
                                   }
                                 },
@@ -681,13 +695,21 @@ class _PaymentModeTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final activeFg = activeColor.computeLuminance() > 0.5
+        ? const Color(0xFF09090B)
+        : Colors.white;
+    final inactiveFg = isLight ? Colors.grey.shade700 : AppColors.textSecondaryDark;
+
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
         decoration: BoxDecoration(
-          color: selected ? activeColor : Colors.grey.withValues(alpha: 0.12),
+          color: selected
+              ? activeColor
+              : (isLight ? Colors.grey.withValues(alpha: 0.12) : AppColors.surfaceMutedDark),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
@@ -695,7 +717,7 @@ class _PaymentModeTab extends StatelessWidget {
           children: [
             Icon(
               icon,
-              color: selected ? Colors.white : Colors.grey.shade700,
+              color: selected ? activeFg : inactiveFg,
               size: 16,
             ),
             const SizedBox(width: 6),
@@ -706,7 +728,7 @@ class _PaymentModeTab extends StatelessWidget {
                 style: AppTheme.heading(
                   fontWeight: FontWeight.w700,
                   fontSize: 13,
-                  color: selected ? Colors.white : Colors.grey.shade700,
+                  color: selected ? activeFg : inactiveFg,
                 ),
               ),
             ),
@@ -727,16 +749,9 @@ Widget _buildQuickBillChip(
   return ChoiceChip(
     elevation: 0,
     pressElevation: 0,
-    label: Text(
-      label,
-      style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 13),
-    ),
+    label: Text(label),
     selected: isSelected,
-    selectedColor: AppColors.primary,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-    labelStyle: TextStyle(
-      color: isSelected ? Colors.white : AppColors.textPrimaryLight,
-    ),
     onSelected: (_) => onSelected(value),
   );
 }

@@ -148,6 +148,9 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
   Widget build(BuildContext context) {
     final tr = widget.isTaglish;
     final db = ref.watch(databaseProvider);
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final accentColor = isLight ? AppColors.primary : AppColors.primaryDark;
+    final subColor = isLight ? Colors.grey.shade700 : AppColors.textSecondaryDark;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -187,7 +190,7 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
                     Icon(
                       _isEditMode ? Icons.check_rounded : Icons.edit_outlined,
                       size: 13,
-                      color: _isEditMode ? AppColors.warning : Colors.grey.shade700,
+                      color: _isEditMode ? AppColors.warning : subColor,
                     ),
                     const SizedBox(width: 3),
                     Text(
@@ -195,7 +198,7 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
                       style: AppTheme.heading(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: _isEditMode ? AppColors.warning : Colors.grey.shade700,
+                        color: _isEditMode ? AppColors.warning : subColor,
                       ),
                     ),
                   ],
@@ -224,7 +227,7 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: isSelected ? AppColors.primary : Colors.transparent,
+                        color: isSelected ? accentColor : Colors.transparent,
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Text(
@@ -232,7 +235,9 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
                         style: AppTheme.heading(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
-                          color: isSelected ? Colors.white : Colors.grey.shade700,
+                          color: isSelected
+                              ? (isLight ? Colors.white : const Color(0xFF09090B))
+                              : subColor,
                         ),
                       ),
                     ),
@@ -311,10 +316,10 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
                 if (index == displayItems.length) {
                   return Container(
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.05),
+                      color: accentColor.withValues(alpha: 0.06),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: AppColors.primary.withValues(alpha: 0.3),
+                        color: accentColor.withValues(alpha: 0.3),
                         style: BorderStyle.solid,
                       ),
                     ),
@@ -328,7 +333,7 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
                           children: [
                             Icon(
                               Icons.add_circle_outline_rounded,
-                              color: AppColors.primary,
+                              color: accentColor,
                               size: isShortLandscape ? 24 : 28,
                             ),
                             SizedBox(height: isShortLandscape ? 4 : 6),
@@ -337,7 +342,7 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
                               style: AppTheme.heading(
                                 fontSize: isShortLandscape ? 11 : 12,
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.primary,
+                                color: accentColor,
                               ),
                             ),
                           ],
@@ -411,7 +416,7 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
                                   Text(
                                     '₱ ${item.price.toStringAsFixed(item.price % 1 == 0 ? 0 : 2)}',
                                     style: AppTheme.heading(
-                                      color: AppColors.primary,
+                                      color: accentColor,
                                       fontWeight: FontWeight.w800,
                                       fontSize: isShortLandscape ? 12 : 13,
                                     ),

@@ -119,6 +119,9 @@ class _CompanionScannerDialogState extends State<CompanionScannerDialog> {
   }
 
   Widget _buildControlsColumn(bool tr, Color subTextColor) {
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final accentColor = isLight ? AppColors.primary : AppColors.primaryDark;
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -128,21 +131,27 @@ class _CompanionScannerDialogState extends State<CompanionScannerDialog> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
               decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.08),
+                color: isLight
+                    ? AppColors.primary.withValues(alpha: 0.08)
+                    : AppColors.surfaceMutedDark,
                 borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+                border: Border.all(
+                  color: isLight
+                      ? AppColors.primary.withValues(alpha: 0.25)
+                      : AppColors.borderDark,
+                ),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.key_rounded, size: 15, color: AppColors.primary),
+                  Icon(Icons.key_rounded, size: 15, color: accentColor),
                   const SizedBox(width: 6),
                   Text(
                     'Code: ${_session!.pairingCode}',
                     style: AppTheme.heading(
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
-                      color: AppColors.primary,
+                      color: accentColor,
                       letterSpacing: 1.0,
                     ),
                   ),
@@ -293,10 +302,12 @@ class _CompanionScannerDialogState extends State<CompanionScannerDialog> {
           borderRadius: BorderRadius.circular(22),
           padding: const EdgeInsets.all(18),
           child: _isLoading
-              ? const SizedBox(
+              ? SizedBox(
                   height: 200,
                   child: Center(
-                    child: CircularProgressIndicator(color: AppColors.primary),
+                    child: CircularProgressIndicator(
+                      color: isLight ? AppColors.primary : AppColors.primaryDark,
+                    ),
                   ),
                 )
               : SingleChildScrollView(
@@ -310,12 +321,14 @@ class _CompanionScannerDialogState extends State<CompanionScannerDialog> {
                           Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.12),
+                              color: isLight
+                                  ? AppColors.primary.withValues(alpha: 0.12)
+                                  : AppColors.surfaceMutedDark,
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.phonelink_ring_rounded,
-                              color: AppColors.primary,
+                              color: isLight ? AppColors.primary : AppColors.primaryDark,
                               size: 22,
                             ),
                           ),

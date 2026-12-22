@@ -87,6 +87,8 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
     final state = ref.watch(storefrontProvider);
     final tr = ref.watch(stringsProvider);
     final isLight = Theme.of(context).brightness == Brightness.light;
+    final accentColor = isLight ? AppColors.primary : AppColors.primaryDark;
+    final liveColor = isLight ? AppColors.success : AppColors.successDark;
     final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
 
     return FCard(
@@ -99,7 +101,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
             // Header Row: Icon + Title + Live/Draft Badge
             Row(
               children: [
-                const Icon(Icons.storefront_rounded, color: AppColors.primary, size: 20),
+                Icon(Icons.storefront_rounded, color: accentColor, size: 20),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -111,11 +113,11 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: state.isPublic
-                      ? AppColors.primaryLight.withValues(alpha: 0.3)
+                      ? liveColor.withValues(alpha: 0.16)
                       : Colors.grey.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: state.isPublic ? AppColors.primary : Colors.grey,
+                    color: state.isPublic ? liveColor : Colors.grey,
                     width: 0.8,
                   ),
                 ),
@@ -124,7 +126,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                   children: [
                     CircleAvatar(
                       radius: 4,
-                      backgroundColor: state.isPublic ? AppColors.primary : Colors.grey,
+                      backgroundColor: state.isPublic ? liveColor : Colors.grey,
                     ),
                     const SizedBox(width: 6),
                     Text(
@@ -134,7 +136,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                       style: AppTheme.body(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: state.isPublic ? AppColors.primary : Colors.grey.shade700,
+                        color: state.isPublic ? liveColor : Colors.grey.shade500,
                       ),
                     ),
                   ],
@@ -328,14 +330,14 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                           },
                           child: Row(
                             children: [
-                              const Icon(Icons.qr_code_2_rounded, size: 15, color: AppColors.primary),
+                              Icon(Icons.qr_code_2_rounded, size: 15, color: accentColor),
                               const SizedBox(width: 3),
                               Text(
                                 'QR',
                                 style: AppTheme.body(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
-                                  color: AppColors.primary,
+                                  color: accentColor,
                                 ),
                               ),
                             ],
@@ -357,14 +359,14 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                           },
                           child: Row(
                             children: [
-                              const Icon(Icons.copy_rounded, size: 14, color: AppColors.primary),
+                              Icon(Icons.copy_rounded, size: 14, color: accentColor),
                               const SizedBox(width: 4),
                               Text(
                                 tr.isTaglish ? 'Kopyahin' : 'Copy',
                                 style: AppTheme.body(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
-                                  color: AppColors.primary,
+                                  color: accentColor,
                                 ),
                               ),
                             ],
@@ -380,7 +382,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                   style: AppTheme.mono(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.primary,
+                    color: accentColor,
                   ),
                 ),
               ],
@@ -404,7 +406,6 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                 style: AppTheme.body(fontSize: 11),
               ),
               value: state.isPublic,
-              activeThumbColor: AppColors.primary,
               onChanged: (val) {
                 ref.read(storefrontProvider.notifier).setPublicVisibility(val);
               },
@@ -753,30 +754,45 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (ctx) => SafeArea(
-        child: Wrap(
-          children: [
-            ListTile(
-              leading: const Icon(Icons.camera_alt_rounded, color: AppColors.primary),
-              title: const Text('Kumuha gamit ang Camera'),
-              onTap: () {
-                Navigator.pop(ctx);
-                ref.read(storefrontProvider.notifier).uploadPhoto(source: ImageSource.camera);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_rounded, color: AppColors.primary),
-              title: const Text('Pumili sa Gallery'),
-              onTap: () {
-                Navigator.pop(ctx);
-                ref.read(storefrontProvider.notifier).uploadPhoto(source: ImageSource.gallery);
-              },
-            ),
-          ],
-        ),
-      ),
+      builder: (ctx) {
+        final isLight = Theme.of(ctx).brightness == Brightness.light;
+        final accent = isLight ? AppColors.primary : AppColors.primaryDark;
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 38,
+                height: 4,
+                margin: const EdgeInsets.only(top: 10, bottom: 6),
+                decoration: BoxDecoration(
+                  color: isLight ? AppColors.borderLight : const Color(0xFF3F3F46),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              ListTile(
+                leading: Icon(Icons.camera_alt_rounded, color: accent),
+                title: const Text('Kumuha gamit ang Camera'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  ref.read(storefrontProvider.notifier).uploadPhoto(source: ImageSource.camera);
+                },
+              ),
+              ListTile(
+                leading: Icon(Icons.photo_library_rounded, color: accent),
+                title: const Text('Pumili sa Gallery'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  ref.read(storefrontProvider.notifier).uploadPhoto(source: ImageSource.gallery);
+                },
+              ),
+              const SizedBox(height: 6),
+            ],
+          ),
+        );
+      },
     );
   }
 

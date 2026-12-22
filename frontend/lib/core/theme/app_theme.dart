@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_colors.dart';
 
 class AppTheme {
@@ -7,28 +6,23 @@ class AppTheme {
 
   static ThemeData? _cachedLightTheme;
   static ThemeData? _cachedDarkTheme;
-  static String? _cachedHeadingFont;
-  static String? _cachedBodyFont;
-  static String? _cachedMonoFont;
 
   static const List<FontFeature> _tabularNums = [FontFeature.tabularFigures()];
+  static const List<String> _monoFallback = ['Roboto Mono', 'SF Mono', 'Consolas', 'monospace'];
 
   static ThemeData get lightTheme => _cachedLightTheme ??= _buildLightTheme();
   static ThemeData get darkTheme => _cachedDarkTheme ??= _buildDarkTheme();
 
-  /// Cached Outfit heading font family (zero per-frame GoogleFonts lookups).
-  static String? get headingFont =>
-      _cachedHeadingFont ??= GoogleFonts.outfit().fontFamily;
+  /// Native platform system UI font (Roboto / SF Pro / Segoe UI — 0 KB, 0ms startup).
+  static String? get headingFont => null;
 
-  /// Cached Inter body font family (zero per-frame GoogleFonts lookups).
-  static String? get bodyFont =>
-      _cachedBodyFont ??= GoogleFonts.inter().fontFamily;
+  /// Native platform system UI font (Roboto / SF Pro / Segoe UI — 0 KB, 0ms startup).
+  static String? get bodyFont => null;
 
-  /// Cached JetBrains Mono font family (unifies all monospace usage, saves RAM).
-  static String? get monoFont =>
-      _cachedMonoFont ??= GoogleFonts.jetBrainsMono().fontFamily;
+  /// Native platform monospace font family.
+  static String get monoFont => 'monospace';
 
-  /// Lightweight cached heading TextStyle (replaces per-frame GoogleFonts.outfit).
+  /// Lightweight system heading TextStyle with tabular numerals.
   static TextStyle heading({
     double? fontSize,
     FontWeight? fontWeight,
@@ -39,7 +33,6 @@ class AppTheme {
     TextDecoration? decoration,
   }) =>
       TextStyle(
-        fontFamily: headingFont,
         fontSize: fontSize,
         fontWeight: fontWeight,
         color: color,
@@ -50,7 +43,7 @@ class AppTheme {
         fontFeatures: _tabularNums,
       );
 
-  /// Lightweight cached body TextStyle (replaces per-frame GoogleFonts.inter).
+  /// Lightweight system body TextStyle with tabular numerals.
   static TextStyle body({
     double? fontSize,
     FontWeight? fontWeight,
@@ -61,7 +54,6 @@ class AppTheme {
     TextDecoration? decoration,
   }) =>
       TextStyle(
-        fontFamily: bodyFont,
         fontSize: fontSize,
         fontWeight: fontWeight,
         color: color,
@@ -72,7 +64,7 @@ class AppTheme {
         fontFeatures: _tabularNums,
       );
 
-  /// Lightweight cached monospace TextStyle (replaces firaCode/sourceCodePro/jetBrainsMono).
+  /// Lightweight native monospace TextStyle.
   static TextStyle mono({
     double? fontSize,
     FontWeight? fontWeight,
@@ -82,6 +74,7 @@ class AppTheme {
   }) =>
       TextStyle(
         fontFamily: monoFont,
+        fontFamilyFallback: _monoFallback,
         fontSize: fontSize,
         fontWeight: fontWeight,
         color: color,
@@ -92,55 +85,55 @@ class AppTheme {
 
   static ThemeData _buildLightTheme() {
     final baseTextTheme = Typography.material2021().black;
-    final textTheme = GoogleFonts.interTextTheme(baseTextTheme).copyWith(
-      displayLarge: GoogleFonts.outfit(
+    final textTheme = baseTextTheme.copyWith(
+      displayLarge: const TextStyle(
         fontSize: 34,
         fontWeight: FontWeight.w800,
         color: AppColors.textPrimaryLight,
         letterSpacing: -0.6,
         fontFeatures: _tabularNums,
       ),
-      displayMedium: GoogleFonts.outfit(
+      displayMedium: const TextStyle(
         fontSize: 26,
         fontWeight: FontWeight.w700,
         color: AppColors.textPrimaryLight,
         letterSpacing: -0.4,
         fontFeatures: _tabularNums,
       ),
-      titleLarge: GoogleFonts.outfit(
+      titleLarge: const TextStyle(
         fontSize: 20,
         fontWeight: FontWeight.w700,
         color: AppColors.textPrimaryLight,
         letterSpacing: -0.2,
         fontFeatures: _tabularNums,
       ),
-      titleMedium: GoogleFonts.outfit(
+      titleMedium: const TextStyle(
         fontSize: 16,
         fontWeight: FontWeight.w600,
         color: AppColors.textPrimaryLight,
         fontFeatures: _tabularNums,
       ),
-      titleSmall: GoogleFonts.outfit(
+      titleSmall: const TextStyle(
         fontSize: 14,
         fontWeight: FontWeight.w600,
         color: AppColors.textPrimaryLight,
         fontFeatures: _tabularNums,
       ),
-      bodyLarge: GoogleFonts.inter(
+      bodyLarge: const TextStyle(
         fontSize: 15,
         fontWeight: FontWeight.w500,
         color: AppColors.textPrimaryLight,
         height: 1.4,
         fontFeatures: _tabularNums,
       ),
-      bodyMedium: GoogleFonts.inter(
+      bodyMedium: const TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w400,
         color: AppColors.textSecondaryLight,
         height: 1.4,
         fontFeatures: _tabularNums,
       ),
-      labelLarge: GoogleFonts.inter(
+      labelLarge: const TextStyle(
         fontSize: 15,
         fontWeight: FontWeight.w700,
         color: Colors.white,
@@ -187,7 +180,7 @@ class AppTheme {
           elevation: 0,
           minimumSize: const Size(64, 48),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          textStyle: GoogleFonts.outfit(
+          textStyle: const TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w700,
             letterSpacing: 0.1,
@@ -206,7 +199,7 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
-          textStyle: GoogleFonts.inter(
+          textStyle: const TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
           ),
@@ -272,19 +265,48 @@ class AppTheme {
         checkmarkColor: Colors.white,
         side: const BorderSide(color: AppColors.borderLight, width: 1.0),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        labelStyle: WidgetStateTextStyle.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return TextStyle(
-            fontSize: 12,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-            color: selected ? Colors.white : AppColors.textPrimaryLight,
-          );
-        }),
+        labelStyle: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textPrimaryLight,
+        ),
+        secondaryLabelStyle: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
+        ),
       ),
       dividerTheme: const DividerThemeData(
         color: AppColors.borderLight,
         thickness: 1.0,
         space: 1.0,
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return Colors.white;
+          return const Color(0xFF64748B);
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return AppColors.primary;
+          return const Color(0xFFE2E8F0);
+        }),
+        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return Colors.transparent;
+          return const Color(0xFFCBD5E1);
+        }),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        elevation: 0,
+        backgroundColor: const Color(0xFF18181B),
+        contentTextStyle: const TextStyle(
+          color: Color(0xFFFAFAFA),
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+        ),
+        actionTextColor: const Color(0xFF93C5FD),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
       ),
       tooltipTheme: TooltipThemeData(
         waitDuration: const Duration(milliseconds: 450),
@@ -305,55 +327,55 @@ class AppTheme {
 
   static ThemeData _buildDarkTheme() {
     final baseTextTheme = Typography.material2021().white;
-    final textTheme = GoogleFonts.interTextTheme(baseTextTheme).copyWith(
-      displayLarge: GoogleFonts.outfit(
+    final textTheme = baseTextTheme.copyWith(
+      displayLarge: const TextStyle(
         fontSize: 34,
         fontWeight: FontWeight.w800,
         color: AppColors.textPrimaryDark,
         letterSpacing: -0.6,
         fontFeatures: _tabularNums,
       ),
-      displayMedium: GoogleFonts.outfit(
+      displayMedium: const TextStyle(
         fontSize: 26,
         fontWeight: FontWeight.w700,
         color: AppColors.textPrimaryDark,
         letterSpacing: -0.4,
         fontFeatures: _tabularNums,
       ),
-      titleLarge: GoogleFonts.outfit(
+      titleLarge: const TextStyle(
         fontSize: 20,
         fontWeight: FontWeight.w700,
         color: AppColors.textPrimaryDark,
         letterSpacing: -0.2,
         fontFeatures: _tabularNums,
       ),
-      titleMedium: GoogleFonts.outfit(
+      titleMedium: const TextStyle(
         fontSize: 16,
         fontWeight: FontWeight.w600,
         color: AppColors.textPrimaryDark,
         fontFeatures: _tabularNums,
       ),
-      titleSmall: GoogleFonts.outfit(
+      titleSmall: const TextStyle(
         fontSize: 14,
         fontWeight: FontWeight.w600,
         color: AppColors.textPrimaryDark,
         fontFeatures: _tabularNums,
       ),
-      bodyLarge: GoogleFonts.inter(
+      bodyLarge: const TextStyle(
         fontSize: 15,
         fontWeight: FontWeight.w500,
         color: AppColors.textPrimaryDark,
         height: 1.4,
         fontFeatures: _tabularNums,
       ),
-      bodyMedium: GoogleFonts.inter(
+      bodyMedium: const TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w400,
         color: AppColors.textSecondaryDark,
         height: 1.4,
         fontFeatures: _tabularNums,
       ),
-      labelLarge: GoogleFonts.inter(
+      labelLarge: const TextStyle(
         fontSize: 15,
         fontWeight: FontWeight.w700,
         color: Colors.white,
@@ -368,9 +390,9 @@ class AppTheme {
       splashFactory: InkSparkle.splashFactory,
       colorScheme: const ColorScheme.dark(
         primary: AppColors.primaryDark,
-        onPrimary: Colors.white,
+        onPrimary: Color(0xFF09090B),
         secondary: AppColors.gcashDark,
-        onSecondary: Colors.black,
+        onSecondary: Color(0xFF09090B),
         error: AppColors.alertDark,
         surface: AppColors.surfaceDark,
         onSurface: AppColors.textPrimaryDark,
@@ -396,11 +418,11 @@ class AppTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primaryDark,
-          foregroundColor: Colors.white,
+          foregroundColor: const Color(0xFF09090B),
           elevation: 0,
           minimumSize: const Size(64, 48),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          textStyle: GoogleFonts.outfit(
+          textStyle: const TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w700,
             letterSpacing: 0.1,
@@ -419,7 +441,7 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
-          textStyle: GoogleFonts.inter(
+          textStyle: const TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
           ),
@@ -482,22 +504,54 @@ class AppTheme {
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.surfaceDark,
         selectedColor: AppColors.primaryDark,
-        checkmarkColor: Colors.white,
+        checkmarkColor: const Color(0xFF09090B),
         side: const BorderSide(color: AppColors.borderDark, width: 1.0),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        labelStyle: WidgetStateTextStyle.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return TextStyle(
-            fontSize: 12,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-            color: selected ? Colors.white : AppColors.textPrimaryDark,
-          );
-        }),
+        labelStyle: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textPrimaryDark,
+        ),
+        secondaryLabelStyle: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: Color(0xFF09090B),
+        ),
       ),
       dividerTheme: const DividerThemeData(
         color: AppColors.borderDark,
         thickness: 1.0,
         space: 1.0,
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return const Color(0xFF09090B);
+          return AppColors.textSecondaryDark;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return AppColors.successDark;
+          return AppColors.surfaceMutedDark;
+        }),
+        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return Colors.transparent;
+          return AppColors.borderDark;
+        }),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        elevation: 0,
+        backgroundColor: const Color(0xFF27272A),
+        contentTextStyle: const TextStyle(
+          color: Color(0xFFFAFAFA),
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+        ),
+        actionTextColor: const Color(0xFF93C5FD),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: AppColors.borderDark, width: 0.8),
+        ),
+        insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
       ),
       tooltipTheme: TooltipThemeData(
         waitDuration: const Duration(milliseconds: 450),

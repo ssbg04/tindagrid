@@ -367,7 +367,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               children: [
                 Icon(
                   isLight ? Icons.tune_rounded : Icons.dark_mode_outlined,
-                  color: AppColors.primary,
+                  color: isLight ? AppColors.primary : AppColors.primaryDark,
                   size: 20,
                 ),
                 const SizedBox(width: 8),
@@ -424,52 +424,57 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             const SizedBox(height: 14),
             const FDivider(style: .delta(padding: .value(EdgeInsets.zero))),
-            const SizedBox(height: 10),
-            FSwitch(
-              leadingLabel: true,
-              value: reduceBlur,
-              onChange: (val) => ref.read(reduceBlurProvider.notifier).setEnabled(val),
-              label: Text(
-                tr.isTaglish ? 'Bawasan ang Blur (Battery Saver)' : 'Reduce Blur (Battery Saver)',
-                style: AppTheme.body(fontWeight: FontWeight.w600, fontSize: 13),
-              ),
-              description: Text(
-                tr.isTaglish
-                    ? 'Tipid sa baterya at RAM'
-                    : 'Disables frosted glass blur to save battery & RAM',
-                style: AppTheme.body(fontSize: 11, color: subColor),
-              ),
-            ),
-            const SizedBox(height: 10),
-            FSwitch(
-              leadingLabel: true,
-              value: profile.soundEnabled,
-              onChange: (val) => ref.read(storeProfileProvider.notifier).setSoundEnabled(val),
-              label: Text(
-                tr.isTaglish ? 'Tunog ng POS Scanner (Beep)' : 'POS Scanner Beep Sound',
-                style: AppTheme.body(fontWeight: FontWeight.w600, fontSize: 13),
-              ),
-              description: Text(
-                tr.isTaglish
-                    ? 'Tumutunog kapag nag-scan o nag-checkout'
-                    : 'Audio beep on barcode scan and checkout',
-                style: AppTheme.body(fontSize: 11, color: subColor),
-              ),
-            ),
-            const SizedBox(height: 10),
-            FSwitch(
-              leadingLabel: true,
-              value: profile.hapticsEnabled,
-              onChange: (val) => ref.read(storeProfileProvider.notifier).setHapticsEnabled(val),
-              label: Text(
-                tr.isTaglish ? 'Vibration Feedback' : 'Haptic Vibration',
-                style: AppTheme.body(fontWeight: FontWeight.w600, fontSize: 13),
-              ),
-              description: Text(
-                tr.isTaglish
-                    ? 'Bahagyang vibrate sa bawat scan at bayad'
-                    : 'Tactile pulse on scan and transaction confirm',
-                style: AppTheme.body(fontSize: 11, color: subColor),
+            const SizedBox(height: 6),
+            Material(
+              type: MaterialType.transparency,
+              child: Column(
+                children: [
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    value: reduceBlur,
+                    onChanged: (val) => ref.read(reduceBlurProvider.notifier).setEnabled(val),
+                    title: Text(
+                      tr.isTaglish ? 'Bawasan ang Blur (Battery Saver)' : 'Reduce Blur (Battery Saver)',
+                      style: AppTheme.body(fontWeight: FontWeight.w600, fontSize: 13),
+                    ),
+                    subtitle: Text(
+                      tr.isTaglish
+                          ? 'Tipid sa baterya at RAM'
+                          : 'Disables frosted glass blur to save battery & RAM',
+                      style: AppTheme.body(fontSize: 11, color: subColor),
+                    ),
+                  ),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    value: profile.soundEnabled,
+                    onChanged: (val) => ref.read(storeProfileProvider.notifier).setSoundEnabled(val),
+                    title: Text(
+                      tr.isTaglish ? 'Tunog ng POS Scanner (Beep)' : 'POS Scanner Beep Sound',
+                      style: AppTheme.body(fontWeight: FontWeight.w600, fontSize: 13),
+                    ),
+                    subtitle: Text(
+                      tr.isTaglish
+                          ? 'Tumutunog kapag nag-scan o nag-checkout'
+                          : 'Audio beep on barcode scan and checkout',
+                      style: AppTheme.body(fontSize: 11, color: subColor),
+                    ),
+                  ),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    value: profile.hapticsEnabled,
+                    onChanged: (val) => ref.read(storeProfileProvider.notifier).setHapticsEnabled(val),
+                    title: Text(
+                      tr.isTaglish ? 'Vibration Feedback' : 'Haptic Vibration',
+                      style: AppTheme.body(fontWeight: FontWeight.w600, fontSize: 13),
+                    ),
+                    subtitle: Text(
+                      tr.isTaglish
+                          ? 'Bahagyang vibrate sa bawat scan at bayad'
+                          : 'Tactile pulse on scan and transaction confirm',
+                      style: AppTheme.body(fontSize: 11, color: subColor),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -630,44 +635,39 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     onPressed: syncState.isSyncing
                         ? null
                         : () async {
-                            final scaffold = ScaffoldMessenger.of(context);
                             if (!authState.isAuthenticated) {
-                              scaffold.showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    tr.isTaglish
-                                        ? 'Mag-sign in muna gamit ang Google o Email para makapag-sync.'
-                                        : 'Sign in with Google or Email first to sync with cloud.',
-                                  ),
-                                  backgroundColor: Colors.amber.shade800,
-                                ),
+                              showTindaToast(
+                                context,
+                                tr.isTaglish
+                                    ? 'Mag-sign in muna gamit ang Google o Email para makapag-sync.'
+                                    : 'Sign in with Google or Email first to sync with cloud.',
+                                type: TindaToastType.warning,
                               );
                               return;
                             }
                             try {
                               final success = await ref.read(syncProvider.notifier).syncNow();
-                              scaffold.showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    success
-                                        ? (tr.isTaglish
-                                            ? 'Matagumpay na nai-sync sa Neon Cloud!'
-                                            : 'Successfully synced with Neon Cloud!')
-                                        : (tr.isTaglish
-                                            ? 'Naka-offline. Ligtas ang benta sa lokal database.'
-                                            : 'Offline. Sales safely preserved locally.'),
-                                  ),
-                                  backgroundColor:
-                                      success ? AppColors.primary : Colors.amber.shade800,
-                                ),
-                              );
+                              if (context.mounted) {
+                                showTindaToast(
+                                  context,
+                                  success
+                                      ? (tr.isTaglish
+                                          ? 'Matagumpay na nai-sync sa Neon Cloud!'
+                                          : 'Successfully synced with Neon Cloud!')
+                                      : (tr.isTaglish
+                                          ? 'Naka-offline. Ligtas ang benta sa lokal database.'
+                                          : 'Offline. Sales safely preserved locally.'),
+                                  type: success ? TindaToastType.success : TindaToastType.warning,
+                                );
+                              }
                             } catch (e) {
-                              scaffold.showSnackBar(
-                                SnackBar(
-                                  content: Text('Sync Error: $e'),
-                                  backgroundColor: Colors.red.shade700,
-                                ),
-                              );
+                              if (context.mounted) {
+                                showTindaToast(
+                                  context,
+                                  'Sync Error: $e',
+                                  type: TindaToastType.error,
+                                );
+                              }
                             }
                           },
                     icon: syncState.isSyncing
@@ -918,7 +918,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             child: ExpansionTile(
               tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
               childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-              leading: const Icon(Icons.info_outline_rounded, size: 20, color: AppColors.primary),
+              leading: Icon(
+                Icons.info_outline_rounded,
+                size: 20,
+                color: Theme.of(context).brightness == Brightness.light
+                    ? AppColors.primary
+                    : AppColors.primaryDark,
+              ),
               title: Text(
                 '${tr.aboutTindaGrid} • v1.0.0',
                 style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 14),
@@ -1392,16 +1398,26 @@ class _CloudAccountSection extends ConsumerWidget {
       return Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: AppColors.primaryLight.withValues(alpha: 0.22),
+          color: isLight
+              ? AppColors.primaryLight.withValues(alpha: 0.22)
+              : AppColors.surfaceMutedDark,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
+          border: Border.all(
+            color: isLight
+                ? AppColors.primary.withValues(alpha: 0.35)
+                : borderColor,
+          ),
         ),
         child: Row(
           children: [
-            const CircleAvatar(
+            CircleAvatar(
               radius: 18,
-              backgroundColor: AppColors.primary,
-              child: Icon(Icons.verified_user_rounded, color: Colors.white, size: 18),
+              backgroundColor: isLight ? AppColors.primary : AppColors.primaryDark,
+              child: Icon(
+                Icons.verified_user_rounded,
+                color: isLight ? Colors.white : const Color(0xFF09090B),
+                size: 18,
+              ),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -1651,11 +1667,12 @@ class _LocalAiSettingsCard extends ConsumerWidget {
                 ? (llm.isEnabled ? 'Active • $sizeMb' : 'Ready • $sizeMb')
                 : 'Optional';
 
+    final accentColor = isLight ? AppColors.primary : AppColors.primaryDark;
     final statusColor = !llm.isSupported
         ? subTextColor
         : llm.isDownloaded && llm.isEnabled
-            ? AppColors.success
-            : AppColors.primary;
+            ? (isLight ? AppColors.success : AppColors.successDark)
+            : accentColor;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1665,7 +1682,7 @@ class _LocalAiSettingsCard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.memory_rounded, color: AppColors.primary, size: 22),
+              Icon(Icons.memory_rounded, color: accentColor, size: 22),
               const SizedBox(width: 8),
               Expanded(
                 child: Column(
@@ -1785,7 +1802,6 @@ class _LocalAiSettingsCard extends ConsumerWidget {
                 ),
                 Switch.adaptive(
                   value: llm.isEnabled,
-                  activeTrackColor: AppColors.primary,
                   onChanged: (val) => ref.read(localLlmProvider.notifier).setEnabled(val),
                 ),
               ],
