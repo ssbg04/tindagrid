@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 enum AppLanguage {
   taglish,
@@ -106,15 +107,41 @@ class AppStrings {
 }
 
 class LanguageNotifier extends Notifier<AppLanguage> {
+  static const _storage = FlutterSecureStorage();
+  static const _key = 'tg_pref_language';
+
   @override
-  AppLanguage build() => AppLanguage.english;
+  AppLanguage build() {
+    _load();
+    return AppLanguage.english;
+  }
+
+  Future<void> _load() async {
+    try {
+      final raw = await _storage.read(key: _key);
+      if (raw == 'taglish') {
+        state = AppLanguage.taglish;
+      } else if (raw == 'english') {
+        state = AppLanguage.english;
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _persist(AppLanguage language) async {
+    try {
+      await _storage.write(key: _key, value: language.name);
+    } catch (_) {}
+  }
 
   void toggleLanguage() {
-    state = state == AppLanguage.taglish ? AppLanguage.english : AppLanguage.taglish;
+    final next = state == AppLanguage.taglish ? AppLanguage.english : AppLanguage.taglish;
+    state = next;
+    _persist(next);
   }
 
   void setLanguage(AppLanguage language) {
     state = language;
+    _persist(language);
   }
 }
 
