@@ -941,6 +941,25 @@ main {
   border: 1px solid var(--border);
   overflow: hidden;
   z-index: 1;
+  background: var(--surface-muted);
+}
+
+/* Theme-responsive OpenStreetMap dark mode (zero API key) */
+[data-theme="dark"] .map-container .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%) saturate(85%);
+}
+
+[data-theme="dark"] .map-container .leaflet-control-attribution,
+[data-theme="dark"] .map-container .leaflet-bar a {
+  background: #111113;
+  color: #FAFAFA;
+  border-color: #27272A;
+}
+
+[data-theme="dark"] .map-container .leaflet-popup-content-wrapper,
+[data-theme="dark"] .map-container .leaflet-popup-tip {
+  background: #111113;
+  color: #FAFAFA;
 }
 
 /* Footer */
