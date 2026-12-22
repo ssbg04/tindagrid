@@ -1102,12 +1102,8 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   Widget _buildFilterChip(String key, String label) {
     final selected = _activeFilter == key;
     return ChoiceChip(
-      label: Text(
-        label,
-        style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600),
-      ),
+      label: Text(label),
       selected: selected,
-      selectedColor: AppColors.primary.withValues(alpha: 0.18),
       onSelected: (_) => setState(() {
         _activeFilter = key;
         _page = 0;
@@ -1124,47 +1120,50 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     VoidCallback? onTap,
   }) {
     final isLight = Theme.of(context).brightness == Brightness.light;
+    final effectiveColor = (!isLight && color == AppColors.primary)
+        ? AppColors.primaryDark
+        : color;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
       child: Container(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
         decoration: SoftDecorations.card(context, radius: 14),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            CircleAvatar(
-              backgroundColor: color.withAlpha(25),
-              radius: 17,
-              child: Icon(icon, color: color, size: 17),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
+            Row(
+              children: [
+                Icon(icon, color: effectiveColor, size: 15),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTheme.body(
-                      fontSize: 10,
+                      fontSize: 10.5,
                       color: isLight
                           ? AppColors.textSecondaryLight
                           : AppColors.textSecondaryDark,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  Text(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTheme.heading(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: color,
-                    ),
-                  ),
-                ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: AppTheme.heading(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: effectiveColor,
+                ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
               ),
             ),
           ],

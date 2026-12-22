@@ -189,7 +189,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                 value: '₱ ${balance.cashDrawer.toStringAsFixed(2)}',
                                 subtitle: '+₱${balance.totalFeesEarned.toStringAsFixed(2)} Fee Profit',
                                 icon: Icons.payments_outlined,
-                                color: AppColors.primary,
+                                color: isLight ? AppColors.primary : AppColors.primaryDark,
                               ),
                             ),
                           ],
@@ -201,8 +201,15 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                           children: [
                             Expanded(
                               child: FButton(
-                                size: isShort ? .sm : .md,
-                                prefix: const Icon(Icons.arrow_upward_rounded, size: 16),
+                                size: .sm,
+                                style: .delta(
+                                  contentStyle: .delta(
+                                    padding: .value(
+                                      const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                                    ),
+                                  ),
+                                ),
+                                prefix: const Icon(Icons.arrow_upward_rounded, size: 14),
                                 onPress: () => _showTransactionModal(
                                   context,
                                   db,
@@ -217,12 +224,19 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 6),
                             Expanded(
                               child: FButton(
                                 variant: .secondary,
-                                size: isShort ? .sm : .md,
-                                prefix: const Icon(Icons.arrow_downward_rounded, size: 16),
+                                size: .sm,
+                                style: .delta(
+                                  contentStyle: .delta(
+                                    padding: .value(
+                                      const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                                    ),
+                                  ),
+                                ),
+                                prefix: const Icon(Icons.arrow_downward_rounded, size: 14),
                                 onPress: () => _showTransactionModal(
                                   context,
                                   db,
@@ -237,12 +251,19 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 6),
                             Expanded(
                               child: FButton(
                                 variant: .outline,
-                                size: isShort ? .sm : .md,
-                                prefix: const Icon(Icons.sim_card_outlined, size: 16),
+                                size: .sm,
+                                style: .delta(
+                                  contentStyle: .delta(
+                                    padding: .value(
+                                      const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                                    ),
+                                  ),
+                                ),
+                                prefix: const Icon(Icons.sim_card_outlined, size: 14),
                                 onPress: () => _showEloadModal(
                                   context,
                                   db,
@@ -409,10 +430,8 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                         ChoiceChip(
                           label: Text(
                             tr.isTaglish ? 'Ngayon (${todayTxns.length})' : 'Today (${todayTxns.length})',
-                            style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600),
                           ),
                           selected: _ledgerTodayOnly,
-                          selectedColor: AppColors.success.withValues(alpha: 0.18),
                           onSelected: (_) => setState(() {
                             _ledgerTodayOnly = !_ledgerTodayOnly;
                             _ledgerPage = 0;
@@ -485,7 +504,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                   IconData typeIcon = Icons.arrow_upward_rounded;
 
                                   if (isCashOut) {
-                                    typeColor = AppColors.primary;
+                                    typeColor = isLight ? AppColors.primary : AppColors.primaryDark;
                                     typeLabel = 'Cash-Out';
                                     typeIcon = Icons.arrow_downward_rounded;
                                   } else if (isEload) {
@@ -614,7 +633,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                                       style: AppTheme.heading(
                                                         fontSize: 12,
                                                         fontWeight: FontWeight.w700,
-                                                        color: AppColors.primary,
+                                                        color: isLight ? AppColors.primary : AppColors.primaryDark,
                                                       ),
                                                     ),
                                                 ],
@@ -670,9 +689,8 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
 
   Widget _buildLedgerFilterChip(String key, String label) {
     return ChoiceChip(
-      label: Text(label, style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600)),
+      label: Text(label),
       selected: _ledgerTypeFilter == key,
-      selectedColor: AppColors.primary.withValues(alpha: 0.18),
       onSelected: (_) => setState(() {
         _ledgerTypeFilter = key;
         _ledgerPage = 0;
@@ -681,11 +699,9 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
   }
 
   Widget _buildProviderFilterChip(String key, String label) {
-    final activeColor = key == 'ALL' ? AppColors.primary : _providerColor(key);
     return ChoiceChip(
-      label: Text(label, style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600)),
+      label: Text(label),
       selected: _ledgerProviderFilter == key,
-      selectedColor: activeColor.withValues(alpha: 0.18),
       onSelected: (_) => setState(() {
         _ledgerProviderFilter = key;
         _ledgerPage = 0;

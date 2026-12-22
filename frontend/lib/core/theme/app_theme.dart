@@ -266,6 +266,21 @@ class AppTheme {
           borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
       ),
+      chipTheme: ChipThemeData(
+        backgroundColor: AppColors.surfaceLight,
+        selectedColor: AppColors.primary,
+        checkmarkColor: Colors.white,
+        side: const BorderSide(color: AppColors.borderLight, width: 1.0),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        labelStyle: WidgetStateTextStyle.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+            color: selected ? Colors.white : AppColors.textPrimaryLight,
+          );
+        }),
+      ),
       dividerTheme: const DividerThemeData(
         color: AppColors.borderLight,
         thickness: 1.0,
@@ -463,6 +478,21 @@ class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: AppColors.surfaceDark,
+        selectedColor: AppColors.primaryDark,
+        checkmarkColor: Colors.white,
+        side: const BorderSide(color: AppColors.borderDark, width: 1.0),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        labelStyle: WidgetStateTextStyle.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+            color: selected ? Colors.white : AppColors.textPrimaryDark,
+          );
+        }),
       ),
       dividerTheme: const DividerThemeData(
         color: AppColors.borderDark,

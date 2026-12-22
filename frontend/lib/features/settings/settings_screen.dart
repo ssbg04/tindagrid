@@ -22,11 +22,18 @@ import '../storefront/storefront_settings_card.dart';
 import 'store_profile_provider.dart';
 
 
-class SettingsScreen extends ConsumerWidget {
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  int _selectedTab = 0; // 0: General, 1: Store & AI, 2: System
+
+  @override
+  Widget build(BuildContext context) {
     final tr = ref.watch(stringsProvider);
     final currentLang = ref.watch(languageProvider);
     final currentTheme = ref.watch(themeModeProvider);
@@ -35,6 +42,7 @@ class SettingsScreen extends ConsumerWidget {
     final authState = ref.watch(authProvider);
     final syncState = ref.watch(syncProvider);
     final isLight = Theme.of(context).brightness == Brightness.light;
+    final accentColor = isLight ? AppColors.primary : AppColors.primaryDark;
     final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
     final subColor = isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
 
@@ -70,6 +78,48 @@ class SettingsScreen extends ConsumerWidget {
       subColor: subColor,
     );
 
+    List<Widget> activeSectionWidgets() {
+      switch (_selectedTab) {
+        case 1:
+          return const [
+            StorefrontSettingsCard(),
+            SizedBox(height: 14),
+            _LocalAiSettingsCard(),
+          ];
+        case 2:
+          return [securityAndSystemCard];
+        default:
+          return [
+            preferencesCard,
+            const SizedBox(height: 14),
+            cloudSyncCard,
+          ];
+      }
+    }
+
+    final categories = [
+      (
+        icon: Icons.tune_rounded,
+        label: tr.isTaglish ? 'Pangkalahatan' : 'General',
+        shortLabel: tr.isTaglish ? 'General' : 'General',
+        subtitle: syncState.pendingCount > 0
+            ? '${syncState.pendingCount} pending sync'
+            : (tr.isTaglish ? 'Tema, Wika at Sync' : 'Theme, Sound & Sync'),
+      ),
+      (
+        icon: Icons.storefront_rounded,
+        label: tr.isTaglish ? 'Tindahan at AI' : 'Store & AI',
+        shortLabel: tr.isTaglish ? 'Store & AI' : 'Store & AI',
+        subtitle: tr.isTaglish ? 'Storefront at Qwen AI' : 'Storefront & Offline AI',
+      ),
+      (
+        icon: Icons.shield_outlined,
+        label: tr.isTaglish ? 'Seguridad at Backup' : 'Security & Data',
+        shortLabel: tr.isTaglish ? 'Seguridad' : 'Security',
+        subtitle: tr.isTaglish ? 'PIN, Backup at About' : 'PIN, Backup & About',
+      ),
+    ];
+
     return Scaffold(
       appBar: FrostAppBar(
         title: Text(
@@ -81,33 +131,83 @@ class SettingsScreen extends ConsumerWidget {
         builder: (context, constraints) {
           final isWide = constraints.maxWidth >= 900;
           if (isWide) {
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1120),
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1080),
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Column(
-                          children: [
-                            preferencesCard,
-                            const SizedBox(height: 14),
-                            securityAndSystemCard,
-                          ],
+                      SizedBox(
+                        width: 248,
+                        child: FCard(
+                          clipBehavior: Clip.antiAlias,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (int i = 0; i < categories.length; i++) ...[
+                                if (i > 0)
+                                  const FDivider(style: .delta(padding: .value(EdgeInsets.zero))),
+                                Material(
+                                  color: _selectedTab == i
+                                      ? AppColors.primary.withValues(alpha: 0.10)
+                                      : Colors.transparent,
+                                  child: InkWell(
+                                    onTap: () => setState(() => _selectedTab = i),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 12,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            categories[i].icon,
+                                            size: 19,
+                                            color: _selectedTab == i ? AppColors.primary : subColor,
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  categories[i].label,
+                                                  style: AppTheme.heading(
+                                                    fontSize: 13.5,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: _selectedTab == i
+                                                        ? AppColors.primary
+                                                        : null,
+                                                  ),
+                                                ),
+                                                Text(
+                                                  categories[i].subtitle,
+                                                  style: AppTheme.body(
+                                                    fontSize: 11,
+                                                    color: subColor,
+                                                  ),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 18),
                       Expanded(
-                        child: Column(
-                          children: [
-                            cloudSyncCard,
-                            const SizedBox(height: 14),
-                            const StorefrontSettingsCard(),
-                            const SizedBox(height: 14),
-                            const _LocalAiSettingsCard(),
-                          ],
+                        child: ListView(
+                          children: activeSectionWidgets(),
                         ),
                       ),
                     ],
@@ -120,18 +220,69 @@ class SettingsScreen extends ConsumerWidget {
           return Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 720),
-              child: ListView(
-                padding: const EdgeInsets.all(16),
+              child: Column(
                 children: [
-                  preferencesCard,
-                  const SizedBox(height: 14),
-                  cloudSyncCard,
-                  const SizedBox(height: 14),
-                  const StorefrontSettingsCard(),
-                  const SizedBox(height: 14),
-                  const _LocalAiSettingsCard(),
-                  const SizedBox(height: 14),
-                  securityAndSystemCard,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                    child: Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: borderColor, width: 0.8),
+                      ),
+                      child: Row(
+                        children: [
+                          for (int i = 0; i < categories.length; i++)
+                            Expanded(
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(11),
+                                onTap: () => setState(() => _selectedTab = i),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 160),
+                                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                                  decoration: BoxDecoration(
+                                    color: _selectedTab == i
+                                        ? (isLight ? AppColors.surfaceLight : AppColors.surfaceDark)
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(11),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        categories[i].icon,
+                                        size: 14,
+                                        color: _selectedTab == i ? accentColor : subColor,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Flexible(
+                                        child: Text(
+                                          categories[i].shortLabel,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppTheme.heading(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color: _selectedTab == i ? accentColor : subColor,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+                      children: activeSectionWidgets(),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -349,7 +500,7 @@ class SettingsScreen extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.cloud_sync_rounded, color: AppColors.primary, size: 20),
+                    Icon(Icons.cloud_sync_rounded, color: isLight ? AppColors.primary : AppColors.primaryDark, size: 20),
                     const SizedBox(width: 8),
                     Text(
                       tr.cloudBackupTitle,
@@ -361,7 +512,7 @@ class SettingsScreen extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
                     color: syncState.isOnline
-                        ? AppColors.primaryLight.withValues(alpha: 0.3)
+                        ? (isLight ? AppColors.primaryLight : AppColors.primaryDark.withValues(alpha: 0.22))
                         : Colors.amber.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(8),
                   ),
@@ -370,7 +521,9 @@ class SettingsScreen extends ConsumerWidget {
                     children: [
                       CircleAvatar(
                         radius: 4,
-                        backgroundColor: syncState.isOnline ? AppColors.primary : Colors.amber.shade800,
+                        backgroundColor: syncState.isOnline
+                            ? (isLight ? AppColors.primary : AppColors.primaryDark)
+                            : Colors.amber.shade800,
                       ),
                       const SizedBox(width: 6),
                       Text(
@@ -380,7 +533,9 @@ class SettingsScreen extends ConsumerWidget {
                         style: AppTheme.body(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: syncState.isOnline ? AppColors.primary : Colors.amber.shade900,
+                          color: syncState.isOnline
+                              ? (isLight ? AppColors.primary : AppColors.primaryDark)
+                              : Colors.amber.shade900,
                         ),
                       ),
                     ],
@@ -422,7 +577,7 @@ class SettingsScreen extends ConsumerWidget {
                         decoration: BoxDecoration(
                           color: syncState.pendingCount > 0
                               ? Colors.amber.withValues(alpha: 0.2)
-                              : AppColors.primaryLight.withValues(alpha: 0.3),
+                              : (isLight ? AppColors.primaryLight : AppColors.primaryDark.withValues(alpha: 0.22)),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
@@ -432,7 +587,9 @@ class SettingsScreen extends ConsumerWidget {
                           style: AppTheme.body(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: syncState.pendingCount > 0 ? Colors.amber.shade900 : AppColors.primary,
+                            color: syncState.pendingCount > 0
+                                ? Colors.amber.shade900
+                                : (isLight ? AppColors.primary : AppColors.primaryDark),
                           ),
                         ),
                       ),

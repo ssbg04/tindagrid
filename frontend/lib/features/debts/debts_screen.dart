@@ -612,9 +612,8 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
 
   Widget _buildDebtFilterChip(String key, String label) {
     return ChoiceChip(
-      label: Text(label, style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600)),
+      label: Text(label),
       selected: _debtFilter == key,
-      selectedColor: AppColors.primary.withValues(alpha: 0.18),
       onSelected: (_) => setState(() {
         _debtFilter = key;
         _debtPage = 0;
@@ -1032,10 +1031,8 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                 ChoiceChip(
                   label: Text(
                     '${tr.isTaglish ? 'Aktibo' : 'Active'} (${activePayables.length})',
-                    style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600),
                   ),
                   selected: _payableFilter == 'ACTIVE',
-                  selectedColor: AppColors.primary.withValues(alpha: 0.18),
                   onSelected: (_) => setState(() {
                     _payableFilter = 'ACTIVE';
                     _payablePage = 0;
@@ -1045,10 +1042,8 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                 ChoiceChip(
                   label: Text(
                     '${tr.isTaglish ? 'Bayad na' : 'Paid'} (${paidPayables.length})',
-                    style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600),
                   ),
                   selected: _payableFilter == 'PAID',
-                  selectedColor: AppColors.primary.withValues(alpha: 0.18),
                   onSelected: (_) => setState(() {
                     _payableFilter = 'PAID';
                     _payablePage = 0;
