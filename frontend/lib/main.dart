@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forui/forui.dart';
 import 'core/constants/app_colors.dart';
+import 'core/database/app_database.dart';
 import 'core/localization/language_provider.dart';
+import 'core/sync/sync_provider.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/forui_theme.dart';
 import 'core/theme/frost_surface.dart';
@@ -85,6 +88,8 @@ class _GlobalUnfocusWrapperState extends State<_GlobalUnfocusWrapper>
     with WidgetsBindingObserver {
   bool _wasKeyboardOpen = false;
   Timer? _keyboardCloseDebounce;
+  Offset? _pointerDownPos;
+  DateTime? _pointerDownTime;
 
   @override
   void initState() {
@@ -142,13 +147,44 @@ class _GlobalUnfocusWrapperState extends State<_GlobalUnfocusWrapper>
   }
 
   void _handlePointerDown(PointerDownEvent event) {
-    if (!_hasEditableFocus()) return;
+    _pointerDownPos = event.position;
+    _pointerDownTime = DateTime.now();
+  }
 
-    // Hit-test the view to avoid unfocusing when tapping any TextField / RenderEditable.
+  void _handlePointerUp(PointerUpEvent event) {
+    final downPos = _pointerDownPos;
+    final downTime = _pointerDownTime;
+    _pointerDownPos = null;
+    _pointerDownTime = null;
+
+    if (!_hasEditableFocus() || downPos == null || downTime == null) return;
+
+    // Never unfocus on long-press (selecting letters) or drag (moving selection handles / scrolling).
+    final moved = (event.position - downPos).distance;
+    final heldMs = DateTime.now().difference(downTime).inMilliseconds;
+    if (moved > 12.0 || heldMs > 260) return;
+
+    // Ignore taps inside the focused TextField or its selection handles / toolbar area.
+    final focusCtx = FocusManager.instance.primaryFocus?.context;
+    final focusRender = focusCtx?.findRenderObject();
+    if (focusRender is RenderBox && focusRender.hasSize) {
+      final topLeft = focusRender.localToGlobal(Offset.zero);
+      final rect = (topLeft & focusRender.size).inflate(44.0);
+      if (rect.contains(event.position)) {
+        return;
+      }
+    }
+
+    // Hit-test the view to avoid unfocusing when tapping another TextField / RenderEditable
+    // or a TextSelectionToolbar overlay button (Copy / Cut / Paste / Select All).
     final result = HitTestResult();
     WidgetsBinding.instance.hitTestInView(result, event.position, event.viewId);
     for (final entry in result.path) {
       if (entry.target is RenderEditable) {
+        return;
+      }
+      final debugName = entry.target.runtimeType.toString();
+      if (debugName.contains('Selection') || debugName.contains('Toolbar')) {
         return;
       }
     }
@@ -161,6 +197,7 @@ class _GlobalUnfocusWrapperState extends State<_GlobalUnfocusWrapper>
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: _handlePointerDown,
+      onPointerUp: _handlePointerUp,
       child: widget.child,
     );
   }
@@ -178,6 +215,23 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
 
   // Keep POS mounted so cashier cart never resets; mount other tabs lazily to save RAM.
   static const Widget _posScreen = PosDashboardScreen(isEmbeddedInNav: true);
+
+  late final Stream<List<Product>> _productsBadgeStream;
+  late final Stream<List<Debt>> _debtsBadgeStream;
+
+  @override
+  void initState() {
+    super.initState();
+    final db = ref.read(databaseProvider);
+    _productsBadgeStream = db.watchAllProducts();
+    _debtsBadgeStream = db.watchActiveDebts();
+  }
+
+  void _selectTab(int index) {
+    if (index == _currentIndex) return;
+    HapticFeedback.selectionClick();
+    setState(() => _currentIndex = index);
+  }
 
   Widget _buildActiveSecondaryScreen() {
     switch (_currentIndex) {
@@ -360,53 +414,128 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
       );
     }
 
-    return Scaffold(
-      body: _buildBody(),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-          child: FrostSurface(
-            borderRadius: BorderRadius.circular(22),
-            child: NavigationBar(
-              height: 58,
-              selectedIndex: _currentIndex,
-              onDestinationSelected: (index) => setState(() => _currentIndex = index),
-              destinations: [
-                NavigationDestination(
-                  icon: const Icon(Icons.point_of_sale_outlined, size: 20),
-                  selectedIcon: const Icon(Icons.point_of_sale_rounded, size: 20, color: AppColors.primary),
-                  label: tr.navPos,
-                ),
-                NavigationDestination(
-                  icon: const Icon(Icons.inventory_2_outlined, size: 20),
-                  selectedIcon: const Icon(Icons.inventory_2_rounded, size: 20, color: AppColors.primary),
-                  label: tr.navInventory,
-                ),
-                NavigationDestination(
-                  icon: const Icon(Icons.menu_book_outlined, size: 20),
-                  selectedIcon: const Icon(Icons.menu_book_rounded, size: 20, color: AppColors.primary),
-                  label: tr.navDebts,
-                ),
-                NavigationDestination(
-                  icon: const Icon(Icons.account_balance_wallet_outlined, size: 20),
-                  selectedIcon: const Icon(
-                    Icons.account_balance_wallet_rounded,
-                    size: 20,
-                    color: AppColors.primary,
-                  ),
-                  label: tr.navGcash,
-                ),
-                NavigationDestination(
-                  icon: const Icon(Icons.settings_outlined, size: 20),
-                  selectedIcon: const Icon(Icons.settings_rounded, size: 20, color: AppColors.primary),
-                  label: tr.navSettings,
-                ),
-              ],
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 100;
+    final hasPendingSync = ref.watch(syncProvider.select((s) => s.pendingCount > 0));
+
+    return StreamBuilder<List<Product>>(
+      stream: _productsBadgeStream,
+      builder: (context, prodSnap) {
+        final hasLowStock = (prodSnap.data ?? const <Product>[]).any((p) => p.currentStock <= 5);
+        return StreamBuilder<List<Debt>>(
+          stream: _debtsBadgeStream,
+          builder: (context, debtSnap) {
+            final now = DateTime.now();
+            final hasOverdueDebt = (debtSnap.data ?? const <Debt>[]).any(
+              (d) => d.dueDate != null && d.dueDate!.isBefore(now),
+            );
+
+            return Scaffold(
+              body: _buildBody(),
+              bottomNavigationBar: keyboardOpen
+                  ? null
+                  : FrostSurface(
+                      border: Border(top: BorderSide(color: borderColor, width: 1.0)),
+                      child: FBottomNavigationBar(
+                        index: _currentIndex,
+                        onChange: _selectTab,
+                        style: .delta(
+                          decoration: .value(const BoxDecoration(color: Colors.transparent)),
+                        ),
+                        children: [
+                          FBottomNavigationBarItem(
+                            icon: Icon(
+                              _currentIndex == 0
+                                  ? Icons.point_of_sale_rounded
+                                  : Icons.point_of_sale_outlined,
+                              size: 21,
+                            ),
+                            label: Text(tr.navPos),
+                          ),
+                          FBottomNavigationBarItem(
+                            icon: _NavBadgeIcon(
+                              icon: _currentIndex == 1
+                                  ? Icons.inventory_2_rounded
+                                  : Icons.inventory_2_outlined,
+                              showDot: hasLowStock,
+                              dotColor: AppColors.warning,
+                            ),
+                            label: Text(tr.navInventory),
+                          ),
+                          FBottomNavigationBarItem(
+                            icon: _NavBadgeIcon(
+                              icon: _currentIndex == 2
+                                  ? Icons.menu_book_rounded
+                                  : Icons.menu_book_outlined,
+                              showDot: hasOverdueDebt,
+                              dotColor: AppColors.alert,
+                            ),
+                            label: Text(tr.navDebts),
+                          ),
+                          FBottomNavigationBarItem(
+                            icon: Icon(
+                              _currentIndex == 3
+                                  ? Icons.account_balance_wallet_rounded
+                                  : Icons.account_balance_wallet_outlined,
+                              size: 21,
+                            ),
+                            label: Text(tr.navGcash),
+                          ),
+                          FBottomNavigationBarItem(
+                            icon: _NavBadgeIcon(
+                              icon: _currentIndex == 4
+                                  ? Icons.settings_rounded
+                                  : Icons.settings_outlined,
+                              showDot: hasPendingSync,
+                              dotColor: AppColors.warning,
+                            ),
+                            label: Text(tr.navSettings),
+                          ),
+                        ],
+                      ),
+                    ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _NavBadgeIcon extends StatelessWidget {
+  final IconData icon;
+  final bool showDot;
+  final Color dotColor;
+
+  const _NavBadgeIcon({
+    required this.icon,
+    required this.showDot,
+    required this.dotColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!showDot) return Icon(icon, size: 21);
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Icon(icon, size: 21),
+        Positioned(
+          top: -2,
+          right: -4,
+          child: Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: dotColor,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: Theme.of(context).scaffoldBackgroundColor,
+                width: 1.2,
+              ),
             ),
           ),
         ),
-      ),
+      ],
     );
   }
 }

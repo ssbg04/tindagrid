@@ -5,8 +5,8 @@ import 'package:uuid/uuid.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/database/app_database.dart';
 import '../../core/localization/language_provider.dart';
-import '../../core/theme/frost_surface.dart';
 import '../../core/utils/feedback_helper.dart';
+import '../../core/widgets/tinda_ui.dart';
 import 'cart_item.dart';
 
 Future<void> showPosCheckoutModal({
@@ -19,27 +19,36 @@ Future<void> showPosCheckoutModal({
   required VoidCallback onCompleted,
 }) async {
   double tendered = totalPrice > 0 ? totalPrice : 100.0;
-  String paymentMethod = 'CASH'; // 'CASH', 'GCASH', or 'UTANG'
+  String paymentMethod = 'CASH'; // 'CASH', 'GCASH' (E-Wallet), or 'UTANG'
+  String ewalletProvider = 'GCash'; // 'GCash', 'Maya', 'Other'
+  String discountType = 'NONE'; // 'NONE', 'PESO', 'PERCENT'
+  DateTime? dueDate;
+
   final tenderController = TextEditingController(
     text: tendered.toStringAsFixed(tendered % 1 == 0 ? 0 : 2),
   );
+  final discountController = TextEditingController();
   final gcashRefController = TextEditingController();
   final customerNameController = TextEditingController();
   final customerPhoneController = TextEditingController();
   final debtNotesController = TextEditingController();
 
-  await showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    elevation: 0,
-    backgroundColor: Colors.transparent,
-    builder: (ctx) {
+  await showTindaAdaptiveModal<void>(
+    context,
+    maxWidth: 520,
+    builder: (ctx, isDialog) {
       return StatefulBuilder(
         builder: (context, setModalState) {
-          final sukli = tendered - totalPrice;
+          final rawDiscount = double.tryParse(discountController.text.trim()) ?? 0.0;
+          final discountAmount = discountType == 'PESO'
+              ? rawDiscount.clamp(0.0, totalPrice)
+              : (discountType == 'PERCENT'
+                  ? (totalPrice * (rawDiscount.clamp(0.0, 100.0) / 100.0))
+                  : 0.0);
+          final netTotal = (totalPrice - discountAmount).clamp(0.0, double.infinity);
+          final netProfit = totalProfit - discountAmount;
+          final sukli = tendered - netTotal;
           final isLight = Theme.of(context).brightness == Brightness.light;
-          final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
-          final maxHeight = MediaQuery.of(context).size.height * 0.92;
           final customerName = customerNameController.text.trim();
           final canComplete = paymentMethod == 'CASH'
               ? sukli >= 0
@@ -49,153 +58,209 @@ Future<void> showPosCheckoutModal({
               ? const Color(0xFF007DFE)
               : (paymentMethod == 'UTANG' ? Colors.deepOrange : AppColors.primary);
 
-          return Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: 520, maxHeight: maxHeight),
-              child: FrostSurface(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-                border: Border(top: BorderSide(color: borderColor, width: 1.0)),
-                padding: EdgeInsets.only(
-                  left: 22,
-                  right: 22,
-                  top: 22,
-                  bottom: 22 + MediaQuery.of(context).viewInsets.bottom,
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    tr.checkoutModalTitle,
+                    style: AppTheme.heading(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => Navigator.pop(ctx),
+                    icon: const Icon(Icons.close_rounded, size: 22),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              // 3-Mode Payment Selector: Cash, E-Wallet, Utang
+              Row(
+                children: [
+                  Expanded(
+                    child: _PaymentModeTab(
+                      label: 'Cash',
+                      icon: Icons.payments_rounded,
+                      selected: paymentMethod == 'CASH',
+                      activeColor: AppColors.primary,
+                      onTap: () => setModalState(() => paymentMethod = 'CASH'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _PaymentModeTab(
+                      label: 'E-Wallet',
+                      icon: Icons.account_balance_wallet_rounded,
+                      selected: paymentMethod == 'GCASH',
+                      activeColor: const Color(0xFF007DFE),
+                      onTap: () => setModalState(() {
+                        paymentMethod = 'GCASH';
+                        tendered = netTotal;
+                      }),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _PaymentModeTab(
+                      label: tr.isTaglish ? 'Utang' : 'Credit',
+                      icon: Icons.receipt_long_rounded,
+                      selected: paymentMethod == 'UTANG',
+                      activeColor: Colors.deepOrange,
+                      onTap: () => setModalState(() => paymentMethod = 'UTANG'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              // Suki Discount Row
+              Row(
+                children: [
+                  Text(
+                    tr.isTaglish ? 'Diskwento:' : 'Discount:',
+                    style: AppTheme.body(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: isLight
+                          ? AppColors.textSecondaryLight
+                          : AppColors.textSecondaryDark,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    label: Text(tr.isTaglish ? 'Wala' : 'None', style: AppTheme.body(fontSize: 11)),
+                    selected: discountType == 'NONE',
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => setModalState(() {
+                      discountType = 'NONE';
+                      discountController.clear();
+                      tendered = totalPrice;
+                      tenderController.text = totalPrice.toStringAsFixed(totalPrice % 1 == 0 ? 0 : 2);
+                    }),
+                  ),
+                  const SizedBox(width: 6),
+                  ChoiceChip(
+                    label: Text('₱ Off', style: AppTheme.body(fontSize: 11)),
+                    selected: discountType == 'PESO',
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => setModalState(() => discountType = 'PESO'),
+                  ),
+                  const SizedBox(width: 6),
+                  ChoiceChip(
+                    label: Text('% Off', style: AppTheme.body(fontSize: 11)),
+                    selected: discountType == 'PERCENT',
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => setModalState(() => discountType = 'PERCENT'),
+                  ),
+                  if (discountType != 'NONE') ...[
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: discountController,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          prefixText: discountType == 'PESO' ? '₱' : null,
+                          suffixText: discountType == 'PERCENT' ? '%' : null,
+                          hintText: '0',
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        ),
+                        onChanged: (_) => setModalState(() {
+                          final raw = double.tryParse(discountController.text.trim()) ?? 0.0;
+                          final d = discountType == 'PESO'
+                              ? raw.clamp(0.0, totalPrice)
+                              : (totalPrice * (raw.clamp(0.0, 100.0) / 100.0));
+                          final nextNet = (totalPrice - d).clamp(0.0, double.infinity);
+                          tendered = nextNet;
+                          tenderController.text = nextNet.toStringAsFixed(nextNet % 1 == 0 ? 0 : 2);
+                        }),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              // Total Payable and Estimated Profit
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        discountAmount > 0
+                            ? '${tr.totalPayable} (-₱${discountAmount.toStringAsFixed(2)})'
+                            : tr.totalPayable,
+                        style: AppTheme.body(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.5,
+                          color: isLight
+                              ? AppColors.textSecondaryLight
+                              : AppColors.textSecondaryDark,
+                        ),
+                      ),
+                      Text(
+                        '₱ ${netTotal.toStringAsFixed(2)}',
+                        style: AppTheme.heading(
+                          fontSize: 32,
+                          fontWeight: FontWeight.w800,
+                          color: accentColor,
+                        ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                      ),
+                    ],
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.green.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      '${tr.isTaglish ? 'Tubo' : 'Profit'}: ₱${netProfit.toStringAsFixed(2)}',
+                      style: AppTheme.heading(
+                        fontWeight: FontWeight.w700,
+                        color: Colors.green.shade800,
+                        fontSize: 13,
+                      ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+
+              if (paymentMethod == 'CASH') ...[
+                Text(
+                  tr.cashTendered,
+                  style: AppTheme.body(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
+                    color: isLight
+                        ? AppColors.textSecondaryLight
+                        : AppColors.textSecondaryDark,
+                  ),
                 ),
-                child: SafeArea(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              tr.checkoutModalTitle,
-                              style: AppTheme.heading(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            IconButton(
-                              onPressed: () => Navigator.pop(ctx),
-                              icon: const Icon(Icons.close_rounded, size: 22),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-
-                        // 3-Mode Payment Selector: Cash, GCash, Utang
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _PaymentModeTab(
-                                label: 'Cash',
-                                icon: Icons.payments_rounded,
-                                selected: paymentMethod == 'CASH',
-                                activeColor: AppColors.primary,
-                                onTap: () => setModalState(() => paymentMethod = 'CASH'),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _PaymentModeTab(
-                                label: 'GCash',
-                                icon: Icons.account_balance_wallet_rounded,
-                                selected: paymentMethod == 'GCASH',
-                                activeColor: const Color(0xFF007DFE),
-                                onTap: () => setModalState(() {
-                                  paymentMethod = 'GCASH';
-                                  tendered = totalPrice;
-                                }),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _PaymentModeTab(
-                                label: tr.isTaglish ? 'Utang' : 'Credit',
-                                icon: Icons.receipt_long_rounded,
-                                selected: paymentMethod == 'UTANG',
-                                activeColor: Colors.deepOrange,
-                                onTap: () => setModalState(() => paymentMethod = 'UTANG'),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Total Payable and Estimated Profit
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  tr.totalPayable,
-                                  style: AppTheme.body(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.5,
-                                    color: isLight
-                                        ? AppColors.textSecondaryLight
-                                        : AppColors.textSecondaryDark,
-                                  ),
-                                ),
-                                Text(
-                                  '₱ ${totalPrice.toStringAsFixed(2)}',
-                                  style: AppTheme.heading(
-                                    fontSize: 34,
-                                    fontWeight: FontWeight.w800,
-                                    color: accentColor,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: Colors.green.withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                '${tr.isTaglish ? 'Tubo' : 'Profit'}: ₱${totalProfit.toStringAsFixed(2)}',
-                                style: AppTheme.heading(
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.green.shade800,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-
-                        if (paymentMethod == 'CASH') ...[
-                          Text(
-                            tr.cashTendered,
-                            style: AppTheme.body(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.5,
-                              color: isLight
-                                  ? AppColors.textSecondaryLight
-                                  : AppColors.textSecondaryDark,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              _buildQuickBillChip(tr.exactBill, totalPrice, tendered, (val) {
-                                setModalState(() {
-                                  tendered = val;
-                                  tenderController.text =
-                                      val.toStringAsFixed(val % 1 == 0 ? 0 : 2);
-                                });
-                              }),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _buildQuickBillChip(tr.exactBill, netTotal, tendered, (val) {
+                      setModalState(() {
+                        tendered = val;
+                        tenderController.text = val.toStringAsFixed(val % 1 == 0 ? 0 : 2);
+                      });
+                    }),
                               _buildQuickBillChip('₱20', 20.0, tendered, (val) {
                                 setModalState(() {
                                   tendered = val;
@@ -313,7 +378,7 @@ Future<void> showPosCheckoutModal({
                                     ),
                                     const SizedBox(width: 8),
                                     Text(
-                                      'GCash E-Wallet Payment',
+                                      '$ewalletProvider E-Wallet Payment',
                                       style: AppTheme.heading(
                                         fontWeight: FontWeight.w700,
                                         fontSize: 14,
@@ -322,11 +387,23 @@ Future<void> showPosCheckoutModal({
                                     ),
                                   ],
                                 ),
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 6,
+                                  children: ['GCash', 'Maya', 'Other'].map((p) {
+                                    return ChoiceChip(
+                                      label: Text(p, style: AppTheme.body(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                                      selected: ewalletProvider == p,
+                                      visualDensity: VisualDensity.compact,
+                                      onSelected: (_) => setModalState(() => ewalletProvider = p),
+                                    );
+                                  }).toList(),
+                                ),
                                 const SizedBox(height: 6),
                                 Text(
                                   tr.isTaglish
-                                      ? 'I-scan ng customer ang Tindahan QR o i-send sa GCash. Eksaktong ₱${totalPrice.toStringAsFixed(2)} ang papasok sa e-wallet.'
-                                      : 'Customer scans Store GCash QR. Exactly ₱${totalPrice.toStringAsFixed(2)} arrives in e-wallet.',
+                                      ? 'I-scan ng customer ang Tindahan QR o i-send sa $ewalletProvider. Eksaktong ₱${netTotal.toStringAsFixed(2)} ang papasok sa e-wallet.'
+                                      : 'Customer pays via $ewalletProvider QR. Exactly ₱${netTotal.toStringAsFixed(2)} arrives in e-wallet.',
                                   style: AppTheme.body(
                                     fontSize: 12,
                                     color: Colors.grey.shade700,
@@ -337,7 +414,7 @@ Future<void> showPosCheckoutModal({
                                   controller: gcashRefController,
                                   keyboardType: TextInputType.number,
                                   decoration: InputDecoration(
-                                    labelText: 'GCash Reference No. (Optional)',
+                                    labelText: '$ewalletProvider Reference No. (Optional)',
                                     hintText: 'e.g. 1004 8492 1849',
                                     prefixIcon: const Icon(Icons.tag_rounded, size: 18),
                                     isDense: true,
@@ -421,6 +498,52 @@ Future<void> showPosCheckoutModal({
                                     isDense: true,
                                   ),
                                 ),
+                                const SizedBox(height: 10),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Text(
+                                      tr.isTaglish ? 'Bayaran sa:' : 'Due:',
+                                      style: AppTheme.body(fontSize: 11.5, fontWeight: FontWeight.w600),
+                                    ),
+                                    ActionChip(
+                                      label: const Text('+7d', style: TextStyle(fontSize: 11)),
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: () => setModalState(
+                                        () => dueDate = DateTime.now().add(const Duration(days: 7)),
+                                      ),
+                                    ),
+                                    ActionChip(
+                                      label: const Text('+15d', style: TextStyle(fontSize: 11)),
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: () => setModalState(
+                                        () => dueDate = DateTime.now().add(const Duration(days: 15)),
+                                      ),
+                                    ),
+                                    ActionChip(
+                                      label: Text(
+                                        dueDate == null
+                                            ? (tr.isTaglish ? 'Pumili ng Petsa' : 'Pick Date')
+                                            : '${dueDate!.month}/${dueDate!.day}/${dueDate!.year}',
+                                        style: const TextStyle(fontSize: 11),
+                                      ),
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: () async {
+                                        final picked = await showDatePicker(
+                                          context: context,
+                                          initialDate: dueDate ?? DateTime.now().add(const Duration(days: 7)),
+                                          firstDate: DateTime.now(),
+                                          lastDate: DateTime.now().add(const Duration(days: 365)),
+                                        );
+                                        if (picked != null) {
+                                          setModalState(() => dueDate = picked);
+                                        }
+                                      },
+                                    ),
+                                  ],
+                                ),
                               ],
                             ),
                           ),
@@ -475,7 +598,8 @@ Future<void> showPosCheckoutModal({
                                     debtId = await db.recordDebt(
                                       customerName: customerName,
                                       customerPhone: phone.isEmpty ? null : phone,
-                                      totalAmount: totalPrice,
+                                      totalAmount: netTotal,
+                                      dueDate: dueDate,
                                       notes: notes.isEmpty ? null : notes,
                                       items: debtItems,
                                     );
@@ -483,10 +607,10 @@ Future<void> showPosCheckoutModal({
 
                                   final saleId = await db.recordSale(
                                     paymentMethod: paymentMethod,
-                                    totalAmount: totalPrice,
+                                    totalAmount: netTotal,
                                     amountReceived: paymentMethod == 'CASH'
                                         ? tendered
-                                        : (paymentMethod == 'GCASH' ? totalPrice : 0.0),
+                                        : (paymentMethod == 'GCASH' ? netTotal : 0.0),
                                     sukliAmount: paymentMethod == 'CASH' ? sukli : 0.0,
                                     items: saleItems,
                                     isDebt: paymentMethod == 'UTANG',
@@ -497,10 +621,10 @@ Future<void> showPosCheckoutModal({
                                     final refNo = gcashRefController.text.trim();
                                     await db.recordGcash(
                                       transactionType: 'STORE_PAYMENT',
-                                      amount: totalPrice,
+                                      amount: netTotal,
                                       feeCharged: 0.0,
                                       referenceNumber: refNo.isEmpty ? null : refNo,
-                                      notes: 'POS Sale #$saleId',
+                                      notes: '[$ewalletProvider] POS Sale #$saleId',
                                     );
                                   }
 
@@ -514,11 +638,11 @@ Future<void> showPosCheckoutModal({
                                         content: Text(
                                           paymentMethod == 'UTANG'
                                               ? (tr.isTaglish
-                                                  ? 'Nailista sa utang ni $customerName (₱${totalPrice.toStringAsFixed(2)}).'
-                                                  : 'Charged ₱${totalPrice.toStringAsFixed(2)} to $customerName.')
+                                                  ? 'Nailista sa utang ni $customerName (₱${netTotal.toStringAsFixed(2)}).'
+                                                  : 'Charged ₱${netTotal.toStringAsFixed(2)} to $customerName.')
                                               : (tr.isTaglish
-                                                  ? 'Benta naitala! Ligtas sa lokal database ($paymentMethod).'
-                                                  : 'Sale recorded! Saved to local database ($paymentMethod).'),
+                                                  ? 'Benta naitala! Ligtas sa lokal database (${paymentMethod == 'GCASH' ? ewalletProvider : paymentMethod}).'
+                                                  : 'Sale recorded! Saved to local database (${paymentMethod == 'GCASH' ? ewalletProvider : paymentMethod}).'),
                                         ),
                                         backgroundColor: accentColor,
                                         duration: const Duration(seconds: 3),
@@ -532,12 +656,7 @@ Future<void> showPosCheckoutModal({
                                 : tr.completeSale,
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            ],
           );
         },
       );

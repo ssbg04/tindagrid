@@ -368,6 +368,66 @@ class AppDatabase extends _$AppDatabase {
     return saleId;
   }
 
+  /// Void/refund a recorded sale: restores inventory stock and removes sale records.
+  Future<void> voidSale(String saleId) async {
+    final now = DateTime.now();
+    await transaction(() async {
+      final items = await (select(saleItems)..where((i) => i.saleId.equals(saleId))).get();
+      for (final item in items) {
+        final product = await (select(products)..where((p) => p.id.equals(item.productId)))
+            .getSingleOrNull();
+        if (product != null) {
+          final restoredStock = product.currentStock + item.quantity;
+          await (update(products)..where((p) => p.id.equals(product.id))).write(
+            ProductsCompanion(
+              currentStock: Value(restoredStock),
+              updatedAt: Value(now),
+            ),
+          );
+          await into(inventoryLogs).insert(InventoryLogsCompanion.insert(
+            id: _uuid.v4(),
+            productId: product.id,
+            changeQuantity: item.quantity,
+            previousStock: product.currentStock,
+            newStock: restoredStock,
+            reason: 'void_refund',
+            notes: Value('Voided Sale #$saleId'),
+            createdAt: Value(now),
+          ));
+        }
+      }
+
+      await (delete(saleItems)..where((i) => i.saleId.equals(saleId))).go();
+      await (delete(sales)..where((s) => s.id.equals(saleId))).go();
+
+      await _enqueueSync(
+        entityTable: 'sales',
+        entityId: saleId,
+        operation: 'DELETE',
+        payload: {'id': saleId, 'voidedAt': now.toIso8601String()},
+      );
+    });
+  }
+
+  /// Watch top-selling active products ranked by total quantity sold in sale_items.
+  Stream<List<Product>> watchTopSellingProducts({int limit = 12}) {
+    return watchAllProducts().asyncMap((activeProducts) async {
+      if (activeProducts.isEmpty) return const <Product>[];
+      final allItems = await select(saleItems).get();
+      final qtyByProductId = <String, double>{};
+      for (final item in allItems) {
+        qtyByProductId[item.productId] = (qtyByProductId[item.productId] ?? 0.0) + item.quantity;
+      }
+
+      final soldProducts = activeProducts
+          .where((p) => (qtyByProductId[p.id] ?? 0.0) > 0)
+          .toList()
+        ..sort((a, b) => (qtyByProductId[b.id] ?? 0.0).compareTo(qtyByProductId[a.id] ?? 0.0));
+
+      return soldProducts.take(limit).toList();
+    });
+  }
+
   /// Watch total sales for today (real-time store ticker)
   Stream<List<Sale>> watchTodaySales() {
     final now = DateTime.now();
