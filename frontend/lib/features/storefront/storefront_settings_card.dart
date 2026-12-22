@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forui/forui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/localization/language_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/tinda_ui.dart';
 import 'storefront_provider.dart';
 
 class StorefrontSettingsCard extends ConsumerStatefulWidget {
@@ -21,15 +23,23 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
   late TextEditingController _nameController;
   late TextEditingController _slugController;
   late TextEditingController _addressController;
+  late TextEditingController _phoneController;
+  late TextEditingController _footerController;
 
   @override
-
   void initState() {
     super.initState();
     final state = ref.read(storefrontProvider);
     _nameController = TextEditingController(text: state.name);
     _slugController = TextEditingController(text: state.slug);
     _addressController = TextEditingController(text: state.address);
+    _phoneController = TextEditingController(text: state.phone);
+    _footerController = TextEditingController(text: state.receiptFooter);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref.read(storefrontProvider.notifier).refreshFromCloud();
+      }
+    });
   }
 
   @override
@@ -37,6 +47,8 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
     _nameController.dispose();
     _slugController.dispose();
     _addressController.dispose();
+    _phoneController.dispose();
+    _footerController.dispose();
     super.dispose();
   }
 
@@ -77,23 +89,24 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
     final isLight = Theme.of(context).brightness == Brightness.light;
     final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: SoftDecorations.card(context, radius: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header Row: Icon + Title + Live/Draft Badge
-          Row(
-            children: [
-              const Icon(Icons.storefront_rounded, color: AppColors.primary, size: 22),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  tr.isTaglish ? 'Web Storefront (Cloudflare)' : 'Public Web Storefront',
-                  style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 16),
+    return FCard(
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header Row: Icon + Title + Live/Draft Badge
+            Row(
+              children: [
+                const Icon(Icons.storefront_rounded, color: AppColors.primary, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    tr.isTaglish ? 'Store Profile at Web Storefront' : 'Store Profile & Web Storefront',
+                    style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 15),
+                  ),
                 ),
-              ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
@@ -139,7 +152,30 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
               color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 8),
+          Text(
+            state.name,
+            style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 14),
+          ),
+          if (state.phone.isNotEmpty || state.address.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              [state.phone, state.address].where((s) => s.isNotEmpty).join(' • '),
+              style: AppTheme.body(
+                fontSize: 12,
+                color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
+              ),
+            ),
+          ],
+          const SizedBox(height: 2),
+          Text(
+            'Receipt Footer: ${state.receiptFooter}',
+            style: AppTheme.body(
+              fontSize: 11.5,
+              color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
+            ),
+          ),
+          const SizedBox(height: 12),
 
           // Storefront Cover Photo Section
           ClipRRect(
@@ -166,27 +202,50 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                   ),
 
 
-                  // Overlay Camera Button
+                  // Overlay Photo Manager & Upload Buttons
                   Align(
                     alignment: Alignment.bottomRight,
                     child: Padding(
                       padding: const EdgeInsets.all(10),
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: Colors.black87,
-                          foregroundColor: Colors.white,
-                          side: BorderSide.none,
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        ),
-                        onPressed: state.isLoading
-                            ? null
-                            : () => _showPhotoSourceSheet(context),
-                        icon: const Icon(Icons.camera_alt_rounded, size: 14),
-                        label: Text(
-                          tr.isTaglish ? 'Kumuha ng Litrato' : 'Take Store Photo',
-                          style: AppTheme.body(fontSize: 11, fontWeight: FontWeight.w600),
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: Colors.black87,
+                              foregroundColor: Colors.white,
+                              side: BorderSide.none,
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            ),
+                            onPressed: state.isLoading
+                                ? null
+                                : () => _showPhotoManagerModal(context),
+                            icon: const Icon(Icons.photo_library_outlined, size: 14),
+                            label: Text(
+                              tr.isTaglish ? 'Mga Litrato' : 'Manage',
+                              style: AppTheme.body(fontSize: 11, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: Colors.black87,
+                              foregroundColor: Colors.white,
+                              side: BorderSide.none,
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            ),
+                            onPressed: state.isLoading
+                                ? null
+                                : () => _showPhotoSourceSheet(context),
+                            icon: const Icon(Icons.camera_alt_rounded, size: 14),
+                            label: Text(
+                              tr.isTaglish ? 'Mag-upload' : 'Upload',
+                              style: AppTheme.body(fontSize: 11, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -394,6 +453,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
           ),
         ],
       ),
+      ),
     );
   }
 
@@ -420,6 +480,237 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
             style: AppTheme.body(fontSize: 10, color: Colors.grey.shade500),
           ),
         ],
+      ),
+    );
+  }
+
+  void _showPhotoManagerModal(BuildContext context) {
+    final tr = ref.read(stringsProvider);
+    ref.read(storefrontProvider.notifier).refreshPhotos();
+
+    showTindaAdaptiveModal<void>(
+      context,
+      maxWidth: 560,
+      builder: (ctx, isDialog) => Consumer(
+        builder: (ctx, modalRef, _) {
+          final st = modalRef.watch(storefrontProvider);
+          final photos = st.uploadedPhotos;
+          final isLight = Theme.of(ctx).brightness == Brightness.light;
+          final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
+
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      tr.isTaglish ? 'Pamahalaan ang mga Litrato (R2)' : 'Manage Storefront Photos (R2)',
+                      style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 17),
+                    ),
+                  ),
+                  if (isDialog)
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: st.isLoading
+                          ? null
+                          : () async {
+                              await modalRef
+                                  .read(storefrontProvider.notifier)
+                                  .uploadPhoto(source: ImageSource.camera);
+                            },
+                      icon: const Icon(Icons.camera_alt_rounded, size: 16),
+                      label: Text(tr.isTaglish ? 'Camera' : 'Camera'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: st.isLoading
+                          ? null
+                          : () async {
+                              await modalRef
+                                  .read(storefrontProvider.notifier)
+                                  .uploadPhoto(source: ImageSource.gallery);
+                            },
+                      icon: const Icon(Icons.photo_library_rounded, size: 16),
+                      label: Text(tr.isTaglish ? 'Gallery' : 'Gallery'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              if (st.isLoading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                )
+              else if (photos.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: borderColor),
+                  ),
+                  child: Text(
+                    tr.isTaglish
+                        ? 'Wala pang naka-upload na litrato sa R2.'
+                        : 'No uploaded R2 photos found yet.',
+                    textAlign: TextAlign.center,
+                    style: AppTheme.body(fontSize: 12, color: Colors.grey.shade600),
+                  ),
+                )
+              else
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                    childAspectRatio: 1.25,
+                  ),
+                  itemCount: photos.length,
+                  itemBuilder: (_, idx) {
+                    final item = photos[idx];
+                    final isActive = st.photoUrl == item.publicUrl;
+                    return Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: isActive ? AppColors.primary : borderColor,
+                          width: isActive ? 2 : 1,
+                        ),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            InkWell(
+                              onTap: isActive
+                                  ? null
+                                  : () async {
+                                      final ok = await modalRef
+                                          .read(storefrontProvider.notifier)
+                                          .selectExistingPhoto(item.publicUrl);
+                                      if (ok && context.mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              tr.isTaglish
+                                                  ? 'Napalitan ang aktibong litrato!'
+                                                  : 'Active storefront photo updated!',
+                                            ),
+                                            backgroundColor: AppColors.primary,
+                                          ),
+                                        );
+                                      }
+                                    },
+                              child: Image.network(
+                                item.publicUrl,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => const Center(
+                                  child: Icon(Icons.broken_image_outlined),
+                                ),
+                              ),
+                            ),
+                            if (isActive)
+                              Positioned(
+                                top: 6,
+                                left: 6,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primary,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    tr.isTaglish ? 'Aktibo' : 'Active',
+                                    style: AppTheme.body(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            Positioned(
+                              top: 4,
+                              right: 4,
+                              child: Material(
+                                color: Colors.black54,
+                                shape: const CircleBorder(),
+                                child: IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.all(4),
+                                  constraints: const BoxConstraints(),
+                                  icon: const Icon(Icons.delete_outline_rounded, color: Colors.white, size: 16),
+                                  onPressed: () async {
+                                    final ok = await modalRef
+                                        .read(storefrontProvider.notifier)
+                                        .deletePhoto(item);
+                                    if (ok && context.mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            tr.isTaglish
+                                                ? 'Tinanggal ang litrato sa R2.'
+                                                : 'Photo removed from R2.',
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  },
+                                ),
+                              ),
+                            ),
+                            if (!isActive)
+                              Positioned(
+                                bottom: 6,
+                                left: 6,
+                                right: 6,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black54,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    tr.isTaglish ? 'Pindutin para gamitin' : 'Tap to reuse',
+                                    textAlign: TextAlign.center,
+                                    style: AppTheme.body(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -457,79 +748,164 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
 
   void _showEditProfileDialog(BuildContext context) {
     final state = ref.read(storefrontProvider);
+    final tr = ref.read(stringsProvider);
     _nameController.text = state.name;
     _slugController.text = state.slug;
     _addressController.text = state.address;
+    _phoneController.text = state.phone;
+    _footerController.text = state.receiptFooter;
 
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(
-          'Storefront Profile',
-          style: AppTheme.heading(fontWeight: FontWeight.w700),
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+    showTindaAdaptiveModal<void>(
+      context,
+      builder: (ctx, isDialog) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             children: [
-              TextField(
-                controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Pangalan ng Tindahan (Store Name)',
-                  prefixIcon: Icon(Icons.store),
+              Expanded(
+                child: Text(
+                  tr.isTaglish ? 'Store Profile at Web Storefront' : 'Store Profile & Web Storefront',
+                  style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 17),
                 ),
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _slugController,
-                decoration: const InputDecoration(
-                  labelText: 'Web Link Slug (tindagrid.us.ci/...)',
-                  prefixIcon: Icon(Icons.link),
-                  helperText: 'Letters, numbers, and dashes only',
+              if (isDialog)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () => Navigator.pop(ctx),
                 ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _addressController,
-                decoration: const InputDecoration(
-                  labelText: 'Address / Lokasyon',
-                  prefixIcon: Icon(Icons.location_on_outlined),
-                ),
-              ),
-              const SizedBox(height: 14),
-              // GPS Auto-Detect Button
-              OutlinedButton.icon(
-                onPressed: () {
-                  // Set standard Metro Manila coordinates for demo
-                  ref.read(storefrontProvider.notifier).updateGpsCoordinates(14.7566, 121.0450);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('📍 GPS location locked: (14.7566, 121.0450)'),
-                      backgroundColor: AppColors.primary,
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.my_location_rounded, size: 16),
-                label: const Text('Gamitin ang Kasalukuyang GPS Lokasyon'),
-              ),
             ],
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Kanselahin'),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _nameController,
+            decoration: InputDecoration(
+              labelText: tr.isTaglish ? 'Pangalan ng Tindahan' : 'Store Name',
+              prefixIcon: const Icon(Icons.store_outlined, size: 18),
+            ),
           ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _slugController,
+            decoration: const InputDecoration(
+              labelText: 'Web Link Slug (tindagrid.us.ci/...)',
+              prefixIcon: Icon(Icons.link, size: 18),
+              helperText: 'Letters, numbers, and dashes only',
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _phoneController,
+            keyboardType: TextInputType.phone,
+            decoration: InputDecoration(
+              labelText: tr.isTaglish ? 'Numero ng Tindahan (Opsyonal)' : 'Contact Phone (Optional)',
+              prefixIcon: const Icon(Icons.phone_outlined, size: 18),
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _addressController,
+            decoration: InputDecoration(
+              labelText: tr.isTaglish ? 'Address / Lokasyon' : 'Address / Location',
+              prefixIcon: const Icon(Icons.location_on_outlined, size: 18),
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _footerController,
+            decoration: InputDecoration(
+              labelText: tr.isTaglish ? 'Mensahe sa Resibo' : 'Receipt Footer Note',
+              prefixIcon: const Icon(Icons.receipt_long_outlined, size: 18),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Consumer(
+            builder: (ctx, modalRef, _) {
+              final st = modalRef.watch(storefrontProvider);
+              final hasGps = st.latitude != null && st.longitude != null;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (hasGps)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text(
+                        'GPS: ${st.latitude!.toStringAsFixed(5)}, ${st.longitude!.toStringAsFixed(5)}',
+                        style: AppTheme.mono(fontSize: 11, color: AppColors.primary),
+                      ),
+                    ),
+                  OutlinedButton.icon(
+                    onPressed: st.isLoading
+                        ? null
+                        : () async {
+                            final scaffold = ScaffoldMessenger.of(context);
+                            try {
+                              final coords = await modalRef
+                                  .read(storefrontProvider.notifier)
+                                  .detectAndSaveCurrentGps();
+                              scaffold.showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'GPS updated: ${coords.lat.toStringAsFixed(5)}, ${coords.lng.toStringAsFixed(5)}',
+                                  ),
+                                  backgroundColor: AppColors.primary,
+                                ),
+                              );
+                            } catch (e) {
+                              scaffold.showSnackBar(
+                                SnackBar(
+                                  content: Text(e.toString().replaceFirst('Exception: ', '')),
+                                  backgroundColor: Colors.red.shade700,
+                                ),
+                              );
+                            }
+                          },
+                    icon: st.isLoading
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.my_location_rounded, size: 16),
+                    label: Text(
+                      tr.isTaglish ? 'Gamitin ang Kasalukuyang GPS' : 'Use Current GPS Location',
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 14),
           ElevatedButton(
-            onPressed: () {
-              ref.read(storefrontProvider.notifier).updateDetails(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              minimumSize: const Size.fromHeight(46),
+            ),
+            onPressed: () async {
+              await ref.read(storefrontProvider.notifier).updateDetails(
                     name: _nameController.text.trim(),
                     slug: _slugController.text.trim(),
                     address: _addressController.text.trim(),
+                    phone: _phoneController.text.trim(),
+                    receiptFooter: _footerController.text.trim(),
                   );
-              Navigator.pop(ctx);
+              if (ctx.mounted) Navigator.pop(ctx);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      tr.isTaglish
+                          ? 'Na-save ang Store Profile (lokal at cloud)!'
+                          : 'Store Profile saved locally & synced!',
+                    ),
+                    backgroundColor: AppColors.primary,
+                  ),
+                );
+              }
             },
-            child: const Text('I-save'),
+            child: Text(tr.isTaglish ? 'I-save' : 'Save & Sync'),
           ),
         ],
       ),

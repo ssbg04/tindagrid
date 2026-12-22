@@ -976,10 +976,10 @@ class AppDatabase extends _$AppDatabase {
     return (amount * 0.015);
   }
 
-  /// Watch real-time dual-float balances (GCash E-Wallet vs Physical Cash Drawer)
+  /// Watch real-time dual-float balances (E-Wallet vs Physical Cash Drawer)
   Stream<DualFloatBalance> watchDualFloatBalance({
-    double baseCash = 5000.0,
-    double baseGcash = 10000.0,
+    double baseCash = 0.0,
+    double baseGcash = 0.0,
   }) {
     return watchGcashTransactions().asyncMap((txList) async {
       final cashSales = await (select(sales)..where((s) => s.paymentMethod.equals('CASH'))).get();
@@ -1006,6 +1006,8 @@ class AppDatabase extends _$AppDatabase {
           gcash += tx.amount; // Direct store sale paid to GCash
         } else if (tx.transactionType == 'FLOAT_ADJUSTMENT') {
           gcash += tx.amount;
+        } else if (tx.transactionType == 'CASH_ADJUSTMENT') {
+          cash += tx.amount;
         }
       }
 

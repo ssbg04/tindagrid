@@ -78,7 +78,7 @@ void main() {
 
       expect(find.text('Payment & Change'), findsOneWidget);
       expect(find.text('Cash'), findsOneWidget);
-      expect(find.text('GCash'), findsWidgets);
+      expect(find.text('E-Wallet'), findsWidgets);
       expect(find.text('Credit'), findsOneWidget);
 
       // Dismiss modal

@@ -1,0 +1,123 @@
+import 'dart:convert';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import '../../core/utils/feedback_helper.dart';
+
+class StoreProfile {
+  final String storeName;
+  final String phone;
+  final String address;
+  final String receiptFooter;
+  final bool soundEnabled;
+  final bool hapticsEnabled;
+
+  const StoreProfile({
+    this.storeName = 'Sari-Sari Store',
+    this.phone = '',
+    this.address = '',
+    this.receiptFooter = 'Salamat sa pagtangkilik!',
+    this.soundEnabled = true,
+    this.hapticsEnabled = true,
+  });
+
+  StoreProfile copyWith({
+    String? storeName,
+    String? phone,
+    String? address,
+    String? receiptFooter,
+    bool? soundEnabled,
+    bool? hapticsEnabled,
+  }) {
+    return StoreProfile(
+      storeName: storeName ?? this.storeName,
+      phone: phone ?? this.phone,
+      address: address ?? this.address,
+      receiptFooter: receiptFooter ?? this.receiptFooter,
+      soundEnabled: soundEnabled ?? this.soundEnabled,
+      hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'storeName': storeName,
+        'phone': phone,
+        'address': address,
+        'receiptFooter': receiptFooter,
+        'soundEnabled': soundEnabled,
+        'hapticsEnabled': hapticsEnabled,
+      };
+
+  factory StoreProfile.fromJson(Map<String, dynamic> json) {
+    return StoreProfile(
+      storeName: (json['storeName'] as String?)?.trim().isNotEmpty == true
+          ? (json['storeName'] as String).trim()
+          : 'Sari-Sari Store',
+      phone: (json['phone'] as String?) ?? '',
+      address: (json['address'] as String?) ?? '',
+      receiptFooter: (json['receiptFooter'] as String?) ?? 'Salamat sa pagtangkilik!',
+      soundEnabled: (json['soundEnabled'] as bool?) ?? true,
+      hapticsEnabled: (json['hapticsEnabled'] as bool?) ?? true,
+    );
+  }
+}
+
+class StoreProfileNotifier extends Notifier<StoreProfile> {
+  static const _storage = FlutterSecureStorage();
+  static const _key = 'tg_store_profile_v1';
+
+  @override
+  StoreProfile build() {
+    _load();
+    return const StoreProfile();
+  }
+
+  Future<void> _load() async {
+    try {
+      final raw = await _storage.read(key: _key);
+      if (raw == null || raw.isEmpty) return;
+      final parsed = StoreProfile.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      FeedbackHelper.soundEnabled = parsed.soundEnabled;
+      FeedbackHelper.hapticsEnabled = parsed.hapticsEnabled;
+      state = parsed;
+    } catch (_) {}
+  }
+
+  Future<void> _persist(StoreProfile next) async {
+    FeedbackHelper.soundEnabled = next.soundEnabled;
+    FeedbackHelper.hapticsEnabled = next.hapticsEnabled;
+    state = next;
+    try {
+      await _storage.write(key: _key, value: jsonEncode(next.toJson()));
+    } catch (_) {}
+  }
+
+  Future<void> updateProfile({
+    required String storeName,
+    required String phone,
+    required String address,
+    required String receiptFooter,
+  }) async {
+    final cleanedName = storeName.trim().isEmpty ? 'Sari-Sari Store' : storeName.trim();
+    await _persist(
+      state.copyWith(
+        storeName: cleanedName,
+        phone: phone.trim(),
+        address: address.trim(),
+        receiptFooter: receiptFooter.trim(),
+      ),
+    );
+  }
+
+  Future<void> setSoundEnabled(bool enabled) async {
+    await _persist(state.copyWith(soundEnabled: enabled));
+  }
+
+  Future<void> setHapticsEnabled(bool enabled) async {
+    await _persist(state.copyWith(hapticsEnabled: enabled));
+  }
+}
+
+final storeProfileProvider = NotifierProvider<StoreProfileNotifier, StoreProfile>(() {
+  return StoreProfileNotifier();
+});

@@ -2,9 +2,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forui/forui.dart';
 import 'core/constants/app_colors.dart';
 import 'core/localization/language_provider.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/forui_theme.dart';
 import 'core/theme/frost_surface.dart';
 import 'core/theme/responsive_layout.dart';
 import 'core/theme/theme_provider.dart';
@@ -41,12 +43,27 @@ class TindaGridApp extends ConsumerWidget {
     return MaterialApp(
       title: 'TindaGrid',
       debugShowCheckedModeBanner: false,
+      localizationsDelegates: FLocalizations.localizationsDelegates,
+      supportedLocales: FLocalizations.supportedLocales,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: themeMode,
-      builder: (context, child) => _GlobalUnfocusWrapper(
-        child: child ?? const SizedBox.shrink(),
-      ),
+      builder: (context, child) {
+        final brightness = Theme.of(context).brightness;
+        final isDesktop = ResponsiveLayout.isDesktop(context);
+        final foruiTheme = TindaForuiTheme.resolve(
+          brightness: brightness,
+          isDesktop: isDesktop,
+        );
+        return FTheme(
+          data: foruiTheme,
+          child: FToaster(
+            child: _GlobalUnfocusWrapper(
+              child: child ?? const SizedBox.shrink(),
+            ),
+          ),
+        );
+      },
       home: const MainNavigationShell(),
     );
   }

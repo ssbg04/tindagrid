@@ -12,6 +12,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/frost_surface.dart';
 import '../../core/theme/responsive_layout.dart';
 import '../../core/utils/feedback_helper.dart';
+import '../../core/widgets/tinda_ui.dart';
 
 class DebtsScreen extends ConsumerStatefulWidget {
   const DebtsScreen({super.key});
@@ -371,7 +372,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
               onPressed: () => _showAddCustomerDebtModal(context, db, tr),
               icon: const Icon(Icons.add_rounded, size: 20),
               label: Text(
-                tr.isTaglish ? '+ Maglista ng Bagong Utang' : '+ Record New Customer Debt',
+                tr.isTaglish ? 'Maglista ng Bagong Utang' : 'Record New Customer Debt',
                 style: AppTheme.heading(fontWeight: FontWeight.w700),
               ),
               style: ElevatedButton.styleFrom(
@@ -495,58 +496,30 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                 ),
               )
             else ...[
-              Container(
-                decoration: SoftDecorations.card(context, radius: 14),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: pagedDebts.length,
-                    separatorBuilder: (_, _) => Divider(height: 1, color: borderColor),
-                    itemBuilder: (_, idx) => _buildCustomerDebtCard(
-                      context,
-                      db,
-                      tr,
-                      pagedDebts[idx],
-                      isLight,
-                      borderColor,
-                    ),
-                  ),
+              TindaGroupedList(
+                itemCount: pagedDebts.length,
+                itemBuilder: (_, idx) => _buildCustomerDebtCard(
+                  context,
+                  db,
+                  tr,
+                  pagedDebts[idx],
+                  isLight,
+                  borderColor,
                 ),
               ),
               if (totalPages > 1) ...[
                 const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 38),
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                      ),
-                      onPressed: safePage > 0
-                          ? () => setState(() => _debtPage = safePage - 1)
-                          : null,
-                      icon: const Icon(Icons.chevron_left_rounded, size: 18),
-                      label: Text(tr.isTaglish ? 'Nakaraan' : 'Prev'),
-                    ),
-                    Text(
-                      'Page ${safePage + 1} / $totalPages (${debtList.length})',
-                      style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600),
-                    ),
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 38),
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                      ),
-                      onPressed: safePage < totalPages - 1
-                          ? () => setState(() => _debtPage = safePage + 1)
-                          : null,
-                      icon: const Icon(Icons.chevron_right_rounded, size: 18),
-                      label: Text(tr.isTaglish ? 'Susunod' : 'Next'),
-                    ),
-                  ],
+                TindaPaginationBar(
+                  currentPage: safePage,
+                  totalPages: totalPages,
+                  totalItems: debtList.length,
+                  isTaglish: tr.isTaglish,
+                  onPrevious: safePage > 0
+                      ? () => setState(() => _debtPage = safePage - 1)
+                      : null,
+                  onNext: safePage < totalPages - 1
+                      ? () => setState(() => _debtPage = safePage + 1)
+                      : null,
                 ),
               ],
             ],
@@ -748,7 +721,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                       onPressed: () => _showAddOnDebtModal(context, db, tr, debt),
                       icon: const Icon(Icons.add_circle_outline_rounded, size: 15),
                       label: Text(
-                        tr.isTaglish ? '+ Dagdag' : '+ Add',
+                        tr.isTaglish ? 'Dagdag' : 'Add',
                         style: AppTheme.heading(fontSize: 12, fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -965,7 +938,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
               onPressed: () => _showAddSupplierPayableModal(context, db, tr),
               icon: const Icon(Icons.add_rounded, size: 20),
               label: Text(
-                tr.isTaglish ? '+ Maglista ng Utang sa Bodega' : '+ Add Supplier / Bodega Payable',
+                tr.isTaglish ? 'Maglista ng Utang sa Bodega' : 'Add Supplier / Bodega Payable',
                 style: AppTheme.heading(fontWeight: FontWeight.w700),
               ),
               style: ElevatedButton.styleFrom(
@@ -2022,16 +1995,23 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                   child: ElevatedButton.icon(
                     onPressed: () async {
                       Navigator.pop(ctx);
-                      final phone = debt.customerPhone ?? '';
+                      final phone = (debt.customerPhone ?? '').replaceAll(RegExp(r'[^0-9+]'), '');
                       final uri = Uri(
                         scheme: 'sms',
                         path: phone,
-                        queryParameters: {'body': fullMessage},
+                        query: 'body=${Uri.encodeComponent(fullMessage)}',
                       );
-                      if (await canLaunchUrl(uri)) {
-                        await launchUrl(uri);
-                      } else {
-                        Clipboard.setData(ClipboardData(text: fullMessage));
+                      bool launched = false;
+                      try {
+                        launched = await launchUrl(
+                          uri,
+                          mode: LaunchMode.externalApplication,
+                        );
+                      } catch (_) {
+                        launched = false;
+                      }
+                      if (!launched) {
+                        await Clipboard.setData(ClipboardData(text: fullMessage));
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(

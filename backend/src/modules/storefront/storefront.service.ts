@@ -64,7 +64,8 @@ export function createStorefrontService(db: DatabaseClient, r2: R2Storage) {
         photoUrl: store.photoUrl,
         isPublic: store.isPublic,
         merchantName: store.merchant?.fullName ?? 'Sari-Sari Store Owner',
-        contactPhone: store.merchant?.phone ?? null,
+        contactPhone: store.phone ?? store.merchant?.phone ?? null,
+        receiptFooter: store.receiptFooter ?? null,
         createdAt: store.createdAt,
       };
     },
@@ -187,6 +188,90 @@ export function createStorefrontService(db: DatabaseClient, r2: R2Storage) {
       }
     },
 
+    async getStoreById(storeId: string) {
+      const store = await db.store.findUnique({
+        where: { id: storeId },
+        include: {
+          merchant: {
+            select: {
+              fullName: true,
+              phone: true,
+            },
+          },
+        },
+      });
+
+      if (!store) {
+        throw notFound(`Store with ID '${storeId}' not found.`);
+      }
+
+      return {
+        id: store.id,
+        name: store.name,
+        slug: store.slug,
+        address: store.address,
+        phone: store.phone ?? store.merchant?.phone ?? null,
+        receiptFooter: store.receiptFooter ?? null,
+        latitude: store.latitude,
+        longitude: store.longitude,
+        photoUrl: store.photoUrl,
+        isPublic: store.isPublic,
+        merchantName: store.merchant?.fullName ?? 'Sari-Sari Store Owner',
+        contactPhone: store.phone ?? store.merchant?.phone ?? null,
+        createdAt: store.createdAt,
+      };
+    },
+
+    async listStorePhotos(storeId: string) {
+      const store = await db.store.findUnique({
+        where: { id: storeId },
+        select: { id: true, photoUrl: true },
+      });
+      if (!store) {
+        throw notFound(`Store with ID '${storeId}' not found.`);
+      }
+
+      const prefix = `storefronts/${storeId}/`;
+      const photos = await r2.listObjects(prefix);
+      return {
+        storeId,
+        activePhotoUrl: store.photoUrl,
+        photos,
+      };
+    },
+
+    async deleteStorePhoto(storeId: string, fileKey: string) {
+      const store = await db.store.findUnique({
+        where: { id: storeId },
+        select: { id: true, photoUrl: true },
+      });
+      if (!store) {
+        throw notFound(`Store with ID '${storeId}' not found.`);
+      }
+
+      const expectedPrefix = `storefronts/${storeId}/`;
+      if (!fileKey.startsWith(expectedPrefix)) {
+        throw badRequest('Invalid photo key for this store.');
+      }
+
+      await r2.deleteObject(fileKey);
+
+      let clearedActive = false;
+      if (store.photoUrl && store.photoUrl.includes(fileKey)) {
+        await db.store.update({
+          where: { id: storeId },
+          data: { photoUrl: null },
+        });
+        clearedActive = true;
+      }
+
+      return {
+        deleted: true,
+        fileKey,
+        clearedActive,
+      };
+    },
+
     async getPhotoUploadUrl(storeId: string, contentType = 'image/webp') {
       const store = await db.store.findUnique({ where: { id: storeId } });
       if (!store) {
@@ -226,6 +311,8 @@ export function createStorefrontService(db: DatabaseClient, r2: R2Storage) {
             ...(dto.name ? { name: dto.name } : {}),
             ...(dto.slug ? { slug: dto.slug } : {}),
             ...(dto.address !== undefined ? { address: dto.address } : {}),
+            ...(dto.phone !== undefined ? { phone: dto.phone } : {}),
+            ...(dto.receiptFooter !== undefined ? { receiptFooter: dto.receiptFooter } : {}),
             ...(dto.latitude !== undefined ? { latitude: dto.latitude } : {}),
             ...(dto.longitude !== undefined ? { longitude: dto.longitude } : {}),
             ...(dto.photoUrl !== undefined ? { photoUrl: dto.photoUrl } : {}),

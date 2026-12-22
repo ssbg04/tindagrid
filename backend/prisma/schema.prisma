@@ -91,17 +91,19 @@ model Merchant {
 }
 
 model Store {
-  id          String   @id @default(uuid())
-  merchantId  String
-  name        String
-  slug        String   @unique
-  address     String?
-  latitude    Float?
-  longitude   Float?
-  photoUrl    String?
-  isPublic    Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id            String   @id @default(uuid())
+  merchantId    String
+  name          String
+  slug          String   @unique
+  address       String?
+  phone         String?
+  receiptFooter String?
+  latitude      Float?
+  longitude     Float?
+  photoUrl      String?
+  isPublic      Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
   products Product[]

@@ -11,6 +11,8 @@ import '../../core/localization/language_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/frost_surface.dart';
 import '../../core/utils/feedback_helper.dart';
+import '../../core/widgets/tinda_ui.dart';
+import '../settings/store_profile_provider.dart';
 import 'rate_card_pdf_service.dart';
 import 'gcash_receipt_ocr_service.dart';
 
@@ -28,6 +30,15 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
   final TextEditingController _ledgerSearchCtrl = TextEditingController();
   String _ledgerQuery = '';
   String _ledgerTypeFilter = 'ALL'; // 'ALL', 'CASH_IN', 'CASH_OUT', 'STORE_PAYMENT'
+  String _ledgerProviderFilter = 'ALL'; // 'ALL', 'GCash', 'Maya', 'Other'
+  int _ledgerPage = 0;
+  static const int _ledgerPageSize = 20;
+
+  static const List<String> _walletProviders = ['GCash', 'Maya', 'Other'];
+
+  late final Stream<DualFloatBalance> _balanceStream;
+  late final Stream<List<GcashTransaction>> _transactionsStream;
+  late final Stream<List<GcashFeeBracket>> _feeBracketsStream;
 
   bool get _supportsMobileOcr =>
       !kIsWeb &&
@@ -38,14 +49,53 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    final db = ref.read(databaseProvider);
+    _balanceStream = db.watchDualFloatBalance();
+    _transactionsStream = db.watchGcashTransactions();
+    _feeBracketsStream = db.watchFeeBrackets();
     _ledgerSearchCtrl.addListener(() {
-      if (mounted) setState(() => _ledgerQuery = _ledgerSearchCtrl.text.trim().toLowerCase());
+      if (mounted) {
+        setState(() {
+          _ledgerQuery = _ledgerSearchCtrl.text.trim().toLowerCase();
+          _ledgerPage = 0;
+        });
+      }
     });
     // Seed default fee brackets if empty
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(databaseProvider).seedDefaultFeeBrackets();
     });
   }
+
+  String _extractProvider(String? notes) {
+    if (notes == null || notes.isEmpty) return 'GCash';
+    final match = RegExp(r'^\[(GCash|Maya|Other)\]').firstMatch(notes.trim());
+    if (match != null) return match.group(1)!;
+    final lower = notes.toLowerCase();
+    if (lower.contains('maya')) return 'Maya';
+    if (lower.contains('maribank') || lower.contains('gotyme') || lower.contains('other')) {
+      return 'Other';
+    }
+    return 'GCash';
+  }
+
+  Color _providerColor(String provider) {
+    switch (provider) {
+      case 'Maya':
+        return const Color(0xFF00A859);
+      case 'Other':
+        return Colors.indigo.shade600;
+      default:
+        return Colors.blue.shade600;
+    }
+  }
+
+  Future<T?> _showAdaptiveModal<T>(
+    BuildContext context, {
+    required Widget Function(BuildContext ctx, bool isDialog) builder,
+    double maxWidth = 520,
+  }) =>
+      showTindaAdaptiveModal<T>(context, builder: builder, maxWidth: maxWidth);
 
   @override
   void dispose() {
@@ -81,12 +131,12 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
         ],
       ),
       body: StreamBuilder<DualFloatBalance>(
-        stream: db.watchDualFloatBalance(),
+        stream: _balanceStream,
         builder: (context, balanceSnapshot) {
           final balance = balanceSnapshot.data ??
               const DualFloatBalance(
-                gcashFloat: 10000.0,
-                cashDrawer: 5000.0,
+                gcashFloat: 0.0,
+                cashDrawer: 0.0,
                 totalFeesEarned: 0.0,
                 totalTransactions: 0,
                 cashInCount: 0,
@@ -105,14 +155,13 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                     padding: EdgeInsets.fromLTRB(16, isShort ? 6 : 12, 16, 0),
                     child: Column(
                       children: [
-                        // Dual Balances (GCash vs Cash Box Drawer)
+                        // Dual Balances (E-Wallet vs Cash Box Drawer)
                         Row(
                           children: [
                             Expanded(
-                              child: _buildSoftBalanceCard(
-                                context,
+                              child: TindaStatCard(
                                 title: tr.ewalletFloat,
-                                amount: '₱ ${balance.gcashFloat.toStringAsFixed(2)}',
+                                value: '₱ ${balance.gcashFloat.toStringAsFixed(2)}',
                                 subtitle: '${balance.cashInCount} Cash-In | ${balance.cashOutCount} Cash-Out',
                                 icon: Icons.account_balance_wallet_outlined,
                                 color: Colors.blue.shade600,
@@ -120,10 +169,9 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: _buildSoftBalanceCard(
-                                context,
+                              child: TindaStatCard(
                                 title: tr.cashBoxDrawer,
-                                amount: '₱ ${balance.cashDrawer.toStringAsFixed(2)}',
+                                value: '₱ ${balance.cashDrawer.toStringAsFixed(2)}',
                                 subtitle: '+₱${balance.totalFeesEarned.toStringAsFixed(2)} Fee Profit',
                                 icon: Icons.payments_outlined,
                                 color: AppColors.primary,
@@ -213,7 +261,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                     child: TabBarView(
                       controller: _tabController,
                       children: [
-                        _buildLedgerList(db, tr, isLight),
+                        _buildLedgerList(db, tr, isLight, borderColor),
                         _buildFeeScheduleView(db, tr, isLight, borderColor),
                       ],
                     ),
@@ -231,13 +279,16 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
   // LEDGER TRANSACTION HISTORY
   // --------------------------------------------------------------------------
 
-  Widget _buildLedgerList(AppDatabase db, AppStrings tr, bool isLight) {
+  Widget _buildLedgerList(AppDatabase db, AppStrings tr, bool isLight, Color borderColor) {
     return StreamBuilder<List<GcashTransaction>>(
-      stream: db.watchGcashTransactions(),
+      stream: _transactionsStream,
       builder: (context, snapshot) {
         final allTransactions = snapshot.data ?? [];
         final transactions = allTransactions.where((tx) {
           if (_ledgerTypeFilter != 'ALL' && tx.transactionType != _ledgerTypeFilter) {
+            return false;
+          }
+          if (_ledgerProviderFilter != 'ALL' && _extractProvider(tx.notes) != _ledgerProviderFilter) {
             return false;
           }
           if (_ledgerQuery.isNotEmpty) {
@@ -250,11 +301,20 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
           return true;
         }).toList();
 
+        final totalPages = (transactions.length / _ledgerPageSize).ceil().clamp(1, 9999);
+        final safePage = _ledgerPage.clamp(0, totalPages - 1);
+        final pageStart = safePage * _ledgerPageSize;
+        final pageEnd = (pageStart + _ledgerPageSize).clamp(0, transactions.length);
+        final pagedTransactions = transactions.isEmpty
+            ? const <GcashTransaction>[]
+            : transactions.sublist(pageStart, pageEnd);
+
         return Column(
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   TextField(
                     controller: _ledgerSearchCtrl,
@@ -278,12 +338,21 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                     child: Row(
                       children: [
                         _buildLedgerFilterChip('ALL', tr.isTaglish ? 'Lahat' : 'All'),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         _buildLedgerFilterChip('CASH_IN', 'Cash-In'),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         _buildLedgerFilterChip('CASH_OUT', 'Cash-Out'),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         _buildLedgerFilterChip('STORE_PAYMENT', 'Store Sale'),
+                        const SizedBox(width: 10),
+                        Container(width: 1, height: 20, color: borderColor),
+                        const SizedBox(width: 10),
+                        _buildProviderFilterChip('ALL', tr.isTaglish ? 'Lahat Wallet' : 'All Wallets'),
+                        const SizedBox(width: 6),
+                        ..._walletProviders.expand((p) => [
+                              _buildProviderFilterChip(p, p),
+                              const SizedBox(width: 6),
+                            ]),
                       ],
                     ),
                   ),
@@ -301,8 +370,8 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                           Text(
                             allTransactions.isEmpty
                                 ? (tr.isTaglish
-                                    ? 'Wala pang naitalang GCash transaction.'
-                                    : 'No GCash transactions recorded yet.')
+                                    ? 'Wala pang naitalang E-Wallet transaction.'
+                                    : 'No E-Wallet transactions recorded yet.')
                                 : (tr.isTaglish
                                     ? 'Walang tumugmang transaksyon.'
                                     : 'No matching transactions.'),
@@ -311,135 +380,184 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                         ],
                       ),
                     )
-                  : ListView.separated(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: transactions.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
-                      itemBuilder: (context, index) {
-                        final tx = transactions[index];
-                        final isCashOut = tx.transactionType == 'CASH_OUT';
-                        final isStorePayment = tx.transactionType == 'STORE_PAYMENT';
+                  : SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                      child: Column(
+                        children: [
+                          TindaGroupedList(
+                            itemCount: pagedTransactions.length,
+                            itemBuilder: (context, index) {
+                                  final tx = pagedTransactions[index];
+                                  final isCashOut = tx.transactionType == 'CASH_OUT';
+                                  final isStorePayment = tx.transactionType == 'STORE_PAYMENT';
+                                  final isFloatAdj = tx.transactionType == 'FLOAT_ADJUSTMENT';
+                                  final isCashAdj = tx.transactionType == 'CASH_ADJUSTMENT';
+                                  final provider = _extractProvider(tx.notes);
+                                  final providerCol = _providerColor(provider);
 
-                        Color typeColor = Colors.blue.shade600;
-                        String typeLabel = 'Cash-In';
-                        IconData typeIcon = Icons.arrow_upward_rounded;
+                                  Color typeColor = Colors.blue.shade600;
+                                  String typeLabel = 'Cash-In';
+                                  IconData typeIcon = Icons.arrow_upward_rounded;
 
-                        if (isCashOut) {
-                          typeColor = AppColors.primary;
-                          typeLabel = 'Cash-Out';
-                          typeIcon = Icons.arrow_downward_rounded;
-                        } else if (isStorePayment) {
-                          typeColor = Colors.purple.shade600;
-                          typeLabel = 'Store Sale';
-                          typeIcon = Icons.shopping_bag_outlined;
-                        }
+                                  if (isCashOut) {
+                                    typeColor = AppColors.primary;
+                                    typeLabel = 'Cash-Out';
+                                    typeIcon = Icons.arrow_downward_rounded;
+                                  } else if (isStorePayment) {
+                                    typeColor = Colors.purple.shade600;
+                                    typeLabel = 'Store Sale';
+                                    typeIcon = Icons.shopping_bag_outlined;
+                                  } else if (isFloatAdj) {
+                                    typeColor = Colors.teal.shade600;
+                                    typeLabel = 'E-Wallet Top-up';
+                                    typeIcon = Icons.account_balance_wallet_rounded;
+                                  } else if (isCashAdj) {
+                                    typeColor = Colors.amber.shade800;
+                                    typeLabel = 'Cash Top-up';
+                                    typeIcon = Icons.payments_rounded;
+                                  }
 
-                        final ts = tx.timestamp;
-                        final timeLabel =
-                            '${ts.month}/${ts.day} ${ts.hour.toString().padLeft(2, '0')}:${ts.minute.toString().padLeft(2, '0')}';
+                                  final ts = tx.timestamp;
+                                  final timeLabel =
+                                      '${ts.month}/${ts.day} ${ts.hour.toString().padLeft(2, '0')}:${ts.minute.toString().padLeft(2, '0')}';
 
-                        return Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: SoftDecorations.card(context, radius: 12),
-                          child: Row(
-                            children: [
-                              CircleAvatar(
-                                backgroundColor: typeColor.withAlpha(25),
-                                radius: 20,
-                                child: Icon(typeIcon, color: typeColor, size: 20),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
+                                  return Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                    child: Row(
                                       children: [
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: typeColor.withAlpha(25),
-                                            borderRadius: BorderRadius.circular(4),
-                                          ),
-                                          child: Text(
-                                            typeLabel,
-                                            style: AppTheme.body(
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w700,
-                                              color: typeColor,
-                                            ),
-                                          ),
+                                        CircleAvatar(
+                                          backgroundColor: typeColor.withAlpha(25),
+                                          radius: 20,
+                                          child: Icon(typeIcon, color: typeColor, size: 20),
                                         ),
-                                        const SizedBox(width: 6),
-                                        Text(
-                                          timeLabel,
-                                          style: AppTheme.body(
-                                            fontSize: 10,
-                                            color: Colors.grey.shade600,
-                                          ),
-                                        ),
-                                        const Spacer(),
-                                        Text(
-                                          '₱ ${tx.amount.toStringAsFixed(2)}',
-                                          style: AppTheme.heading(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w800,
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Row(
+                                                children: [
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                    decoration: BoxDecoration(
+                                                      color: typeColor.withAlpha(25),
+                                                      borderRadius: BorderRadius.circular(4),
+                                                    ),
+                                                    child: Text(
+                                                      typeLabel,
+                                                      style: AppTheme.body(
+                                                        fontSize: 10,
+                                                        fontWeight: FontWeight.w700,
+                                                        color: typeColor,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  if (!isFloatAdj && !isCashAdj) ...[
+                                                    const SizedBox(width: 5),
+                                                    Container(
+                                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                      decoration: BoxDecoration(
+                                                        color: providerCol.withAlpha(22),
+                                                        borderRadius: BorderRadius.circular(4),
+                                                      ),
+                                                      child: Text(
+                                                        provider,
+                                                        style: AppTheme.body(
+                                                          fontSize: 10,
+                                                          fontWeight: FontWeight.w700,
+                                                          color: providerCol,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                  const SizedBox(width: 6),
+                                                  Text(
+                                                    timeLabel,
+                                                    style: AppTheme.body(
+                                                      fontSize: 10,
+                                                      color: Colors.grey.shade600,
+                                                    ),
+                                                  ),
+                                                  const Spacer(),
+                                                  Text(
+                                                    '₱ ${tx.amount.toStringAsFixed(2)}',
+                                                    style: AppTheme.heading(
+                                                      fontSize: 16,
+                                                      fontWeight: FontWeight.w800,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                              const SizedBox(height: 4),
+                                              Row(
+                                                children: [
+                                                  if (tx.customerName != null && tx.customerName!.isNotEmpty)
+                                                    Text(
+                                                      '${tx.customerName!} • ',
+                                                      style: AppTheme.body(
+                                                        fontSize: 11,
+                                                        fontWeight: FontWeight.w600,
+                                                      ),
+                                                    ),
+                                                  if (tx.customerPhone != null && tx.customerPhone!.isNotEmpty)
+                                                    Text(
+                                                      tx.customerPhone!,
+                                                      style: AppTheme.body(
+                                                        fontSize: 11,
+                                                        color: Colors.grey.shade600,
+                                                      ),
+                                                    ),
+                                                  const Spacer(),
+                                                  if (tx.feeCharged > 0)
+                                                    Text(
+                                                      '+₱${tx.feeCharged.toStringAsFixed(2)} Fee',
+                                                      style: AppTheme.heading(
+                                                        fontSize: 12,
+                                                        fontWeight: FontWeight.w700,
+                                                        color: AppColors.primary,
+                                                      ),
+                                                    ),
+                                                ],
+                                              ),
+                                              if (tx.referenceNumber != null &&
+                                                  tx.referenceNumber!.isNotEmpty) ...[
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  'Ref: ${tx.referenceNumber!}',
+                                                  style: AppTheme.mono(
+                                                    fontSize: 10,
+                                                    color: isLight
+                                                        ? Colors.blue.shade900
+                                                        : Colors.blue.shade300,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                              ],
+                                            ],
                                           ),
                                         ),
                                       ],
                                     ),
-                                    const SizedBox(height: 4),
-                                    Row(
-                                      children: [
-                                        if (tx.customerName != null && tx.customerName!.isNotEmpty)
-                                          Text(
-                                            '${tx.customerName!} • ',
-                                            style: AppTheme.body(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        if (tx.customerPhone != null && tx.customerPhone!.isNotEmpty)
-                                          Text(
-                                            tx.customerPhone!,
-                                            style: AppTheme.body(
-                                              fontSize: 11,
-                                              color: Colors.grey.shade600,
-                                            ),
-                                          ),
-                                        const Spacer(),
-                                        if (tx.feeCharged > 0)
-                                          Text(
-                                            '+₱${tx.feeCharged.toStringAsFixed(2)} Fee',
-                                            style: AppTheme.heading(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w700,
-                                              color: AppColors.primary,
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                    if (tx.referenceNumber != null &&
-                                        tx.referenceNumber!.isNotEmpty) ...[
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        'Ref: ${tx.referenceNumber!}',
-                                        style: AppTheme.mono(
-                                          fontSize: 10,
-                                          color: isLight
-                                              ? Colors.blue.shade900
-                                              : Colors.blue.shade300,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
+                                  );
+                                },
                               ),
-                            ],
-                          ),
-                        );
-                      },
+                          if (totalPages > 1) ...[
+                            const SizedBox(height: 12),
+                            TindaPaginationBar(
+                              currentPage: safePage,
+                              totalPages: totalPages,
+                              totalItems: transactions.length,
+                              isTaglish: tr.isTaglish,
+                              onPrevious: safePage > 0
+                                  ? () => setState(() => _ledgerPage = safePage - 1)
+                                  : null,
+                              onNext: safePage < totalPages - 1
+                                  ? () => setState(() => _ledgerPage = safePage + 1)
+                                  : null,
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
             ),
           ],
@@ -453,7 +571,23 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
       label: Text(label, style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600)),
       selected: _ledgerTypeFilter == key,
       selectedColor: AppColors.primary.withValues(alpha: 0.18),
-      onSelected: (_) => setState(() => _ledgerTypeFilter = key),
+      onSelected: (_) => setState(() {
+        _ledgerTypeFilter = key;
+        _ledgerPage = 0;
+      }),
+    );
+  }
+
+  Widget _buildProviderFilterChip(String key, String label) {
+    final activeColor = key == 'ALL' ? AppColors.primary : _providerColor(key);
+    return ChoiceChip(
+      label: Text(label, style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600)),
+      selected: _ledgerProviderFilter == key,
+      selectedColor: activeColor.withValues(alpha: 0.18),
+      onSelected: (_) => setState(() {
+        _ledgerProviderFilter = key;
+        _ledgerPage = 0;
+      }),
     );
   }
 
@@ -463,7 +597,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
 
   Widget _buildFeeScheduleView(AppDatabase db, AppStrings tr, bool isLight, Color borderColor) {
     return StreamBuilder<List<GcashFeeBracket>>(
-      stream: db.watchFeeBrackets(),
+      stream: _feeBracketsStream,
       builder: (context, snapshot) {
         final brackets = snapshot.data ?? [];
 
@@ -588,28 +722,31 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
     final fixedCtrl = TextEditingController(text: bracket?.fixedFee.toStringAsFixed(2) ?? '');
     final percentCtrl = TextEditingController(text: bracket?.percentageFee.toStringAsFixed(1) ?? '0.0');
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        final isLight = Theme.of(ctx).brightness == Brightness.light;
-        return Container(
-          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
-          decoration: BoxDecoration(
-            color: isLight ? Colors.white : AppColors.surfaceDark,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                bracket == null
-                    ? (tr.isTaglish ? 'Magdagdag ng Fee Bracket' : 'Add Fee Bracket')
-                    : (tr.isTaglish ? 'I-edit ang Fee Bracket' : 'Edit Fee Bracket'),
-                style: AppTheme.heading(fontSize: 18, fontWeight: FontWeight.w700),
-              ),
+    _showAdaptiveModal(
+      context,
+      builder: (ctx, isDialog) {
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    bracket == null
+                        ? (tr.isTaglish ? 'Magdagdag ng Fee Bracket' : 'Add Fee Bracket')
+                        : (tr.isTaglish ? 'I-edit ang Fee Bracket' : 'Edit Fee Bracket'),
+                    style: AppTheme.heading(fontSize: 18, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                if (isDialog)
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+              ],
+            ),
               const SizedBox(height: 14),
               Row(
                 children: [
@@ -704,8 +841,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                 ),
                 child: Text(tr.isTaglish ? 'I-SAVE ANG BRACKET' : 'SAVE BRACKET'),
               ),
-            ],
-          ),
+          ],
         );
       },
     );
@@ -724,7 +860,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
       builder: (dlgCtx) => StatefulBuilder(
         builder: (dlgCtx, setDialogState) => AlertDialog(
           title: Text(
-            tr.isTaglish ? 'I-adjust ang GCash / Cash Float' : 'Rebalance GCash / Cash Float',
+            tr.isTaglish ? 'I-adjust ang E-Wallet / Cash Float' : 'Rebalance E-Wallet / Cash Float',
             style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 17),
           ),
           content: Column(
@@ -732,7 +868,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
             children: [
               SegmentedButton<bool>(
                 segments: const [
-                  ButtonSegment(value: true, label: Text('Top-up GCash')),
+                  ButtonSegment(value: true, label: Text('Top-up E-Wallet')),
                   ButtonSegment(value: false, label: Text('Top-up Cash')),
                 ],
                 selected: {addToGcash},
@@ -759,10 +895,10 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                 final amt = double.tryParse(amountCtrl.text.trim()) ?? 0.0;
                 if (amt <= 0) return;
                 await db.recordGcash(
-                  transactionType: addToGcash ? 'CASH_OUT' : 'CASH_IN',
+                  transactionType: addToGcash ? 'FLOAT_ADJUSTMENT' : 'CASH_ADJUSTMENT',
                   amount: amt,
                   feeCharged: 0.0,
-                  notes: 'Float Rebalance',
+                  notes: addToGcash ? 'E-Wallet Top-up' : 'Cash Drawer Top-up',
                 );
                 await FeedbackHelper.triggerSuccessFeedback();
                 if (dlgCtx.mounted) Navigator.pop(dlgCtx);
@@ -792,16 +928,11 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
     bool isDuplicateRef = false;
     bool overrideDuplicate = false;
     bool deductFeeFromCashOut = false;
+    String selectedProvider = 'GCash';
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      elevation: 0,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        final isLight = Theme.of(ctx).brightness == Brightness.light;
-        final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
-
+    _showAdaptiveModal(
+      context,
+      builder: (ctx, isDialog) {
         return StatefulBuilder(
           builder: (sheetContext, setModalState) {
             final currentAmount = double.tryParse(amountCtrl.text.trim()) ?? 0.0;
@@ -838,47 +969,70 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                 ? (currentAmount - calculatedFee).clamp(0.0, double.infinity)
                 : currentAmount;
 
-            return Container(
-              padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
-              decoration: BoxDecoration(
-                color: isLight ? Colors.white : AppColors.surfaceDark,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-                border: Border.all(color: borderColor, width: 1.0),
-              ),
-              child: SafeArea(
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          CircleAvatar(
-                            backgroundColor: (isCashIn ? Colors.blue.shade600 : AppColors.primary).withAlpha(25),
-                            radius: 16,
-                            child: Icon(
-                              isCashIn ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
-                              color: isCashIn ? Colors.blue.shade600 : AppColors.primary,
-                              size: 18,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            isCashIn ? tr.cashInAction : tr.cashOutAction,
-                            style: AppTheme.heading(fontSize: 18, fontWeight: FontWeight.w700),
-                          ),
-                        ],
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      backgroundColor: (isCashIn ? Colors.blue.shade600 : AppColors.primary).withAlpha(25),
+                      radius: 16,
+                      child: Icon(
+                        isCashIn ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+                        color: isCashIn ? Colors.blue.shade600 : AppColors.primary,
+                        size: 18,
                       ),
-                      const SizedBox(height: 14),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        isCashIn ? tr.cashInAction : tr.cashOutAction,
+                        style: AppTheme.heading(fontSize: 18, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    if (isDialog)
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () => Navigator.pop(ctx),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
 
-                      TextField(
-                        controller: phoneCtrl,
-                        keyboardType: TextInputType.phone,
-                        decoration: InputDecoration(
-                          labelText: tr.isTaglish ? 'Numero ng GCash (09xx...)' : 'GCash Phone Number',
-                          prefixIcon: const Icon(Icons.phone_android_rounded, size: 20),
+                Wrap(
+                  spacing: 8,
+                  children: _walletProviders.map((provider) {
+                    final col = _providerColor(provider);
+                    final isSelected = selectedProvider == provider;
+                    return ChoiceChip(
+                      label: Text(
+                        provider,
+                        style: AppTheme.body(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: isSelected ? col : null,
                         ),
                       ),
+                      selected: isSelected,
+                      selectedColor: col.withValues(alpha: 0.16),
+                      onSelected: (_) => setModalState(() => selectedProvider = provider),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+
+                TextField(
+                  controller: phoneCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration: InputDecoration(
+                    labelText: tr.isTaglish
+                        ? 'Numero ng $selectedProvider (09xx...)'
+                        : '$selectedProvider Phone Number',
+                    prefixIcon: const Icon(Icons.phone_android_rounded, size: 20),
+                  ),
+                ),
                       const SizedBox(height: 10),
 
                       TextField(
@@ -966,7 +1120,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                               Expanded(
                                 child: Text(
                                   isCashIn
-                                      ? 'Amount exceeds GCash float (₱${currentBalance.gcashFloat.toStringAsFixed(2)}).'
+                                      ? 'Amount exceeds E-Wallet float (₱${currentBalance.gcashFloat.toStringAsFixed(2)}).'
                                       : 'Amount exceeds Cash Drawer (₱${currentBalance.cashDrawer.toStringAsFixed(2)}).',
                                   style: AppTheme.body(
                                     fontSize: 11,
@@ -1147,6 +1301,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                   referenceNumber: refNo.isEmpty ? null : refNo,
                                   customerName: name.isEmpty ? null : name,
                                   customerPhone: phone.isEmpty ? null : phone,
+                                  notes: '[$selectedProvider]',
                                 );
 
                                 await FeedbackHelper.triggerSuccessFeedback();
@@ -1157,8 +1312,8 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                     SnackBar(
                                       content: Text(
                                         tr.isTaglish
-                                            ? '${isCashIn ? "Cash-In" : "Cash-Out"} naitala! (+₱${calculatedFee.toStringAsFixed(2)} tubo)'
-                                            : '${isCashIn ? "Cash-In" : "Cash-Out"} logged! (+₱${calculatedFee.toStringAsFixed(2)} fee)',
+                                            ? '$selectedProvider ${isCashIn ? "Cash-In" : "Cash-Out"} naitala! (+₱${calculatedFee.toStringAsFixed(2)} tubo)'
+                                            : '$selectedProvider ${isCashIn ? "Cash-In" : "Cash-Out"} logged! (+₱${calculatedFee.toStringAsFixed(2)} fee)',
                                       ),
                                       backgroundColor: AppColors.primary,
                                     ),
@@ -1176,10 +1331,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                           style: AppTheme.heading(fontWeight: FontWeight.w700),
                         ),
                       ),
-                    ],
-                  ),
-                ),
-              ),
+              ],
             );
           },
         );
@@ -1246,8 +1398,8 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
             ],
             Text(
               tr.isTaglish
-                  ? 'O i-paste ang SMS resibo ng GCash para kunin ang 13-digit Reference No. at halaga.'
-                  : 'Or paste GCash SMS receipt text to extract 13-digit Reference No. and amount.',
+                  ? 'O i-paste ang SMS resibo ng E-Wallet para kunin ang 13-digit Reference No. at halaga.'
+                  : 'Or paste E-Wallet SMS receipt text to extract 13-digit Reference No. and amount.',
               style: AppTheme.body(fontSize: 12, color: Colors.grey.shade600),
             ),
             const SizedBox(height: 10),
@@ -1287,131 +1439,80 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
 
     if (!context.mounted) return;
 
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        final isLight = Theme.of(ctx).brightness == Brightness.light;
-        return Container(
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            color: isLight ? Colors.white : AppColors.surfaceDark,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                tr.isTaglish ? 'I-print ang GCash Rate Card' : 'Print GCash Rate Card',
-                style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 18),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                tr.isTaglish
+    _showAdaptiveModal(
+      context,
+      builder: (ctx, isDialog) {
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    tr.isTaglish ? 'I-print ang E-Wallet Rate Card' : 'Print E-Wallet Rate Card',
+                    style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 18),
+                  ),
+                ),
+                if (isDialog)
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              tr.isTaglish
                   ? 'Pumili ng format para i-laminate sa tindahan o i-print sa thermal printer:'
                   : 'Choose format to laminate on store grill or print via thermal printer:',
-                style: AppTheme.body(fontSize: 12, color: Colors.grey.shade600),
-              ),
-              const SizedBox(height: 16),
-              ListTile(
-                leading: const Icon(Icons.picture_as_pdf_rounded, color: Colors.blue),
-                title: Text(tr.isTaglish ? 'Standard A4 Poster (Pang-Laminate)' : 'Standard A4 Poster (Lamination)'),
-                subtitle: Text(tr.isTaglish ? 'Buong laki para isabit sa tindahan' : 'Full size for store signage', style: const TextStyle(fontSize: 11)),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  await RateCardPdfService.printOrShareRateCard(
-                    storeName: 'Sari-Sari Store',
-                    brackets: brackets,
-                    format: RateCardFormat.a4Sheet,
-                  );
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.note_rounded, color: Colors.indigo),
-                title: Text(tr.isTaglish ? 'A5 Half Sheet Flyer' : 'A5 Half Sheet Flyer'),
-                subtitle: Text(tr.isTaglish ? 'Kalahating papel, compact flyer' : 'Half sheet, compact poster', style: const TextStyle(fontSize: 11)),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  await RateCardPdfService.printOrShareRateCard(
-                    storeName: 'Sari-Sari Store',
-                    brackets: brackets,
-                    format: RateCardFormat.a5HalfSheet,
-                  );
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.receipt_long_rounded, color: AppColors.primary),
-                title: Text(tr.isTaglish ? 'Thermal Receipt (58mm / 80mm)' : 'Thermal Receipt (58mm / 80mm)'),
-                subtitle: Text(tr.isTaglish ? 'Bluetooth thermal printer mini receipt' : 'Bluetooth thermal printer mini receipt', style: const TextStyle(fontSize: 11)),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  await RateCardPdfService.printOrShareRateCard(
-                    storeName: 'Sari-Sari Store',
-                    brackets: brackets,
-                    format: RateCardFormat.posThermal80mm,
-                  );
-                },
-              ),
-            ],
-          ),
+              style: AppTheme.body(fontSize: 12, color: Colors.grey.shade600),
+            ),
+            const SizedBox(height: 16),
+            ListTile(
+              leading: const Icon(Icons.picture_as_pdf_rounded, color: Colors.blue),
+              title: Text(tr.isTaglish ? 'Standard A4 Poster (Pang-Laminate)' : 'Standard A4 Poster (Lamination)'),
+              subtitle: Text(tr.isTaglish ? 'Buong laki para isabit sa tindahan' : 'Full size for store signage', style: const TextStyle(fontSize: 11)),
+              onTap: () async {
+                Navigator.pop(ctx);
+                await RateCardPdfService.printOrShareRateCard(
+                  storeName: ref.read(storeProfileProvider).storeName,
+                  brackets: brackets,
+                  format: RateCardFormat.a4Sheet,
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.note_rounded, color: Colors.indigo),
+              title: Text(tr.isTaglish ? 'A5 Half Sheet Flyer' : 'A5 Half Sheet Flyer'),
+              subtitle: Text(tr.isTaglish ? 'Kalahating papel, compact flyer' : 'Half sheet, compact poster', style: const TextStyle(fontSize: 11)),
+              onTap: () async {
+                Navigator.pop(ctx);
+                await RateCardPdfService.printOrShareRateCard(
+                  storeName: ref.read(storeProfileProvider).storeName,
+                  brackets: brackets,
+                  format: RateCardFormat.a5HalfSheet,
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.receipt_long_rounded, color: AppColors.primary),
+              title: Text(tr.isTaglish ? 'Thermal Receipt (58mm / 80mm)' : 'Thermal Receipt (58mm / 80mm)'),
+              subtitle: Text(tr.isTaglish ? 'Bluetooth thermal printer mini receipt' : 'Bluetooth thermal printer mini receipt', style: const TextStyle(fontSize: 11)),
+              onTap: () async {
+                Navigator.pop(ctx);
+                await RateCardPdfService.printOrShareRateCard(
+                  storeName: ref.read(storeProfileProvider).storeName,
+                  brackets: brackets,
+                  format: RateCardFormat.posThermal80mm,
+                );
+              },
+            ),
+          ],
         );
       },
     );
   }
 
-  // --------------------------------------------------------------------------
-  // SOFT BALANCE CARD HELPER
-  // --------------------------------------------------------------------------
-
-  Widget _buildSoftBalanceCard(
-    BuildContext context, {
-    required String title,
-    required String amount,
-    required String subtitle,
-    required IconData icon,
-    required Color color,
-  }) {
-    final isLight = Theme.of(context).brightness == Brightness.light;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: SoftDecorations.card(context, radius: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              CircleAvatar(
-                backgroundColor: color.withAlpha(25),
-                radius: 15,
-                child: Icon(icon, color: color, size: 16),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  title,
-                  style: AppTheme.body(
-                    fontSize: 11,
-                    color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            amount,
-            style: AppTheme.heading(fontSize: 18, fontWeight: FontWeight.w800, color: color),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            subtitle,
-            style: AppTheme.body(fontSize: 10, color: Colors.grey.shade600),
-          ),
-        ],
-      ),
-    );
-  }
 }

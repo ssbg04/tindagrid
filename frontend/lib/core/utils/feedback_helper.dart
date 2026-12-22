@@ -8,6 +8,8 @@ class FeedbackHelper {
   static final AudioPlayer _player = AudioPlayer();
   static Uint8List? _cachedSuccessBeep;
   static Uint8List? _cachedErrorBuzz;
+  static bool soundEnabled = true;
+  static bool hapticsEnabled = true;
 
   /// Generate a valid mono PCM WAV in memory
   static Uint8List _generateWav({
@@ -84,59 +86,67 @@ class FeedbackHelper {
   /// Trigger crisp scanner success: High beep (1750 Hz) + 50ms light haptic pulse
   static Future<void> triggerSuccessFeedback() async {
     // 1. Haptics
-    try {
-      final hasVib = await Vibration.hasVibrator();
-      if (hasVib == true) {
-        await Vibration.vibrate(duration: 50);
-      } else {
-        await HapticFeedback.lightImpact();
-      }
-    } catch (_) {
+    if (hapticsEnabled) {
       try {
-        await HapticFeedback.lightImpact();
-      } catch (_) {}
+        final hasVib = await Vibration.hasVibrator();
+        if (hasVib == true) {
+          await Vibration.vibrate(duration: 50);
+        } else {
+          await HapticFeedback.lightImpact();
+        }
+      } catch (_) {
+        try {
+          await HapticFeedback.lightImpact();
+        } catch (_) {}
+      }
     }
 
     // 2. Audio (High Crisp Beep ~1750Hz, 70ms)
-    try {
-      _cachedSuccessBeep ??= _generateWav(
-        frequency: 1750,
-        durationSeconds: 0.08,
-      );
-      await _player.stop();
-      await _player.play(BytesSource(_cachedSuccessBeep!));
-    } catch (e) {
-      debugPrint('Audio playback error: $e');
+    if (soundEnabled) {
+      try {
+        _cachedSuccessBeep ??= _generateWav(
+          frequency: 1750,
+          durationSeconds: 0.08,
+        );
+        await _player.stop();
+        await _player.play(BytesSource(_cachedSuccessBeep!));
+      } catch (e) {
+        debugPrint('Audio playback error: $e');
+      }
     }
   }
 
   /// Trigger failure: Low double-buzz (350 Hz) + heavy double haptic pulse
   static Future<void> triggerFailureFeedback() async {
     // 1. Haptics (Heavy Double Pulse: 100ms on, 80ms off, 100ms on)
-    try {
-      final hasCustom = await Vibration.hasCustomVibrationsSupport();
-      if (hasCustom == true) {
-        await Vibration.vibrate(pattern: [0, 90, 70, 90]);
-      } else {
-        await HapticFeedback.heavyImpact();
-      }
-    } catch (_) {
+    if (hapticsEnabled) {
       try {
-        await HapticFeedback.heavyImpact();
-      } catch (_) {}
+        final hasCustom = await Vibration.hasCustomVibrationsSupport();
+        if (hasCustom == true) {
+          await Vibration.vibrate(pattern: [0, 90, 70, 90]);
+        } else {
+          await HapticFeedback.heavyImpact();
+        }
+      } catch (_) {
+        try {
+          await HapticFeedback.heavyImpact();
+        } catch (_) {}
+      }
     }
 
     // 2. Audio (Low Double Buzz ~350Hz, 250ms)
-    try {
-      _cachedErrorBuzz ??= _generateWav(
-        frequency: 350,
-        durationSeconds: 0.25,
-        isDoubleBuzz: true,
-      );
-      await _player.stop();
-      await _player.play(BytesSource(_cachedErrorBuzz!));
-    } catch (e) {
-      debugPrint('Audio playback error: $e');
+    if (soundEnabled) {
+      try {
+        _cachedErrorBuzz ??= _generateWav(
+          frequency: 350,
+          durationSeconds: 0.25,
+          isDoubleBuzz: true,
+        );
+        await _player.stop();
+        await _player.play(BytesSource(_cachedErrorBuzz!));
+      } catch (e) {
+        debugPrint('Audio playback error: $e');
+      }
     }
   }
 }

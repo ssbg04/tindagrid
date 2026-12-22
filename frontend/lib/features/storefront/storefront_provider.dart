@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../core/auth/auth_provider.dart';
 import '../../core/constants/api_constants.dart';
+import '../settings/store_profile_provider.dart';
 import 'storefront_service.dart';
 
 class StorefrontState {
@@ -9,9 +11,12 @@ class StorefrontState {
   final String name;
   final String slug;
   final String address;
+  final String phone;
+  final String receiptFooter;
   final double? latitude;
   final double? longitude;
   final String? photoUrl;
+  final List<StorefrontPhotoItem> uploadedPhotos;
   final bool isPublic;
   final bool isLoading;
   final String? errorMessage;
@@ -21,9 +26,12 @@ class StorefrontState {
     required this.name,
     required this.slug,
     required this.address,
+    this.phone = '',
+    this.receiptFooter = 'Salamat sa pagtangkilik!',
     this.latitude,
     this.longitude,
     this.photoUrl,
+    this.uploadedPhotos = const [],
     required this.isPublic,
     this.isLoading = false,
     this.errorMessage,
@@ -36,9 +44,13 @@ class StorefrontState {
     String? name,
     String? slug,
     String? address,
+    String? phone,
+    String? receiptFooter,
     double? latitude,
     double? longitude,
     String? photoUrl,
+    bool clearPhotoUrl = false,
+    List<StorefrontPhotoItem>? uploadedPhotos,
     bool? isPublic,
     bool? isLoading,
     String? errorMessage,
@@ -48,9 +60,12 @@ class StorefrontState {
       name: name ?? this.name,
       slug: slug ?? this.slug,
       address: address ?? this.address,
+      phone: phone ?? this.phone,
+      receiptFooter: receiptFooter ?? this.receiptFooter,
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
-      photoUrl: photoUrl ?? this.photoUrl,
+      photoUrl: clearPhotoUrl ? null : (photoUrl ?? this.photoUrl),
+      uploadedPhotos: uploadedPhotos ?? this.uploadedPhotos,
       isPublic: isPublic ?? this.isPublic,
       isLoading: isLoading ?? this.isLoading,
       errorMessage: errorMessage,
@@ -62,24 +77,34 @@ class StorefrontNotifier extends Notifier<StorefrontState> {
   @override
   StorefrontState build() {
     final auth = ref.watch(authProvider);
+    final localProfile = ref.watch(storeProfileProvider);
     final s = auth.store;
     if (s != null) {
       return StorefrontState(
         storeId: s.id,
-        name: s.name,
+        name: localProfile.storeName != 'Sari-Sari Store' ? localProfile.storeName : s.name,
         slug: s.slug,
-        address: 'Brgy 174, Caloocan City',
+        address: localProfile.address,
+        phone: localProfile.phone,
+        receiptFooter: localProfile.receiptFooter,
         latitude: 14.7566,
         longitude: 121.0450,
         isPublic: s.isPublic,
       );
     }
 
-    return const StorefrontState(
+    final fallbackSlug = localProfile.storeName
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+        .replaceAll(RegExp(r'^-|-$'), '');
+
+    return StorefrontState(
       storeId: 'demo-store-id',
-      name: "Aling Nena's Sari-Sari Store",
-      slug: 'aling-nena',
-      address: 'Brgy 174, Caloocan City',
+      name: localProfile.storeName,
+      slug: fallbackSlug.isEmpty ? 'sari-sari-store' : fallbackSlug,
+      address: localProfile.address,
+      phone: localProfile.phone,
+      receiptFooter: localProfile.receiptFooter,
       latitude: 14.7566,
       longitude: 121.0450,
       isPublic: false,
@@ -105,37 +130,161 @@ class StorefrontNotifier extends Notifier<StorefrontState> {
     }
   }
 
-  /// Updates Store Name, Slug, and Address
+  /// Updates Store Name, Slug, Address, Phone, and Receipt Footer locally & in cloud DB
   Future<bool> updateDetails({
     required String name,
     required String slug,
     required String address,
+    String? phone,
+    String? receiptFooter,
   }) async {
     state = state.copyWith(isLoading: true, errorMessage: null);
+    final cleanName = name.trim().isEmpty ? 'Sari-Sari Store' : name.trim();
     final cleanSlug = slug.toLowerCase().replaceAll(RegExp(r'[^a-z0-9\-]'), '-');
+    final nextPhone = phone ?? state.phone;
+    final nextFooter = receiptFooter ?? state.receiptFooter;
+
+    // 1. Always persist locally first (offline-first for receipts & PDFs)
+    await ref.read(storeProfileProvider.notifier).updateProfile(
+          storeName: cleanName,
+          phone: nextPhone,
+          address: address.trim(),
+          receiptFooter: nextFooter,
+        );
+
+    // 2. Sync to cloud PostgreSQL Store table when online
     try {
       await _service.updateStoreProfile(
         storeId: state.storeId,
-        name: name,
+        name: cleanName,
         slug: cleanSlug,
-        address: address,
+        address: address.trim(),
+        phone: nextPhone.trim(),
+        receiptFooter: nextFooter.trim(),
       );
+    } catch (_) {
+      // Offline fallback: local profile is already saved
+    }
+
+    state = state.copyWith(
+      name: cleanName,
+      slug: cleanSlug,
+      address: address.trim(),
+      phone: nextPhone.trim(),
+      receiptFooter: nextFooter.trim(),
+      isLoading: false,
+    );
+    return true;
+  }
+
+  /// Auto-fetches current store profile (including active photoUrl & GPS) and R2 photo history
+  Future<void> refreshFromCloud() async {
+    if (state.storeId.isEmpty || state.storeId == 'demo-store-id') return;
+    try {
+      final meta = await _service.fetchStoreProfileById(state.storeId);
+      List<StorefrontPhotoItem> photos = state.uploadedPhotos;
+      try {
+        photos = await _service.listStorePhotos(state.storeId);
+      } catch (_) {}
+
       state = state.copyWith(
-        name: name,
-        slug: cleanSlug,
-        address: address,
+        name: meta.name.isNotEmpty ? meta.name : state.name,
+        slug: meta.slug.isNotEmpty ? meta.slug : state.slug,
+        address: meta.address ?? state.address,
+        phone: meta.contactPhone ?? state.phone,
+        receiptFooter: meta.receiptFooter ?? state.receiptFooter,
+        latitude: meta.latitude ?? state.latitude,
+        longitude: meta.longitude ?? state.longitude,
+        photoUrl: meta.photoUrl,
+        clearPhotoUrl: meta.photoUrl == null,
+        uploadedPhotos: photos,
+        isPublic: meta.isPublic,
+      );
+    } catch (_) {
+      // Offline or unreachable: keep current local state silently
+    }
+  }
+
+  /// Refreshes R2 photo gallery for this store
+  Future<void> refreshPhotos() async {
+    if (state.storeId.isEmpty || state.storeId == 'demo-store-id') return;
+    try {
+      final photos = await _service.listStorePhotos(state.storeId);
+      state = state.copyWith(uploadedPhotos: photos);
+    } catch (_) {}
+  }
+
+  /// Reuses an existing R2 uploaded photo as active storefront cover
+  Future<bool> selectExistingPhoto(String publicUrl) async {
+    state = state.copyWith(isLoading: true, errorMessage: null);
+    try {
+      await _service.updateStoreProfile(
+        storeId: state.storeId,
+        photoUrl: publicUrl,
+      );
+      state = state.copyWith(photoUrl: publicUrl, isLoading: false);
+      return true;
+    } catch (e) {
+      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+      return false;
+    }
+  }
+
+  /// Deletes an uploaded photo from R2 (and clears active cover if it was active)
+  Future<bool> deletePhoto(StorefrontPhotoItem photo) async {
+    state = state.copyWith(isLoading: true, errorMessage: null);
+    try {
+      final clearedActive = await _service.deleteStorePhoto(
+        storeId: state.storeId,
+        fileKey: photo.fileKey,
+      );
+      final remaining = state.uploadedPhotos
+          .where((p) => p.fileKey != photo.fileKey)
+          .toList();
+      state = state.copyWith(
+        uploadedPhotos: remaining,
+        clearPhotoUrl: clearedActive || state.photoUrl == photo.publicUrl,
         isLoading: false,
       );
       return true;
     } catch (e) {
-      // Update local state even if offline
-      state = state.copyWith(
-        name: name,
-        slug: cleanSlug,
-        address: address,
-        isLoading: false,
+      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+      return false;
+    }
+  }
+
+  /// Detects real device GPS coordinates (Android/iOS/Web) and saves them
+  Future<({double lat, double lng})> detectAndSaveCurrentGps() async {
+    state = state.copyWith(isLoading: true, errorMessage: null);
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        throw Exception('Location services are disabled. Please turn on GPS.');
+      }
+
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied) {
+        throw Exception('Location permission denied.');
+      }
+      if (permission == LocationPermission.deniedForever) {
+        throw Exception('Location permission permanently denied. Enable it in device settings.');
+      }
+
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 15),
+        ),
       );
-      return true;
+
+      await updateGpsCoordinates(pos.latitude, pos.longitude);
+      return (lat: pos.latitude, lng: pos.longitude);
+    } catch (e) {
+      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+      rethrow;
     }
   }
 
@@ -172,6 +321,7 @@ class StorefrontNotifier extends Notifier<StorefrontState> {
       );
 
       state = state.copyWith(photoUrl: url, isLoading: false);
+      await refreshPhotos();
       return url;
     } catch (e) {
       // Fallback mock photo URL if offline

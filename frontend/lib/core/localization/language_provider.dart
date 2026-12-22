@@ -21,7 +21,7 @@ class AppStrings {
   String get navPos => isTaglish ? 'POS' : 'POS';
   String get navInventory => isTaglish ? 'Paninda' : 'Inventory';
   String get navDebts => isTaglish ? 'Utang' : 'Debts';
-  String get navGcash => isTaglish ? 'GCash' : 'GCash';
+  String get navGcash => 'E-Wallet';
   String get navSettings => isTaglish ? 'Settings' : 'Settings';
 
   // POS Screen
@@ -76,9 +76,9 @@ class AppStrings {
   String get dueDate => isTaglish ? 'Petsa ng Bayaran' : 'Due Date';
   String get settleDebt => isTaglish ? 'Maningil / Magbayad' : 'Settle Payment';
 
-  // GCash Screen
-  String get gcashTitle => isTaglish ? 'GCash Float & Transaksyon' : 'GCash Float & Ledger';
-  String get ewalletFloat => isTaglish ? 'GCash E-Wallet Balance' : 'GCash E-Wallet Balance';
+  // E-Wallet Screen
+  String get gcashTitle => isTaglish ? 'E-Wallet Float & Transaksyon' : 'E-Wallet Float & Ledger';
+  String get ewalletFloat => isTaglish ? 'E-Wallet Balance' : 'E-Wallet Balance';
   String get cashBoxDrawer => isTaglish ? 'Pera sa Kahon (Cash Box)' : 'Cash Drawer (Physical Cash)';
   String get cashInAction => isTaglish ? 'Cash-In (Pasa Pera)' : 'Cash-In (Deposit/Send)';
   String get cashOutAction => isTaglish ? 'Cash-Out (Pera Palit)' : 'Cash-Out (Withdraw)';

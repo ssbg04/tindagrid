@@ -27,7 +27,7 @@ void main() {
     expect(find.text('POS'), findsOneWidget);
     expect(find.text('Inventory'), findsOneWidget);
     expect(find.text('Debts'), findsOneWidget);
-    expect(find.text('GCash'), findsOneWidget);
+    expect(find.text('E-Wallet'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
 
     // 3. Test Navigation Bar Switch to Settings Screen

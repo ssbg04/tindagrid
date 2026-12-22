@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { z } from 'zod';
 import { parseJsonBody, parseOptionalJsonBody, parseQuery } from '../../lib/http.js';
 import { rateLimit } from '../../middleware/rate-limit.js';
 import type { AppDeps, AppEnv } from '../../types.js';
@@ -40,6 +41,28 @@ export function createStorefrontRoutes({ db, r2 }: AppDeps) {
       query.limit,
     );
     return c.json(stores);
+  });
+
+  app.get('/id/:storeId', async (c) => {
+    const result = await storefrontService.getStoreById(c.req.param('storeId'));
+    return c.json(result);
+  });
+
+  app.get('/:storeId/photos', async (c) => {
+    const result = await storefrontService.listStorePhotos(c.req.param('storeId'));
+    return c.json(result);
+  });
+
+  app.delete('/:storeId/photos', async (c) => {
+    const body = await parseJsonBody(
+      c,
+      z.object({ fileKey: z.string().trim().min(1) }),
+    );
+    const result = await storefrontService.deleteStorePhoto(
+      c.req.param('storeId'),
+      body.fileKey,
+    );
+    return c.json(result);
   });
 
   app.get('/:slug/products', async (c) => {

@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'package:drift/drift.dart' as drift;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:forui/forui.dart';
 import 'package:http/http.dart' as http;
 import '../../core/auth/auth_provider.dart';
 import '../../core/constants/api_constants.dart';
@@ -14,8 +16,10 @@ import '../../core/sync/sync_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/frost_surface.dart';
 import '../../core/theme/theme_provider.dart';
+import '../../core/widgets/tinda_ui.dart';
 import '../assistant/local_llm_service.dart';
 import '../storefront/storefront_settings_card.dart';
+import 'store_profile_provider.dart';
 
 
 class SettingsScreen extends ConsumerWidget {
@@ -26,10 +30,45 @@ class SettingsScreen extends ConsumerWidget {
     final tr = ref.watch(stringsProvider);
     final currentLang = ref.watch(languageProvider);
     final currentTheme = ref.watch(themeModeProvider);
+    final profile = ref.watch(storeProfileProvider);
+    final reduceBlur = ref.watch(reduceBlurProvider);
     final authState = ref.watch(authProvider);
     final syncState = ref.watch(syncProvider);
     final isLight = Theme.of(context).brightness == Brightness.light;
     final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
+    final subColor = isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
+
+    final preferencesCard = _buildPreferencesCard(
+      context,
+      ref,
+      tr: tr,
+      currentTheme: currentTheme,
+      currentLang: currentLang,
+      reduceBlur: reduceBlur,
+      profile: profile,
+      isLight: isLight,
+      borderColor: borderColor,
+      subColor: subColor,
+    );
+
+    final cloudSyncCard = _buildCloudSyncCard(
+      context,
+      ref,
+      tr: tr,
+      authState: authState,
+      syncState: syncState,
+      isLight: isLight,
+      borderColor: borderColor,
+      subColor: subColor,
+    );
+
+    final securityAndSystemCard = _buildSecurityAndSystemCard(
+      context,
+      ref,
+      tr: tr,
+      borderColor: borderColor,
+      subColor: subColor,
+    );
 
     return Scaffold(
       appBar: FrostAppBar(
@@ -38,705 +77,885 @@ class SettingsScreen extends ConsumerWidget {
           style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 20),
         ),
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 900),
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              // Soft UI Theme Switcher Section (Light / Dark / System)
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: SoftDecorations.card(context, radius: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      isLight ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                      color: AppColors.primary,
-                      size: 22,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      tr.themeSection,
-                      style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 15),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    // Light Theme Button
-                    Expanded(
-                      child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: currentTheme == ThemeMode.light
-                              ? AppColors.primary
-                              : Colors.transparent,
-                          foregroundColor: currentTheme == ThemeMode.light
-                              ? Colors.white
-                              : (isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark),
-                          side: BorderSide(
-                            color: currentTheme == ThemeMode.light
-                                ? AppColors.primary
-                                : borderColor,
-                            width: 1.0,
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                        onPressed: () {
-                          ref.read(themeModeProvider.notifier).setThemeMode(ThemeMode.light);
-                        },
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.wb_sunny_rounded, size: 16),
-                            const SizedBox(width: 6),
-                            Text(tr.themeLight, style: AppTheme.body(fontWeight: FontWeight.w700, fontSize: 12)),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    // Dark Theme Button
-                    Expanded(
-                      child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: currentTheme == ThemeMode.dark
-                              ? AppColors.primary
-                              : Colors.transparent,
-                          foregroundColor: currentTheme == ThemeMode.dark
-                              ? Colors.white
-                              : (isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark),
-                          side: BorderSide(
-                            color: currentTheme == ThemeMode.dark
-                                ? AppColors.primary
-                                : borderColor,
-                            width: 1.0,
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                        onPressed: () {
-                          ref.read(themeModeProvider.notifier).setThemeMode(ThemeMode.dark);
-                        },
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.nightlight_round, size: 16),
-                            const SizedBox(width: 6),
-                            Text(tr.themeDark, style: AppTheme.body(fontWeight: FontWeight.w700, fontSize: 12)),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    // System Mode Button
-                    Expanded(
-                      child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: currentTheme == ThemeMode.system
-                              ? AppColors.primary
-                              : Colors.transparent,
-                          foregroundColor: currentTheme == ThemeMode.system
-                              ? Colors.white
-                              : (isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark),
-                          side: BorderSide(
-                            color: currentTheme == ThemeMode.system
-                                ? AppColors.primary
-                                : borderColor,
-                            width: 1.0,
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                        onPressed: () {
-                          ref.read(themeModeProvider.notifier).setThemeMode(ThemeMode.system);
-                        },
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.settings_suggest_rounded, size: 16),
-                            const SizedBox(width: 6),
-                            Text(tr.themeSystem, style: AppTheme.body(fontWeight: FontWeight.w700, fontSize: 12)),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Divider(height: 1, color: borderColor),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.battery_saver_rounded,
-                      size: 18,
-                      color: ref.watch(reduceBlurProvider)
-                          ? AppColors.primary
-                          : (isLight
-                              ? AppColors.textSecondaryLight
-                              : AppColors.textSecondaryDark),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Reduce Blur (Battery Saver)',
-                            style: AppTheme.body(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
-                            ),
-                          ),
-                          Text(
-                            'Disables frosted glass blur to save battery & RAM',
-                            style: AppTheme.body(
-                              fontSize: 11,
-                              color: isLight
-                                  ? AppColors.textSecondaryLight
-                                  : AppColors.textSecondaryDark,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Switch.adaptive(
-                      value: ref.watch(reduceBlurProvider),
-                      activeTrackColor: AppColors.primary,
-                      onChanged: (val) {
-                        ref.read(reduceBlurProvider.notifier).setEnabled(val);
-                      },
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          // Soft UI Language Switcher Section (Taglish / English)
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: SoftDecorations.card(context, radius: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.language_rounded, color: AppColors.primary, size: 22),
-                    const SizedBox(width: 8),
-                    Text(
-                      tr.languageSection,
-                      style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 15),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: currentLang == AppLanguage.taglish
-                              ? AppColors.primary
-                              : Colors.transparent,
-                          foregroundColor: currentLang == AppLanguage.taglish
-                              ? Colors.white
-                              : (isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark),
-                          side: BorderSide(
-                            color: currentLang == AppLanguage.taglish
-                                ? AppColors.primary
-                                : borderColor,
-                            width: 1.0,
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                        onPressed: () {
-                          ref.read(languageProvider.notifier).setLanguage(AppLanguage.taglish);
-                        },
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Text('🇵🇭 ', style: TextStyle(fontSize: 15)),
-                            Text('Taglish', style: AppTheme.body(fontWeight: FontWeight.w700, fontSize: 13)),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: currentLang == AppLanguage.english
-                              ? AppColors.primary
-                              : Colors.transparent,
-                          foregroundColor: currentLang == AppLanguage.english
-                              ? Colors.white
-                              : (isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark),
-                          side: BorderSide(
-                            color: currentLang == AppLanguage.english
-                                ? AppColors.primary
-                                : borderColor,
-                            width: 1.0,
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                        onPressed: () {
-                          ref.read(languageProvider.notifier).setLanguage(AppLanguage.english);
-                        },
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Text('🇺🇸 ', style: TextStyle(fontSize: 15)),
-                            Text('English', style: AppTheme.body(fontWeight: FontWeight.w700, fontSize: 13)),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          // Soft UI Cloud Sync & Multi-Device Sync Card
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: SoftDecorations.card(context, radius: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.cloud_sync_rounded, color: AppColors.primary, size: 22),
-                        const SizedBox(width: 8),
-                        Text(
-                          tr.cloudBackupTitle,
-                          style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 15),
-                        ),
-                      ],
-                    ),
-                    // Online / Offline Status Badge
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: syncState.isOnline
-                            ? AppColors.primaryLight.withValues(alpha: 0.3)
-                            : Colors.amber.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          CircleAvatar(
-                            radius: 4,
-                            backgroundColor: syncState.isOnline ? AppColors.primary : Colors.amber.shade800,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            syncState.isOnline
-                                ? (tr.isTaglish ? 'Online' : 'Online')
-                                : (tr.isTaglish ? 'Offline (Ligtas)' : 'Offline (Safe)'),
-                            style: AppTheme.body(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: syncState.isOnline ? AppColors.primary : Colors.amber.shade900,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  tr.cloudBackupSubtitle,
-                  style: AppTheme.body(
-                    fontSize: 12,
-                    color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                // Cloud Account Sign-In / Status Banner (Better Auth: Google + Email)
-                _CloudAccountSection(
-                  authState: authState,
-                  isTaglish: tr.isTaglish,
-                  isLight: isLight,
-                  borderColor: borderColor,
-                ),
-                const SizedBox(height: 12),
-
-                // Live Sync Status Box
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: isLight ? AppColors.backgroundLight : AppColors.backgroundDark,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: borderColor, width: 0.8),
-                  ),
-                  child: Column(
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final isWide = constraints.maxWidth >= 900;
+          if (isWide) {
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1120),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              tr.isTaglish ? 'Mga Bagong Benta (Naka-queue):' : 'Pending Local Changes:',
-                              style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: syncState.pendingCount > 0
-                                  ? Colors.amber.withValues(alpha: 0.2)
-                                  : AppColors.primaryLight.withValues(alpha: 0.3),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              syncState.pendingCount > 0
-                                  ? '${syncState.pendingCount} ${tr.isTaglish ? "naghihintay" : "pending"}'
-                                  : (tr.isTaglish ? '0 (Updated)' : '0 (Up to date)'),
-                              style: AppTheme.body(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: syncState.pendingCount > 0 ? Colors.amber.shade900 : AppColors.primary,
-                              ),
-                            ),
-                          ),
-                        ],
+                      Expanded(
+                        child: Column(
+                          children: [
+                            preferencesCard,
+                            const SizedBox(height: 14),
+                            securityAndSystemCard,
+                          ],
+                        ),
                       ),
-                      const SizedBox(height: 8),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              tr.isTaglish ? 'Huling Na-sync:' : 'Last Cloud Sync:',
-                              style: AppTheme.body(fontSize: 12, color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            syncState.lastSyncedAt != null
-                                ? '${syncState.lastSyncedAt!.hour.toString().padLeft(2, '0')}:${syncState.lastSyncedAt!.minute.toString().padLeft(2, '0')} (${syncState.lastSyncedAt!.month}/${syncState.lastSyncedAt!.day})'
-                                : (tr.isTaglish ? 'Hindi pa' : 'Not yet'),
-                            style: AppTheme.body(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          children: [
+                            cloudSyncCard,
+                            const SizedBox(height: 14),
+                            const StorefrontSettingsCard(),
+                            const SizedBox(height: 14),
+                            const _LocalAiSettingsCard(),
+                          ],
+                        ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
+              ),
+            );
+          }
 
-                // Action Buttons: Sync Now & Disaster Recovery
-                Row(
-                  children: [
-                    // Manual "Sync Now" Button
-                    Expanded(
-                      flex: 3,
-                      child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(46),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                        onPressed: syncState.isSyncing
-                            ? null
-                            : () async {
-                                final scaffold = ScaffoldMessenger.of(context);
-                                if (!authState.isAuthenticated) {
-                                  scaffold.showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        tr.isTaglish
-                                            ? 'Mag-sign in muna gamit ang Google o Email para makapag-sync.'
-                                            : 'Sign in with Google or Email first to sync with cloud.',
-                                      ),
-                                      backgroundColor: Colors.amber.shade800,
-                                    ),
-                                  );
-                                  return;
-                                }
-                                try {
-                                  final success = await ref.read(syncProvider.notifier).syncNow();
-                                  scaffold.showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        success
-                                            ? (tr.isTaglish
-                                                ? 'Matagumpay na nai-sync sa Neon Cloud!'
-                                                : 'Successfully synced with Neon Cloud!')
-                                            : (tr.isTaglish
-                                                ? 'Naka-offline. Ligtas ang benta sa lokal database.'
-                                                : 'Offline. Sales safely preserved locally.'),
-                                      ),
-                                      backgroundColor:
-                                          success ? AppColors.primary : Colors.amber.shade800,
-                                    ),
-                                  );
-                                } catch (e) {
-                                  scaffold.showSnackBar(
-                                    SnackBar(
-                                      content: Text('Sync Error: $e'),
-                                      backgroundColor: Colors.red.shade700,
-                                    ),
-                                  );
-                                }
-                              },
-                        icon: syncState.isSyncing
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                              )
-                            : const Icon(Icons.sync_rounded, size: 18),
-                        label: Text(
-                          syncState.isSyncing
-                              ? (tr.isTaglish ? 'Nagsi-sync...' : 'Syncing...')
-                              : tr.syncNowButton,
-                          style: AppTheme.heading(fontSize: 13, fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  preferencesCard,
+                  const SizedBox(height: 14),
+                  cloudSyncCard,
+                  const SizedBox(height: 14),
+                  const StorefrontSettingsCard(),
+                  const SizedBox(height: 14),
+                  const _LocalAiSettingsCard(),
+                  const SizedBox(height: 14),
+                  securityAndSystemCard,
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 
-                    // Disaster Recovery / Restore from Cloud Button
-                    Expanded(
-                      flex: 2,
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(46),
-                          side: BorderSide(color: borderColor),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                        onPressed: syncState.isRestoring
-                            ? null
-                            : () async {
-                                if (!authState.isAuthenticated) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        tr.isTaglish
-                                            ? 'Mag-sign in muna bago mag-restore mula sa cloud.'
-                                            : 'Sign in first to restore data from cloud.',
-                                      ),
-                                      backgroundColor: Colors.amber.shade800,
-                                    ),
-                                  );
-                                  return;
-                                }
-                                final confirm = await showDialog<bool>(
-                                  context: context,
-                                  builder: (ctx) => AlertDialog(
-                                    title: Row(
-                                      children: [
-                                        const Icon(Icons.settings_backup_restore_rounded, color: AppColors.primary),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          tr.isTaglish ? 'Disaster Recovery' : 'Disaster Recovery',
-                                          style: AppTheme.heading(fontWeight: FontWeight.w700),
-                                        ),
-                                      ],
-                                    ),
-                                    content: Text(
-                                      tr.isTaglish
-                                          ? 'I-restore ang buong tindahan mula sa Neon Cloud?\n\nBabawiin ang lahat ng produkto, utang, at mga talaan mula sa backup. Tamang-tama ito kung bago ang iyong cellphone o nag-log in ka sa laptop.'
-                                          : 'Restore entire store catalog and ledgers from Neon Cloud?\n\nThis will rehydrate your products, debts, and sales from the cloud backup. Ideal when logging in on a secondary device or replacement phone.',
-                                      style: AppTheme.body(fontSize: 13),
-                                    ),
-                                    actions: [
-                                      TextButton(
-                                        onPressed: () => Navigator.of(ctx).pop(false),
-                                        child: Text(tr.isTaglish ? 'Kanselahin' : 'Cancel'),
-                                      ),
-                                      ElevatedButton(
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: AppColors.primary,
-                                        ),
-                                        onPressed: () => Navigator.of(ctx).pop(true),
-                                        child: Text(
-                                          tr.isTaglish ? 'I-restore Ngayon' : 'Restore Now',
-                                          style: AppTheme.heading(fontWeight: FontWeight.w700),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                );
+  Widget _buildPreferencesCard(
+    BuildContext context,
+    WidgetRef ref, {
+    required AppStrings tr,
+    required ThemeMode currentTheme,
+    required AppLanguage currentLang,
+    required bool reduceBlur,
+    required StoreProfile profile,
+    required bool isLight,
+    required Color borderColor,
+    required Color subColor,
+  }) {
+    Widget modePill({
+      required bool active,
+      required IconData icon,
+      required String label,
+      required VoidCallback onTap,
+    }) {
+      return Expanded(
+        child: OutlinedButton(
+          style: OutlinedButton.styleFrom(
+            backgroundColor: active ? AppColors.primary : Colors.transparent,
+            foregroundColor: active
+                ? Colors.white
+                : (isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark),
+            side: BorderSide(color: active ? AppColors.primary : borderColor),
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+          onPressed: onTap,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 15),
+              const SizedBox(width: 5),
+              Text(label, style: AppTheme.body(fontWeight: FontWeight.w700, fontSize: 12)),
+            ],
+          ),
+        ),
+      );
+    }
 
-                                if (confirm == true && context.mounted) {
-                                  final scaffold = ScaffoldMessenger.of(context);
-                                  try {
-                                    final counts = await ref.read(syncProvider.notifier).restoreFromCloud();
-                                    scaffold.showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          tr.isTaglish
-                                              ? '✅ Naibalik mula sa cloud: ${counts["products"] ?? 0} paninda, ${counts["debts"] ?? 0} utang!'
-                                              : '✅ Successfully restored: ${counts["products"] ?? 0} products, ${counts["debts"] ?? 0} debts!',
-                                        ),
-                                        backgroundColor: AppColors.primary,
-                                      ),
-                                    );
-                                  } catch (e) {
-                                    scaffold.showSnackBar(
-                                      SnackBar(
-                                        content: Text('Disaster Recovery Error: $e'),
-                                        backgroundColor: Colors.red.shade700,
-                                      ),
-                                    );
-                                  }
-                                }
-                              },
-                        icon: syncState.isRestoring
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.settings_backup_restore_rounded, size: 16),
-                        label: Text(
-                          tr.isTaglish ? 'I-restore' : 'Restore',
-                          style: AppTheme.heading(fontSize: 12, fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ),
-                  ],
+    Widget langPill({
+      required bool active,
+      required String label,
+      required VoidCallback onTap,
+    }) {
+      return Expanded(
+        child: OutlinedButton(
+          style: OutlinedButton.styleFrom(
+            backgroundColor: active ? AppColors.primary : Colors.transparent,
+            foregroundColor: active
+                ? Colors.white
+                : (isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark),
+            side: BorderSide(color: active ? AppColors.primary : borderColor),
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+          onPressed: onTap,
+          child: Text(label, style: AppTheme.body(fontWeight: FontWeight.w700, fontSize: 12.5)),
+        ),
+      );
+    }
+
+    return FCard(
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  isLight ? Icons.tune_rounded : Icons.dark_mode_outlined,
+                  color: AppColors.primary,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  tr.isTaglish ? 'Mga Kagustuhan (Preferences)' : 'Preferences',
+                  style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 15),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 14),
-
-          // Public Web Storefront Card (Cloudflare Pages)
-          const StorefrontSettingsCard(),
-          const SizedBox(height: 14),
-
-          // Optional On-Device Local AI (Qwen 2.5 0.5B)
-          const _LocalAiSettingsCard(),
-          const SizedBox(height: 14),
-
-          // Soft UI Security & PIN Card
-
-          Container(
-            decoration: SoftDecorations.card(context, radius: 16),
-            child: Material(
-              color: Colors.transparent,
-              child: ListTile(
-                dense: true,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                leading: CircleAvatar(
-                  radius: 19,
-                  backgroundColor: AppColors.primaryLight,
-                  child: const Icon(Icons.lock_outline_rounded, color: AppColors.primary, size: 18),
+            const SizedBox(height: 12),
+            Text(tr.themeSection, style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600, color: subColor)),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                modePill(
+                  active: currentTheme == ThemeMode.light,
+                  icon: Icons.wb_sunny_rounded,
+                  label: tr.themeLight,
+                  onTap: () => ref.read(themeModeProvider.notifier).setThemeMode(ThemeMode.light),
                 ),
-                title: Text(
-                  tr.securitySection,
-                  style: AppTheme.body(fontWeight: FontWeight.w700, fontSize: 14),
+                const SizedBox(width: 8),
+                modePill(
+                  active: currentTheme == ThemeMode.dark,
+                  icon: Icons.nightlight_round,
+                  label: tr.themeDark,
+                  onTap: () => ref.read(themeModeProvider.notifier).setThemeMode(ThemeMode.dark),
                 ),
-                subtitle: Text(
-                  tr.isTaglish ? '4-6 digit Store PIN & Fingerprint' : '4-6 digit Store PIN & Biometrics',
-                  style: AppTheme.body(
-                    fontSize: 12,
-                    color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
-                  ),
+                const SizedBox(width: 8),
+                modePill(
+                  active: currentTheme == ThemeMode.system,
+                  icon: Icons.settings_suggest_rounded,
+                  label: tr.themeSystem,
+                  onTap: () => ref.read(themeModeProvider.notifier).setThemeMode(ThemeMode.system),
                 ),
-                trailing: const Icon(Icons.chevron_right_rounded, size: 20),
-                onTap: () => _showSecurityModal(context, ref, tr),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(tr.languageSection, style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600, color: subColor)),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                langPill(
+                  active: currentLang == AppLanguage.taglish,
+                  label: 'Taglish',
+                  onTap: () => ref.read(languageProvider.notifier).setLanguage(AppLanguage.taglish),
+                ),
+                const SizedBox(width: 8),
+                langPill(
+                  active: currentLang == AppLanguage.english,
+                  label: 'English',
+                  onTap: () => ref.read(languageProvider.notifier).setLanguage(AppLanguage.english),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            const FDivider(style: .delta(padding: .value(EdgeInsets.zero))),
+            const SizedBox(height: 10),
+            FSwitch(
+              leadingLabel: true,
+              value: reduceBlur,
+              onChange: (val) => ref.read(reduceBlurProvider.notifier).setEnabled(val),
+              label: Text(
+                tr.isTaglish ? 'Bawasan ang Blur (Battery Saver)' : 'Reduce Blur (Battery Saver)',
+                style: AppTheme.body(fontWeight: FontWeight.w600, fontSize: 13),
+              ),
+              description: Text(
+                tr.isTaglish
+                    ? 'Tipid sa baterya at RAM'
+                    : 'Disables frosted glass blur to save battery & RAM',
+                style: AppTheme.body(fontSize: 11, color: subColor),
               ),
             ),
-          ),
-          const SizedBox(height: 14),
+            const SizedBox(height: 10),
+            FSwitch(
+              leadingLabel: true,
+              value: profile.soundEnabled,
+              onChange: (val) => ref.read(storeProfileProvider.notifier).setSoundEnabled(val),
+              label: Text(
+                tr.isTaglish ? 'Tunog ng POS Scanner (Beep)' : 'POS Scanner Beep Sound',
+                style: AppTheme.body(fontWeight: FontWeight.w600, fontSize: 13),
+              ),
+              description: Text(
+                tr.isTaglish
+                    ? 'Tumutunog kapag nag-scan o nag-checkout'
+                    : 'Audio beep on barcode scan and checkout',
+                style: AppTheme.body(fontSize: 11, color: subColor),
+              ),
+            ),
+            const SizedBox(height: 10),
+            FSwitch(
+              leadingLabel: true,
+              value: profile.hapticsEnabled,
+              onChange: (val) => ref.read(storeProfileProvider.notifier).setHapticsEnabled(val),
+              label: Text(
+                tr.isTaglish ? 'Vibration Feedback' : 'Haptic Vibration',
+                style: AppTheme.body(fontWeight: FontWeight.w600, fontSize: 13),
+              ),
+              description: Text(
+                tr.isTaglish
+                    ? 'Bahagyang vibrate sa bawat scan at bayad'
+                    : 'Tactile pulse on scan and transaction confirm',
+                style: AppTheme.body(fontSize: 11, color: subColor),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
-          // Soft UI System Status, Diagnostics & Local Backup Card
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: SoftDecorations.card(context, radius: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildCloudSyncCard(
+    BuildContext context,
+    WidgetRef ref, {
+    required AppStrings tr,
+    required dynamic authState,
+    required dynamic syncState,
+    required bool isLight,
+    required Color borderColor,
+    required Color subColor,
+  }) {
+    return FCard(
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.info_outline_rounded, color: Colors.grey, size: 20),
+                    const Icon(Icons.cloud_sync_rounded, color: AppColors.primary, size: 20),
                     const SizedBox(width: 8),
                     Text(
-                      tr.aboutTindaGrid,
-                      style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 14),
+                      tr.cloudBackupTitle,
+                      style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 15),
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  tr.systemStatusSubtitle,
-                  style: AppTheme.body(
-                    fontSize: 12,
-                    color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: syncState.isOnline
+                        ? AppColors.primaryLight.withValues(alpha: 0.3)
+                        : Colors.amber.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircleAvatar(
+                        radius: 4,
+                        backgroundColor: syncState.isOnline ? AppColors.primary : Colors.amber.shade800,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        syncState.isOnline
+                            ? 'Online'
+                            : (tr.isTaglish ? 'Offline (Ligtas)' : 'Offline (Safe)'),
+                        style: AppTheme.body(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: syncState.isOnline ? AppColors.primary : Colors.amber.shade900,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  'SQLite Drift (Local) + Hono API (${ApiConstants.defaultBaseUrl}) + Neon PostgreSQL + R2',
-                  style: AppTheme.body(
-                    fontSize: 11,
-                    color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(tr.cloudBackupSubtitle, style: AppTheme.body(fontSize: 12, color: subColor)),
+            const SizedBox(height: 12),
+            _CloudAccountSection(
+              authState: authState,
+              isTaglish: tr.isTaglish,
+              isLight: isLight,
+              borderColor: borderColor,
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: isLight ? AppColors.backgroundLight : AppColors.backgroundDark,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: borderColor, width: 0.8),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          tr.isTaglish ? 'Mga Bagong Benta (Naka-queue):' : 'Pending Local Changes:',
+                          style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: syncState.pendingCount > 0
+                              ? Colors.amber.withValues(alpha: 0.2)
+                              : AppColors.primaryLight.withValues(alpha: 0.3),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          syncState.pendingCount > 0
+                              ? '${syncState.pendingCount} ${tr.isTaglish ? "naghihintay" : "pending"}'
+                              : (tr.isTaglish ? '0 (Updated)' : '0 (Up to date)'),
+                          style: AppTheme.body(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: syncState.pendingCount > 0 ? Colors.amber.shade900 : AppColors.primary,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          tr.isTaglish ? 'Huling Na-sync:' : 'Last Cloud Sync:',
+                          style: AppTheme.body(fontSize: 12, color: subColor),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        syncState.lastSyncedAt != null
+                            ? '${syncState.lastSyncedAt!.hour.toString().padLeft(2, '0')}:${syncState.lastSyncedAt!.minute.toString().padLeft(2, '0')} (${syncState.lastSyncedAt!.month}/${syncState.lastSyncedAt!.day})'
+                            : (tr.isTaglish ? 'Hindi pa' : 'Not yet'),
+                        style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(44),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    onPressed: syncState.isSyncing
+                        ? null
+                        : () async {
+                            final scaffold = ScaffoldMessenger.of(context);
+                            if (!authState.isAuthenticated) {
+                              scaffold.showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    tr.isTaglish
+                                        ? 'Mag-sign in muna gamit ang Google o Email para makapag-sync.'
+                                        : 'Sign in with Google or Email first to sync with cloud.',
+                                  ),
+                                  backgroundColor: Colors.amber.shade800,
+                                ),
+                              );
+                              return;
+                            }
+                            try {
+                              final success = await ref.read(syncProvider.notifier).syncNow();
+                              scaffold.showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    success
+                                        ? (tr.isTaglish
+                                            ? 'Matagumpay na nai-sync sa Neon Cloud!'
+                                            : 'Successfully synced with Neon Cloud!')
+                                        : (tr.isTaglish
+                                            ? 'Naka-offline. Ligtas ang benta sa lokal database.'
+                                            : 'Offline. Sales safely preserved locally.'),
+                                  ),
+                                  backgroundColor:
+                                      success ? AppColors.primary : Colors.amber.shade800,
+                                ),
+                              );
+                            } catch (e) {
+                              scaffold.showSnackBar(
+                                SnackBar(
+                                  content: Text('Sync Error: $e'),
+                                  backgroundColor: Colors.red.shade700,
+                                ),
+                              );
+                            }
+                          },
+                    icon: syncState.isSyncing
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          )
+                        : const Icon(Icons.sync_rounded, size: 18),
+                    label: Text(
+                      syncState.isSyncing
+                          ? (tr.isTaglish ? 'Nagsi-sync...' : 'Syncing...')
+                          : tr.syncNowButton,
+                      style: AppTheme.heading(fontSize: 13, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 2,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(44),
+                      side: BorderSide(color: borderColor),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    onPressed: syncState.isRestoring
+                        ? null
+                        : () async {
+                            if (!authState.isAuthenticated) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    tr.isTaglish
+                                        ? 'Mag-sign in muna bago mag-restore mula sa cloud.'
+                                        : 'Sign in first to restore data from cloud.',
+                                  ),
+                                  backgroundColor: Colors.amber.shade800,
+                                ),
+                              );
+                              return;
+                            }
+                            final confirm = await showDialog<bool>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: Row(
+                                  children: [
+                                    const Icon(Icons.settings_backup_restore_rounded, color: AppColors.primary),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Disaster Recovery',
+                                      style: AppTheme.heading(fontWeight: FontWeight.w700),
+                                    ),
+                                  ],
+                                ),
+                                content: Text(
+                                  tr.isTaglish
+                                      ? 'I-restore ang buong tindahan mula sa Neon Cloud?\n\nBabawiin ang lahat ng produkto, utang, at mga talaan mula sa backup.'
+                                      : 'Restore entire store catalog and ledgers from Neon Cloud?\n\nThis will rehydrate your products, debts, and sales from the cloud backup.',
+                                  style: AppTheme.body(fontSize: 13),
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.of(ctx).pop(false),
+                                    child: Text(tr.isTaglish ? 'Kanselahin' : 'Cancel'),
+                                  ),
+                                  ElevatedButton(
+                                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+                                    onPressed: () => Navigator.of(ctx).pop(true),
+                                    child: Text(
+                                      tr.isTaglish ? 'I-restore Ngayon' : 'Restore Now',
+                                      style: AppTheme.heading(fontWeight: FontWeight.w700),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+
+                            if (confirm == true && context.mounted) {
+                              final scaffold = ScaffoldMessenger.of(context);
+                              try {
+                                final counts = await ref.read(syncProvider.notifier).restoreFromCloud();
+                                scaffold.showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      tr.isTaglish
+                                          ? 'Naibalik mula sa cloud: ${counts["products"] ?? 0} paninda, ${counts["debts"] ?? 0} utang!'
+                                          : 'Restored: ${counts["products"] ?? 0} products, ${counts["debts"] ?? 0} debts!',
+                                    ),
+                                    backgroundColor: AppColors.primary,
+                                  ),
+                                );
+                              } catch (e) {
+                                scaffold.showSnackBar(
+                                  SnackBar(
+                                    content: Text('Disaster Recovery Error: $e'),
+                                    backgroundColor: Colors.red.shade700,
+                                  ),
+                                );
+                              }
+                            }
+                          },
+                    icon: syncState.isRestoring
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.settings_backup_restore_rounded, size: 16),
+                    label: Text(
+                      tr.isTaglish ? 'I-restore' : 'Restore',
+                      style: AppTheme.heading(fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSecurityAndSystemCard(
+    BuildContext context,
+    WidgetRef ref, {
+    required AppStrings tr,
+    required Color borderColor,
+    required Color subColor,
+  }) {
+    final db = ref.read(databaseProvider);
+
+    return FCard(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Material(
+            color: Colors.transparent,
+            child: ListTile(
+              dense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              leading: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: AppColors.primaryLight,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.lock_outline_rounded, color: AppColors.primary, size: 18),
+              ),
+              title: Text(
+                tr.securitySection,
+                style: AppTheme.body(fontWeight: FontWeight.w700, fontSize: 14),
+              ),
+              subtitle: Text(
+                tr.isTaglish ? '4-6 digit Store PIN & Fingerprint' : '4-6 digit Store PIN & Biometrics',
+                style: AppTheme.body(fontSize: 12, color: subColor),
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+              onTap: () => _showSecurityModal(context, ref, tr),
+            ),
+          ),
+          const FDivider(style: .delta(padding: .value(EdgeInsets.zero))),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr.isTaglish ? 'Lokal na Data at Offline Backup' : 'Local Data & Offline Backup',
+                  style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+                const SizedBox(height: 10),
+                FutureBuilder<Map<String, int>>(
+                  future: _loadLocalStats(db),
+                  builder: (context, snap) {
+                    final stats = snap.data ?? const {'products': 0, 'sales': 0, 'debts': 0, 'ewallet': 0};
+                    Widget pill(String label, int count) => Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: borderColor),
+                            ),
+                            child: Column(
+                              children: [
+                                Text(
+                                  '$count',
+                                  style: AppTheme.heading(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.primary,
+                                  ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                                ),
+                                Text(
+                                  label,
+                                  style: AppTheme.body(fontSize: 10.5, color: subColor),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+
+                    return Row(
+                      children: [
+                        pill(tr.isTaglish ? 'Paninda' : 'Products', stats['products'] ?? 0),
+                        const SizedBox(width: 6),
+                        pill(tr.isTaglish ? 'Benta' : 'Sales', stats['sales'] ?? 0),
+                        const SizedBox(width: 6),
+                        pill(tr.isTaglish ? 'Utang' : 'Debts', stats['debts'] ?? 0),
+                        const SizedBox(width: 6),
+                        pill('E-Wallet', stats['ewallet'] ?? 0),
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: borderColor),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                      onPressed: () => _testCloudConnection(context, tr),
-                      icon: const Icon(Icons.network_check_rounded, size: 16),
-                      label: Text(
-                        tr.isTaglish ? 'I-test ang Cloud API' : 'Test Cloud Connection',
-                        style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600),
-                      ),
+                    FButton(
+                      variant: .outline,
+                      size: .sm,
+                      mainAxisSize: .min,
+                      prefix: const Icon(Icons.download_rounded, size: 15),
+                      onPress: () => _exportLocalBackupJson(context, ref, tr),
+                      child: Text(tr.isTaglish ? 'Kopyahin JSON' : 'Copy JSON'),
                     ),
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: borderColor),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                      onPressed: () => _exportLocalBackupJson(context, ref, tr),
-                      icon: const Icon(Icons.download_rounded, size: 16),
-                      label: Text(
-                        tr.isTaglish ? 'Kopyahin Local Backup (JSON)' : 'Copy Local Backup (JSON)',
-                        style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600),
-                      ),
+                    FButton(
+                      variant: .outline,
+                      size: .sm,
+                      mainAxisSize: .min,
+                      prefix: const Icon(Icons.upload_rounded, size: 15),
+                      onPress: () => _showImportLocalBackupModal(context, ref, tr),
+                      child: Text(tr.isTaglish ? 'I-import JSON' : 'Import JSON'),
                     ),
                   ],
                 ),
               ],
             ),
           ),
+          const FDivider(style: .delta(padding: .value(EdgeInsets.zero))),
+          Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+              leading: const Icon(Icons.info_outline_rounded, size: 20, color: AppColors.primary),
+              title: Text(
+                '${tr.aboutTindaGrid} • v1.0.0',
+                style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 14),
+              ),
+              subtitle: Text(
+                tr.systemStatusSubtitle,
+                style: AppTheme.body(fontSize: 11.5, color: subColor),
+              ),
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'SQLite Drift (Local) • Hono API (${ApiConstants.defaultBaseUrl}) • Neon PostgreSQL',
+                    style: AppTheme.mono(fontSize: 10.5, color: subColor),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FButton(
+                    variant: .outline,
+                    size: .sm,
+                    mainAxisSize: .min,
+                    prefix: const Icon(Icons.network_check_rounded, size: 15),
+                    onPress: () => _testCloudConnection(context, tr),
+                    child: Text(tr.isTaglish ? 'I-test ang Cloud API' : 'Test Cloud Connection'),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
-    ),
-  ),
-);
+    );
+  }
+
+  Future<Map<String, int>> _loadLocalStats(AppDatabase db) async {
+    final products = await db.watchAllProducts().first;
+    final sales = await db.select(db.sales).get();
+    final debts = await db.watchAllDebts().first;
+    final ewallet = await db.watchGcashTransactions().first;
+    return {
+      'products': products.length,
+      'sales': sales.length,
+      'debts': debts.length,
+      'ewallet': ewallet.length,
+    };
+  }
+
+  Future<void> _showImportLocalBackupModal(
+    BuildContext context,
+    WidgetRef ref,
+    AppStrings tr,
+  ) async {
+    final jsonCtrl = TextEditingController();
+
+    await showTindaAdaptiveModal<void>(
+      context,
+      builder: (ctx, isDialog) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  tr.isTaglish ? 'I-import ang Local Backup (JSON)' : 'Import Local Backup (JSON)',
+                  style: AppTheme.heading(fontSize: 17, fontWeight: FontWeight.w700),
+                ),
+              ),
+              if (isDialog)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () => Navigator.pop(ctx),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            tr.isTaglish
+                ? 'I-paste ang JSON mula sa "Copy JSON" para maibalik ang paninda at utang offline.'
+                : 'Paste JSON exported from "Copy JSON" to restore products and debts offline.',
+            style: AppTheme.body(fontSize: 12, color: Colors.grey.shade600),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: jsonCtrl,
+            maxLines: 6,
+            decoration: const InputDecoration(
+              hintText: '{"exportedAt": "...", "products": [...], "debts": [...]}',
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final clip = await Clipboard.getData('text/plain');
+                  if (clip?.text != null) {
+                    jsonCtrl.text = clip!.text!;
+                  }
+                },
+                icon: const Icon(Icons.paste_rounded, size: 16),
+                label: Text(tr.isTaglish ? 'I-paste' : 'Paste'),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () async {
+                    final scaffold = ScaffoldMessenger.of(context);
+                    try {
+                      final raw = jsonDecode(jsonCtrl.text.trim()) as Map<String, dynamic>;
+                      final db = ref.read(databaseProvider);
+                      int pCount = 0;
+                      int dCount = 0;
+
+                      final prodList = (raw['products'] as List?) ?? const [];
+                      for (final item in prodList) {
+                        if (item is! Map<String, dynamic>) continue;
+                        final id = item['id'] as String?;
+                        final name = item['name'] as String?;
+                        if (id == null || name == null) continue;
+                        await db.saveProduct(
+                          ProductsCompanion(
+                            id: drift.Value(id),
+                            barcode: drift.Value(item['barcode'] as String?),
+                            name: drift.Value(name),
+                            category: drift.Value((item['category'] as String?) ?? 'General'),
+                            costPrice: drift.Value(((item['costPrice'] as num?) ?? 0).toDouble()),
+                            sellingPrice: drift.Value(((item['sellingPrice'] as num?) ?? 0).toDouble()),
+                            currentStock: drift.Value(((item['currentStock'] as num?) ?? 0).toDouble()),
+                            unit: drift.Value((item['unit'] as String?) ?? 'piece'),
+                            isTingi: drift.Value((item['isTingi'] as bool?) ?? false),
+                            isDeleted: const drift.Value(false),
+                            updatedAt: drift.Value(DateTime.now()),
+                          ),
+                        );
+                        pCount++;
+                      }
+
+                      final debtList = (raw['debts'] as List?) ?? const [];
+                      for (final item in debtList) {
+                        if (item is! Map<String, dynamic>) continue;
+                        final id = item['id'] as String?;
+                        final name = item['customerName'] as String?;
+                        if (id == null || name == null) continue;
+                        await db.into(db.debts).insertOnConflictUpdate(
+                              DebtsCompanion(
+                                id: drift.Value(id),
+                                customerName: drift.Value(name),
+                                customerPhone: drift.Value(item['customerPhone'] as String?),
+                                totalAmount: drift.Value(((item['totalAmount'] as num?) ?? 0).toDouble()),
+                                remainingBalance: drift.Value(((item['remainingBalance'] as num?) ?? 0).toDouble()),
+                                status: drift.Value((item['status'] as String?) ?? 'UNPAID'),
+                                notes: drift.Value(item['notes'] as String?),
+                                updatedAt: drift.Value(DateTime.now()),
+                              ),
+                            );
+                        dCount++;
+                      }
+
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      scaffold.showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            tr.isTaglish
+                                ? 'Na-import: $pCount paninda, $dCount utang!'
+                                : 'Imported $pCount products and $dCount debts!',
+                          ),
+                          backgroundColor: AppColors.primary,
+                        ),
+                      );
+                    } catch (e) {
+                      scaffold.showSnackBar(
+                        SnackBar(
+                          content: Text('Invalid backup JSON: $e'),
+                          backgroundColor: Colors.red.shade700,
+                        ),
+                      );
+                    }
+                  },
+                  child: Text(tr.isTaglish ? 'I-import Ngayon' : 'Import Now'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _showSecurityModal(BuildContext context, WidgetRef ref, AppStrings tr) async {
@@ -750,148 +969,135 @@ class SettingsScreen extends ConsumerWidget {
     if (!context.mounted) return;
     final pinCtrl = TextEditingController();
 
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        final isLight = Theme.of(ctx).brightness == Brightness.light;
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: Container(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                20,
-                20,
-                MediaQuery.of(ctx).viewInsets.bottom + 20,
-              ),
-              decoration: BoxDecoration(
-                color: isLight ? Colors.white : AppColors.surfaceDark,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-              ),
-              child: SafeArea(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      tr.securitySection,
-                      style: AppTheme.heading(fontSize: 18, fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      existingPin != null
-                          ? (tr.isTaglish
-                              ? 'May naka-set na Store PIN sa device na ito.'
-                              : 'A local Store PIN is currently set on this device.')
-                          : (tr.isTaglish
-                              ? 'Magtakda ng 4-6 digit Store PIN para protektahan ang settings.'
-                              : 'Set a 4-6 digit Store PIN stored in device secure storage.'),
-                      style: AppTheme.body(fontSize: 12, color: Colors.grey.shade600),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: pinCtrl,
-                      obscureText: true,
-                      maxLength: 6,
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        labelText: existingPin != null
-                            ? (tr.isTaglish ? 'Bagong 4-6 digit PIN' : 'New 4-6 digit PIN')
-                            : '4-6 digit Store PIN',
-                        prefixIcon: const Icon(Icons.pin_outlined, size: 20),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ElevatedButton(
-                            onPressed: () async {
-                              final pin = pinCtrl.text.trim();
-                              if (!RegExp(r'^\d{4,6}$').hasMatch(pin)) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      tr.isTaglish
-                                          ? 'Ang PIN ay dapat 4 hanggang 6 na numero.'
-                                          : 'PIN must be 4 to 6 digits.',
-                                    ),
-                                    backgroundColor: Colors.red.shade700,
-                                  ),
-                                );
-                                return;
-                              }
-                              await storage.write(key: pinKey, value: pin);
-                              if (ctx.mounted) Navigator.pop(ctx);
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      tr.isTaglish ? 'Na-save ang Store PIN!' : 'Store PIN saved!',
-                                    ),
-                                    backgroundColor: AppColors.primary,
-                                  ),
-                                );
-                              }
-                            },
-                            child: Text(tr.isTaglish ? 'I-save ang PIN' : 'Save PIN'),
-                          ),
-                        ),
-                        if (existingPin != null) ...[
-                          const SizedBox(width: 8),
-                          OutlinedButton(
-                            onPressed: () async {
-                              await storage.delete(key: pinKey);
-                              if (ctx.mounted) Navigator.pop(ctx);
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      tr.isTaglish ? 'Tinanggal ang Store PIN.' : 'Store PIN removed.',
-                                    ),
-                                  ),
-                                );
-                              }
-                            },
-                            child: Text(tr.isTaglish ? 'Alisin' : 'Remove'),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        final ok = await ref.read(authProvider.notifier).unlockWithBiometrics();
-                        if (ctx.mounted) Navigator.pop(ctx);
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                ok
-                                    ? (tr.isTaglish
-                                        ? 'Verified ang Biometrics!'
-                                        : 'Biometrics verified!')
-                                    : (tr.isTaglish
-                                        ? 'Hindi available o kinansela ang Biometrics.'
-                                        : 'Biometrics unavailable or canceled.'),
-                              ),
-                              backgroundColor: ok ? AppColors.primary : Colors.amber.shade800,
-                            ),
-                          );
-                        }
-                      },
-                      icon: const Icon(Icons.fingerprint_rounded, size: 18),
-                      label: Text(tr.isTaglish ? 'I-test ang Fingerprint / Face ID' : 'Test Biometrics'),
-                    ),
-                  ],
+    await showTindaAdaptiveModal<void>(
+      context,
+      maxWidth: 480,
+      builder: (ctx, isDialog) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  tr.securitySection,
+                  style: AppTheme.heading(fontSize: 18, fontWeight: FontWeight.w700),
                 ),
               ),
+              if (isDialog)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () => Navigator.pop(ctx),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            existingPin != null
+                ? (tr.isTaglish
+                    ? 'May naka-set na Store PIN sa device na ito.'
+                    : 'A local Store PIN is currently set on this device.')
+                : (tr.isTaglish
+                    ? 'Magtakda ng 4-6 digit Store PIN para protektahan ang settings.'
+                    : 'Set a 4-6 digit Store PIN stored in device secure storage.'),
+            style: AppTheme.body(fontSize: 12, color: Colors.grey.shade600),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: pinCtrl,
+            obscureText: true,
+            maxLength: 6,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: existingPin != null
+                  ? (tr.isTaglish ? 'Bagong 4-6 digit PIN' : 'New 4-6 digit PIN')
+                  : '4-6 digit Store PIN',
+              prefixIcon: const Icon(Icons.pin_outlined, size: 20),
             ),
           ),
-        );
-      },
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: () async {
+                    final pin = pinCtrl.text.trim();
+                    if (!RegExp(r'^\d{4,6}$').hasMatch(pin)) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            tr.isTaglish
+                                ? 'Ang PIN ay dapat 4 hanggang 6 na numero.'
+                                : 'PIN must be 4 to 6 digits.',
+                          ),
+                          backgroundColor: Colors.red.shade700,
+                        ),
+                      );
+                      return;
+                    }
+                    await storage.write(key: pinKey, value: pin);
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            tr.isTaglish ? 'Na-save ang Store PIN!' : 'Store PIN saved!',
+                          ),
+                          backgroundColor: AppColors.primary,
+                        ),
+                      );
+                    }
+                  },
+                  child: Text(tr.isTaglish ? 'I-save ang PIN' : 'Save PIN'),
+                ),
+              ),
+              if (existingPin != null) ...[
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  onPressed: () async {
+                    await storage.delete(key: pinKey);
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            tr.isTaglish ? 'Tinanggal ang Store PIN.' : 'Store PIN removed.',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                  child: Text(tr.isTaglish ? 'Alisin' : 'Remove'),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () async {
+              final ok = await ref.read(authProvider.notifier).unlockWithBiometrics();
+              if (ctx.mounted) Navigator.pop(ctx);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      ok
+                          ? (tr.isTaglish ? 'Verified ang Biometrics!' : 'Biometrics verified!')
+                          : (tr.isTaglish
+                              ? 'Hindi available o kinansela ang Biometrics.'
+                              : 'Biometrics unavailable or canceled.'),
+                    ),
+                    backgroundColor: ok ? AppColors.primary : Colors.amber.shade800,
+                  ),
+                );
+              }
+            },
+            icon: const Icon(Icons.fingerprint_rounded, size: 18),
+            label: Text(tr.isTaglish ? 'I-test ang Fingerprint / Face ID' : 'Test Biometrics'),
+          ),
+        ],
+      ),
     );
   }
 

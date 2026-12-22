@@ -4,6 +4,8 @@ export const updateStorefrontSchema = z.object({
   name: z.string().trim().min(1).nullish(),
   slug: z.string().trim().min(1).nullish(),
   address: z.string().nullish(),
+  phone: z.string().nullish(),
+  receiptFooter: z.string().nullish(),
   latitude: z
     .number()
     .refine((v) => v >= -90 && v <= 90, {

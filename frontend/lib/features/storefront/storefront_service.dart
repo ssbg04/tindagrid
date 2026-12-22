@@ -4,6 +4,31 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import '../../core/constants/api_constants.dart';
 
+class StorefrontPhotoItem {
+  final String fileKey;
+  final String publicUrl;
+  final int size;
+  final DateTime? lastModified;
+
+  const StorefrontPhotoItem({
+    required this.fileKey,
+    required this.publicUrl,
+    required this.size,
+    this.lastModified,
+  });
+
+  factory StorefrontPhotoItem.fromJson(Map<String, dynamic> json) {
+    return StorefrontPhotoItem(
+      fileKey: json['fileKey'] as String? ?? '',
+      publicUrl: json['publicUrl'] as String? ?? '',
+      size: (json['size'] as num?)?.toInt() ?? 0,
+      lastModified: json['lastModified'] != null
+          ? DateTime.tryParse(json['lastModified'] as String)
+          : null,
+    );
+  }
+}
+
 class StorefrontMetadata {
   final String id;
   final String name;
@@ -15,6 +40,7 @@ class StorefrontMetadata {
   final bool isPublic;
   final String? merchantName;
   final String? contactPhone;
+  final String? receiptFooter;
 
   StorefrontMetadata({
     required this.id,
@@ -27,6 +53,7 @@ class StorefrontMetadata {
     required this.isPublic,
     this.merchantName,
     this.contactPhone,
+    this.receiptFooter,
   });
 
   factory StorefrontMetadata.fromJson(Map<String, dynamic> json) {
@@ -40,7 +67,8 @@ class StorefrontMetadata {
       photoUrl: json['photoUrl'] as String?,
       isPublic: json['isPublic'] as bool? ?? false,
       merchantName: json['merchantName'] as String?,
-      contactPhone: json['contactPhone'] as String?,
+      contactPhone: (json['phone'] ?? json['contactPhone']) as String?,
+      receiptFooter: json['receiptFooter'] as String?,
     );
   }
 
@@ -163,6 +191,8 @@ class StorefrontService {
     String? name,
     String? slug,
     String? address,
+    String? phone,
+    String? receiptFooter,
     double? latitude,
     double? longitude,
     String? photoUrl,
@@ -173,6 +203,8 @@ class StorefrontService {
     if (name != null) payload['name'] = name;
     if (slug != null) payload['slug'] = slug;
     if (address != null) payload['address'] = address;
+    if (phone != null) payload['phone'] = phone;
+    if (receiptFooter != null) payload['receiptFooter'] = receiptFooter;
     if (latitude != null) payload['latitude'] = latitude;
     if (longitude != null) payload['longitude'] = longitude;
     if (photoUrl != null) payload['photoUrl'] = photoUrl;
@@ -203,5 +235,54 @@ class StorefrontService {
     }
 
     return StorefrontMetadata.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+
+  /// Fetches full store profile by storeId (works for both draft & public stores)
+  Future<StorefrontMetadata> fetchStoreProfileById(String storeId) async {
+    final uri = Uri.parse('$baseUrl/storefront/id/$storeId');
+    final response = await _client.get(uri);
+
+    if (response.statusCode != 200) {
+      throw Exception('Failed to fetch store profile (${response.statusCode})');
+    }
+
+    return StorefrontMetadata.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+
+  /// Lists all R2 photos uploaded for a store
+  Future<List<StorefrontPhotoItem>> listStorePhotos(String storeId) async {
+    final uri = Uri.parse('$baseUrl/storefront/$storeId/photos');
+    final response = await _client.get(uri);
+
+    if (response.statusCode != 200) {
+      throw Exception('Failed to list store photos (${response.statusCode})');
+    }
+
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    final list = (data['photos'] as List?) ?? const [];
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(StorefrontPhotoItem.fromJson)
+        .toList();
+  }
+
+  /// Deletes an uploaded R2 photo by fileKey
+  Future<bool> deleteStorePhoto({
+    required String storeId,
+    required String fileKey,
+  }) async {
+    final uri = Uri.parse('$baseUrl/storefront/$storeId/photos');
+    final response = await _client.delete(
+      uri,
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'fileKey': fileKey}),
+    );
+
+    if (response.statusCode != 200) {
+      throw Exception('Failed to delete photo (${response.statusCode})');
+    }
+
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    return data['clearedActive'] == true;
   }
 }
