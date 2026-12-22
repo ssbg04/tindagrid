@@ -701,107 +701,119 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                       ),
                     )
                   else
-                    ...filtered.map((p) {
-                      final isLow = p.currentStock <= _lowStockThreshold;
-                      final margin = p.sellingPrice - p.costPrice;
-                      final marginPct =
-                          p.sellingPrice > 0 ? (margin / p.sellingPrice) * 100 : 0.0;
-
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        decoration: SoftDecorations.card(context, radius: 14),
-                        child: Material(
-                          color: Colors.transparent,
-                          child: ListTile(
-                            dense: true,
-                            onTap: () => _showProductActionSheet(p, tr),
-                            contentPadding:
-                                const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                            leading: CircleAvatar(
-                              radius: 19,
-                              backgroundColor:
-                                  isLow ? AppColors.alertLight : AppColors.primaryLight,
-                              child: Icon(
-                                p.isTingi
-                                    ? Icons.grain_rounded
-                                    : Icons.shopping_bag_outlined,
-                                color: isLow ? AppColors.alert : AppColors.primary,
-                                size: 19,
-                              ),
-                            ),
-                            title: Text(
-                              p.name,
-                              style: AppTheme.body(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 14,
-                              ),
-                            ),
-                            subtitle: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${p.barcode ?? p.category} • ${tr.costPrice}: ₱${p.costPrice.toStringAsFixed(2)}',
-                                  style: AppTheme.body(
-                                    fontSize: 11,
-                                    color: isLight
-                                        ? AppColors.textSecondaryLight
-                                        : AppColors.textSecondaryDark,
-                                  ),
-                                ),
-                                if (p.costPrice > 0)
-                                  Text(
-                                    'Margin: +₱${margin.toStringAsFixed(2)} (${marginPct.toStringAsFixed(0)}%)',
-                                    style: AppTheme.body(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w600,
-                                      color: margin >= 0
-                                          ? Colors.green.shade700
-                                          : AppColors.alert,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            trailing: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  '₱${p.sellingPrice.toStringAsFixed(2)}',
-                                  style: AppTheme.heading(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.primary,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 7,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: isLow
-                                        ? AppColors.alertLight
-                                        : (isLight
-                                            ? AppColors.surfaceMutedLight
-                                            : Colors.white10),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    '${_formatQty(p.currentStock)} ${p.unit}',
-                                    style: AppTheme.body(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w700,
-                                      color: isLow ? AppColors.alert : null,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
+                    Container(
+                      decoration: SoftDecorations.card(context, radius: 14),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: ListView.separated(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: filtered.length,
+                          separatorBuilder: (_, _) => Divider(
+                            height: 1,
+                            color: isLight ? AppColors.borderLight : AppColors.borderDark,
                           ),
+                          itemBuilder: (_, idx) {
+                            final p = filtered[idx];
+                            final isLow = p.currentStock <= _lowStockThreshold;
+                            final margin = p.sellingPrice - p.costPrice;
+                            final marginPct =
+                                p.sellingPrice > 0 ? (margin / p.sellingPrice) * 100 : 0.0;
+
+                            return Material(
+                              color: Colors.transparent,
+                              child: ListTile(
+                                dense: true,
+                                onTap: () => _showProductActionSheet(p, tr),
+                                contentPadding:
+                                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                                leading: CircleAvatar(
+                                  radius: 19,
+                                  backgroundColor:
+                                      isLow ? AppColors.alertLight : AppColors.primaryLight,
+                                  child: Icon(
+                                    p.isTingi
+                                        ? Icons.grain_rounded
+                                        : Icons.shopping_bag_outlined,
+                                    color: isLow ? AppColors.alert : AppColors.primary,
+                                    size: 19,
+                                  ),
+                                ),
+                                title: Text(
+                                  p.name,
+                                  style: AppTheme.body(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                subtitle: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${p.barcode ?? p.category} • ${tr.costPrice}: ₱${p.costPrice.toStringAsFixed(2)}',
+                                      style: AppTheme.body(
+                                        fontSize: 11,
+                                        color: isLight
+                                            ? AppColors.textSecondaryLight
+                                            : AppColors.textSecondaryDark,
+                                      ),
+                                    ),
+                                    if (p.costPrice > 0)
+                                      Text(
+                                        'Margin: +₱${margin.toStringAsFixed(2)} (${marginPct.toStringAsFixed(0)}%)',
+                                        style: AppTheme.body(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w600,
+                                          color: margin >= 0
+                                              ? Colors.green.shade700
+                                              : AppColors.alert,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                trailing: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      '₱${p.sellingPrice.toStringAsFixed(2)}',
+                                      style: AppTheme.heading(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 7,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: isLow
+                                            ? AppColors.alertLight
+                                            : (isLight
+                                                ? AppColors.surfaceMutedLight
+                                                : Colors.white10),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        '${_formatQty(p.currentStock)} ${p.unit}',
+                                        style: AppTheme.body(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: isLow ? AppColors.alert : null,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
                         ),
-                      );
-                    }),
+                      ),
+                    ),
                 ],
               ),
             ),

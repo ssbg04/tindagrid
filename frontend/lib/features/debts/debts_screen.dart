@@ -28,11 +28,18 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
   String _debtQuery = '';
   String _payableQuery = '';
   String _debtFilter = 'ACTIVE'; // 'ACTIVE', 'OVERDUE', 'PARTIAL', 'PAID'
+  late final Stream<List<Debt>> _debtsStream;
+  late final Stream<List<Payable>> _payablesStream;
+  late final Stream<List<Payable>> _urgentPayablesStream;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    final db = ref.read(databaseProvider);
+    _debtsStream = db.watchAllDebts();
+    _payablesStream = db.watchPendingPayables();
+    _urgentPayablesStream = db.watchPayablesDueSoon(threshold: const Duration(hours: 48));
     _debtSearchCtrl.addListener(() {
       if (mounted) setState(() => _debtQuery = _debtSearchCtrl.text.trim().toLowerCase());
     });
@@ -103,8 +110,20 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
 
   Widget _buildCustomerDebtsTab(AppDatabase db, AppStrings tr, bool isLight, Color borderColor) {
     return StreamBuilder<List<Debt>>(
-      stream: db.watchAllDebts(),
+      stream: _debtsStream,
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'Database error: ${snapshot.error}',
+                style: AppTheme.body(color: AppColors.alert),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          );
+        }
         final allDebts = snapshot.data ?? [];
         final now = DateTime.now();
         final activeDebts = allDebts.where((d) => d.status != 'PAID').toList();
@@ -459,6 +478,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
+                    minimumSize: const Size(0, 38),
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
@@ -480,8 +500,20 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
 
   Widget _buildSupplierPayablesTab(AppDatabase db, AppStrings tr, bool isLight, Color borderColor) {
     return StreamBuilder<List<Payable>>(
-      stream: db.watchPendingPayables(),
+      stream: _payablesStream,
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'Database error: ${snapshot.error}',
+                style: AppTheme.body(color: AppColors.alert),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          );
+        }
         final allPayables = snapshot.data ?? [];
         final payablesList = allPayables.where((p) {
           if (_payableQuery.isEmpty) return true;
@@ -502,7 +534,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
               children: [
                 // 48-Hour Urgent Banner Alert
             StreamBuilder<List<Payable>>(
-              stream: db.watchPayablesDueSoon(threshold: const Duration(hours: 48)),
+              stream: _urgentPayablesStream,
               builder: (context, alertSnapshot) {
                 final urgentPayables = alertSnapshot.data ?? [];
                 if (urgentPayables.isEmpty) return const SizedBox.shrink();
@@ -798,6 +830,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                 style: ElevatedButton.styleFrom(
                   backgroundColor: (isOverdue || isUrgent) ? Colors.red.shade600 : Colors.blue.shade700,
                   foregroundColor: Colors.white,
+                  minimumSize: const Size(0, 38),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
@@ -925,36 +958,51 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                           return;
                         }
 
-                        final desc = notesCtrl.text.trim().isEmpty ? 'General Grocery Items' : notesCtrl.text.trim();
-                        final items = [
-                          DebtItemsCompanion.insert(
-                            id: _uuid.v4(),
-                            debtId: '',
-                            description: desc,
-                            quantity: const drift.Value(1.0),
-                            amount: amt,
-                          ),
-                        ];
-
-                        await db.recordDebt(
-                          customerName: name,
-                          customerPhone: phoneCtrl.text.trim().isEmpty ? null : phoneCtrl.text.trim(),
-                          totalAmount: amt,
-                          dueDate: selectedDueDate,
-                          notes: desc,
-                          items: items,
-                        );
-
-                        await FeedbackHelper.triggerSuccessFeedback();
-
-                        if (context.mounted) {
-                          Navigator.pop(ctx);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(tr.isTaglish ? '✅ Naitala ang bagong pautang!' : '✅ New customer debt logged!'),
-                              backgroundColor: AppColors.primary,
+                        try {
+                          final desc = notesCtrl.text.trim().isEmpty ? 'General Grocery Items' : notesCtrl.text.trim();
+                          final items = [
+                            DebtItemsCompanion.insert(
+                              id: _uuid.v4(),
+                              debtId: '',
+                              description: desc,
+                              quantity: const drift.Value(1.0),
+                              amount: amt,
                             ),
+                          ];
+
+                          await db.recordDebt(
+                            customerName: name,
+                            customerPhone: phoneCtrl.text.trim().isEmpty ? null : phoneCtrl.text.trim(),
+                            totalAmount: amt,
+                            dueDate: selectedDueDate,
+                            notes: desc,
+                            items: items,
                           );
+
+                          try {
+                            await FeedbackHelper.triggerSuccessFeedback();
+                          } catch (_) {}
+
+                          if (ctx.mounted) {
+                            Navigator.pop(ctx);
+                          }
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(tr.isTaglish ? 'Naitala ang bagong pautang!' : 'New customer debt logged!'),
+                                backgroundColor: AppColors.primary,
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Failed to save debt: $e'),
+                                backgroundColor: AppColors.alert,
+                              ),
+                            );
+                          }
                         }
                       },
                       style: ElevatedButton.styleFrom(
@@ -1081,24 +1129,39 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                           return;
                         }
 
-                        await db.recordPayable(
-                          supplierName: supplier,
-                          contactNumber: contactCtrl.text.trim().isEmpty ? null : contactCtrl.text.trim(),
-                          totalAmount: amt,
-                          dueDate: selectedDueDate,
-                          reminderNotes: notesCtrl.text.trim().isEmpty ? null : notesCtrl.text.trim(),
-                        );
-
-                        await FeedbackHelper.triggerSuccessFeedback();
-
-                        if (context.mounted) {
-                          Navigator.pop(ctx);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(tr.isTaglish ? '✅ Naitala ang utang sa bodega!' : '✅ Supplier payable recorded!'),
-                              backgroundColor: Colors.blue.shade700,
-                            ),
+                        try {
+                          await db.recordPayable(
+                            supplierName: supplier,
+                            contactNumber: contactCtrl.text.trim().isEmpty ? null : contactCtrl.text.trim(),
+                            totalAmount: amt,
+                            dueDate: selectedDueDate,
+                            reminderNotes: notesCtrl.text.trim().isEmpty ? null : notesCtrl.text.trim(),
                           );
+
+                          try {
+                            await FeedbackHelper.triggerSuccessFeedback();
+                          } catch (_) {}
+
+                          if (ctx.mounted) {
+                            Navigator.pop(ctx);
+                          }
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(tr.isTaglish ? 'Naitala ang utang sa bodega!' : 'Supplier payable recorded!'),
+                                backgroundColor: Colors.blue.shade700,
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Failed to save payable: $e'),
+                                backgroundColor: AppColors.alert,
+                              ),
+                            );
+                          }
                         }
                       },
                       style: ElevatedButton.styleFrom(
