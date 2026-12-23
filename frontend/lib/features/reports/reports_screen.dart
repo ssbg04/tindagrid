@@ -142,50 +142,22 @@ class _StoreReportsScreenState extends ConsumerState<StoreReportsScreen> {
           constraints: const BoxConstraints(maxWidth: 960),
           child: Column(
             children: [
-              // Period Segmented Selector (0ms instant switch)
+              // Period Segmented Selector (Flat Liquid morphing pill)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: Container(
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    color: isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: borderColor, width: 1.0),
-                  ),
-                  child: Row(
-                    children: [
-                      for (final opt in const [(1, 'Today', 'Ngayon'), (7, '7 Days', '7 Araw'), (30, '30 Days', '30 Araw')])
-                        Expanded(
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(9),
-                            onTap: () {
-                              if (_rangeDays == opt.$1) return;
-                              FeedbackHelper.triggerSelectionClick();
-                              _rangeDays = opt.$1;
-                              _loadReport();
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              decoration: BoxDecoration(
-                                color: _rangeDays == opt.$1
-                                    ? (isLight ? AppColors.surfaceLight : AppColors.surfaceDark)
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(9),
-                              ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                tr.isTaglish ? opt.$3 : opt.$2,
-                                style: AppTheme.heading(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: _rangeDays == opt.$1 ? accent : subColor,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
+                child: TindaLiquidSegmentedBar(
+                  selectedIndex: _rangeDays == 1 ? 0 : (_rangeDays == 7 ? 1 : 2),
+                  onSelected: (idx) {
+                    final nextDays = idx == 0 ? 1 : (idx == 1 ? 7 : 30);
+                    if (_rangeDays == nextDays) return;
+                    _rangeDays = nextDays;
+                    _loadReport();
+                  },
+                  items: [
+                    TindaSegmentItem(label: tr.isTaglish ? 'Ngayon' : 'Today'),
+                    TindaSegmentItem(label: tr.isTaglish ? '7 Araw' : '7 Days'),
+                    TindaSegmentItem(label: tr.isTaglish ? '30 Araw' : '30 Days'),
+                  ],
                 ),
               ),
 

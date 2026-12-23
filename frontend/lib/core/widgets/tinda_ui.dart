@@ -1,8 +1,10 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../constants/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../theme/frost_surface.dart';
+import '../utils/feedback_helper.dart';
 
 /// Lightweight flat hairline card container using pure Material primitives.
 class TindaCard extends StatelessWidget {
@@ -229,6 +231,286 @@ class TindaPaginationBar extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Item descriptor for [TindaLiquidSegmentedBar].
+class TindaSegmentItem {
+  final String label;
+  final IconData? icon;
+
+  const TindaSegmentItem({
+    required this.label,
+    this.icon,
+  });
+}
+
+/// Flat-Liquid segmented bar: zero blur, 1px hairline track, GPU-only morphing active pill
+/// that stretches & glides on tap and supports hold/swipe scrubbing from the active segment.
+class TindaLiquidSegmentedBar extends StatefulWidget {
+  final List<TindaSegmentItem> items;
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+
+  const TindaLiquidSegmentedBar({
+    super.key,
+    required this.items,
+    required this.selectedIndex,
+    required this.onSelected,
+  });
+
+  @override
+  State<TindaLiquidSegmentedBar> createState() => _TindaLiquidSegmentedBarState();
+}
+
+class _TindaLiquidSegmentedBarState extends State<TindaLiquidSegmentedBar>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _curve;
+
+  bool _isScrubbing = false;
+  double _fromFraction = 0.0;
+  double _toFraction = 0.0;
+  double _scrubFraction = 0.0;
+  double _velocityStretch = 0.0;
+  int _hoverIndex = 0;
+  double _lastDragX = 0.0;
+
+  @override
+  void initState() {
+    super.initState();
+    final safeIdx = widget.selectedIndex.clamp(0, widget.items.length - 1);
+    _fromFraction = safeIdx.toDouble();
+    _toFraction = safeIdx.toDouble();
+    _scrubFraction = safeIdx.toDouble();
+    _hoverIndex = safeIdx;
+
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+    );
+    _curve = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
+    _controller.value = 1.0;
+  }
+
+  @override
+  void didUpdateWidget(covariant TindaLiquidSegmentedBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final maxIdx = (widget.items.length - 1).clamp(0, 99);
+    final safeIdx = widget.selectedIndex.clamp(0, maxIdx);
+    if (!_isScrubbing &&
+        (oldWidget.selectedIndex != widget.selectedIndex ||
+            oldWidget.items.length != widget.items.length)) {
+      _fromFraction = _currentFraction.clamp(0.0, maxIdx.toDouble());
+      _toFraction = safeIdx.toDouble();
+      _hoverIndex = safeIdx;
+      _controller.forward(from: 0.0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  double get _currentFraction {
+    if (_isScrubbing) return _scrubFraction;
+    return _fromFraction + (_toFraction - _fromFraction) * _curve.value;
+  }
+
+  int _slotForDx(double dx, double width) {
+    if (width <= 0 || widget.items.isEmpty) return 0;
+    final slot = width / widget.items.length;
+    return (dx / slot).floor().clamp(0, widget.items.length - 1);
+  }
+
+  double _fractionForDx(double dx, double width) {
+    if (width <= 0 || widget.items.isEmpty) return 0.0;
+    final slot = width / widget.items.length;
+    final clamped = dx.clamp(slot / 2, width - slot / 2);
+    return ((clamped - slot / 2) / slot).clamp(0.0, (widget.items.length - 1).toDouble());
+  }
+
+  void _beginScrub(double dx, double width) {
+    if (_slotForDx(dx, width) != widget.selectedIndex) return;
+    FeedbackHelper.triggerSelectionClick();
+    setState(() {
+      _isScrubbing = true;
+      _lastDragX = dx;
+      _scrubFraction = widget.selectedIndex.toDouble();
+      _hoverIndex = widget.selectedIndex;
+      _velocityStretch = 0.22;
+    });
+  }
+
+  void _updateScrub(double dx, double width) {
+    if (!_isScrubbing) return;
+    final delta = (dx - _lastDragX).abs();
+    _lastDragX = dx;
+    final nextFrac = _fractionForDx(dx, width);
+    final nextHover = nextFrac.round().clamp(0, widget.items.length - 1);
+    if (nextHover != _hoverIndex) {
+      FeedbackHelper.triggerSelectionClick();
+    }
+    setState(() {
+      _scrubFraction = nextFrac;
+      _hoverIndex = nextHover;
+      _velocityStretch = ((delta / 16.0).clamp(0.0, 1.0) * 0.7 + 0.2).clamp(0.18, 0.9);
+    });
+  }
+
+  void _endScrub({bool commit = true}) {
+    if (!_isScrubbing) return;
+    final target = commit ? _hoverIndex : widget.selectedIndex;
+    setState(() {
+      _isScrubbing = false;
+      _fromFraction = _scrubFraction;
+      _toFraction = target.toDouble();
+      _velocityStretch = 0.0;
+    });
+    _controller.forward(from: 0.0);
+    if (commit && target != widget.selectedIndex) {
+      widget.onSelected(target);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.items.isEmpty) return const SizedBox.shrink();
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final trackColor = isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark;
+    final pillColor = isLight ? AppColors.surfaceLight : AppColors.surfaceDark;
+    final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
+    final activeColor = isLight ? AppColors.primary : AppColors.primaryDark;
+    final inactiveColor = isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
+
+    return Container(
+      height: 38,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: trackColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: borderColor, width: 1.0),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final innerWidth = constraints.maxWidth;
+          final innerHeight = constraints.maxHeight;
+          final count = widget.items.length;
+          final slotWidth = innerWidth / count;
+
+          return GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onLongPressStart: (d) => _beginScrub(d.localPosition.dx, innerWidth),
+            onLongPressMoveUpdate: (d) => _updateScrub(d.localPosition.dx, innerWidth),
+            onLongPressEnd: (_) => _endScrub(commit: true),
+            onLongPressCancel: () => _endScrub(commit: false),
+            onHorizontalDragStart: (d) => _beginScrub(d.localPosition.dx, innerWidth),
+            onHorizontalDragUpdate: (d) => _updateScrub(d.localPosition.dx, innerWidth),
+            onHorizontalDragEnd: (_) => _endScrub(commit: true),
+            onHorizontalDragCancel: () => _endScrub(commit: false),
+            child: Stack(
+              children: [
+                // Morphing liquid pill
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: AnimatedBuilder(
+                      animation: _curve,
+                      builder: (_, _) {
+                        final frac = _currentFraction;
+                        final span = (_toFraction - _fromFraction).abs();
+                        final animMorph = !_isScrubbing && _controller.isAnimating
+                            ? math.sin(math.pi * _curve.value) * (span.clamp(0.5, 2.0) * 0.4)
+                            : 0.0;
+                        final morph = _isScrubbing ? _velocityStretch : animMorph;
+
+                        final pillW = (slotWidth + morph * 16.0).clamp(slotWidth, innerWidth);
+                        final pillH = (innerHeight - morph * 3.5).clamp(24.0, innerHeight);
+                        final centerX = (frac + 0.5) * slotWidth;
+                        final left = (centerX - pillW / 2).clamp(0.0, innerWidth - pillW);
+                        final top = (innerHeight - pillH) / 2;
+
+                        return Stack(
+                          children: [
+                            Positioned(
+                              left: left,
+                              top: top,
+                              width: pillW,
+                              height: pillH,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: pillColor,
+                                  borderRadius: BorderRadius.circular(9),
+                                  border: Border.all(
+                                    color: borderColor,
+                                    width: 0.8,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                // Segment labels
+                Row(
+                  children: [
+                    for (int i = 0; i < count; i++)
+                      Expanded(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(9),
+                          onTap: () {
+                            if (i == widget.selectedIndex) return;
+                            FeedbackHelper.triggerSelectionClick();
+                            widget.onSelected(i);
+                          },
+                          child: Center(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  if (widget.items[i].icon != null) ...[
+                                    Icon(
+                                      widget.items[i].icon,
+                                      size: 14,
+                                      color: (_isScrubbing ? _hoverIndex : widget.selectedIndex) == i
+                                          ? activeColor
+                                          : inactiveColor,
+                                    ),
+                                    const SizedBox(width: 4),
+                                  ],
+                                  Flexible(
+                                    child: Text(
+                                      widget.items[i].label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTheme.heading(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: (_isScrubbing ? _hoverIndex : widget.selectedIndex) == i
+                                            ? activeColor
+                                            : inactiveColor,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }

@@ -318,60 +318,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                    child: Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        color: isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: borderColor, width: 0.8),
-                      ),
-                      child: Row(
-                        children: [
-                          for (int i = 0; i < categories.length; i++)
-                            Expanded(
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(10),
-                                onTap: () => setState(() => _selectedTab = categories[i].id),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                                  decoration: BoxDecoration(
-                                    color: effectiveTab == categories[i].id
-                                        ? (isLight ? AppColors.surfaceLight : AppColors.surfaceDark)
-                                        : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        categories[i].icon,
-                                        size: 14,
-                                        color: effectiveTab == categories[i].id
-                                            ? accentColor
-                                            : subColor,
-                                      ),
-                                      const SizedBox(width: 5),
-                                      Flexible(
-                                        child: Text(
-                                          categories[i].shortLabel,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: AppTheme.heading(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            color: effectiveTab == categories[i].id
-                                                ? accentColor
-                                                : subColor,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
+                    child: TindaLiquidSegmentedBar(
+                      selectedIndex: categories
+                          .indexWhere((c) => c.id == effectiveTab)
+                          .clamp(0, categories.length - 1),
+                      onSelected: (idx) => setState(() => _selectedTab = categories[idx].id),
+                      items: [
+                        for (final c in categories)
+                          TindaSegmentItem(icon: c.icon, label: c.shortLabel),
+                      ],
                     ),
                   ),
                   Expanded(

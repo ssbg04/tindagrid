@@ -1387,139 +1387,26 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
   }
 
   Widget _buildCatalogSwitcher(AppStrings tr, Color borderColor) {
-    final isLight = Theme.of(context).brightness == Brightness.light;
-    final subTextColor =
-        isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
-    final activeAccent = isLight ? AppColors.primary : AppColors.primaryDark;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(
-            color: isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: borderColor, width: 0.8),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: () => setState(() => _catalogTabIndex = 0),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                    decoration: BoxDecoration(
-                      color: _catalogTabIndex == 0
-                          ? (isLight ? AppColors.surfaceLight : AppColors.surfaceDark)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.grid_view_rounded,
-                          size: 14,
-                          color: _catalogTabIndex == 0 ? activeAccent : subTextColor,
-                        ),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            tr.isTaglish ? 'Tingi' : 'Quick Tingi',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTheme.heading(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: _catalogTabIndex == 0 ? activeAccent : subTextColor,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: () => setState(() => _catalogTabIndex = 1),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                    decoration: BoxDecoration(
-                      color: _catalogTabIndex == 1
-                          ? (isLight ? AppColors.surfaceLight : AppColors.surfaceDark)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.inventory_2_outlined,
-                          size: 14,
-                          color: _catalogTabIndex == 1 ? activeAccent : subTextColor,
-                        ),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            tr.isTaglish ? 'Lahat' : 'All Items',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTheme.heading(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: _catalogTabIndex == 1 ? activeAccent : subTextColor,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: () => setState(() => _catalogTabIndex = 2),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                    decoration: BoxDecoration(
-                      color: _catalogTabIndex == 2
-                          ? (isLight ? AppColors.surfaceLight : AppColors.surfaceDark)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.local_fire_department_outlined,
-                          size: 14,
-                          color: _catalogTabIndex == 2 ? activeAccent : subTextColor,
-                        ),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            tr.isTaglish ? 'Mabenta' : 'Top',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTheme.heading(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: _catalogTabIndex == 2 ? activeAccent : subTextColor,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+        TindaLiquidSegmentedBar(
+          selectedIndex: _catalogTabIndex,
+          onSelected: (idx) => setState(() => _catalogTabIndex = idx),
+          items: [
+            TindaSegmentItem(
+              icon: Icons.grid_view_rounded,
+              label: tr.isTaglish ? 'Tingi' : 'Quick Tingi',
+            ),
+            TindaSegmentItem(
+              icon: Icons.inventory_2_outlined,
+              label: tr.isTaglish ? 'Lahat' : 'All Items',
+            ),
+            TindaSegmentItem(
+              icon: Icons.local_fire_department_outlined,
+              label: tr.isTaglish ? 'Mabenta' : 'Top',
+            ),
+          ],
         ),
         const SizedBox(height: 12),
         if (_catalogTabIndex == 0)
