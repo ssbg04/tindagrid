@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/catalog/catalog_client.dart';
 import '../../core/constants/app_colors.dart';
@@ -27,6 +29,8 @@ class InventoryScreen extends ConsumerStatefulWidget {
 class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   static const double _lowStockThreshold = 5.0;
   static const int _pageSize = 20;
+  static const _expiryStorage = FlutterSecureStorage();
+  static const _expiryKey = 'tg_product_expiry_v1';
 
   final TextEditingController _searchController = TextEditingController();
   Timer? _searchDebounce;
@@ -34,14 +38,19 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
 
   late final Stream<List<Product>> _productsStream;
   String _searchQuery = '';
-  String _activeFilter = 'ALL'; // 'ALL', 'OUT_OF_STOCK', 'LOW_STOCK', 'TINGI', or category
+  String _activeFilter = 'ALL'; // 'ALL', 'OUT_OF_STOCK', 'LOW_STOCK', 'EXPIRING', 'TINGI', or category
   String _sortBy = 'NAME'; // 'NAME', 'STOCK_ASC', 'PRICE_DESC', 'MARGIN_DESC'
   int _page = 0;
+  final Set<String> _selectedIds = <String>{};
+  Map<String, DateTime> _expiryDates = <String, DateTime>{};
+
+  bool get _isBulkMode => _selectedIds.isNotEmpty;
 
   @override
   void initState() {
     super.initState();
     _productsStream = ref.read(databaseProvider).watchAllProducts();
+    _loadExpiryDates();
     _searchController.addListener(() {
       _searchDebounce?.cancel();
       _searchDebounce = Timer(const Duration(milliseconds: 150), () {
@@ -53,6 +62,216 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
         }
       });
     });
+  }
+
+  Future<void> _loadExpiryDates() async {
+    try {
+      final raw = await _expiryStorage.read(key: _expiryKey);
+      if (raw == null || raw.isEmpty) return;
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      final parsed = <String, DateTime>{};
+      for (final entry in decoded.entries) {
+        final dt = DateTime.tryParse(entry.value.toString());
+        if (dt != null) parsed[entry.key] = dt;
+      }
+      if (mounted) setState(() => _expiryDates = parsed);
+    } catch (_) {}
+  }
+
+  Future<void> _saveExpiryDate(String productId, DateTime? date) async {
+    final next = Map<String, DateTime>.from(_expiryDates);
+    if (date == null) {
+      next.remove(productId);
+    } else {
+      next[productId] = DateTime(date.year, date.month, date.day);
+    }
+    setState(() => _expiryDates = next);
+    try {
+      final serialized = next.map((k, v) => MapEntry(k, v.toIso8601String()));
+      await _expiryStorage.write(key: _expiryKey, value: jsonEncode(serialized));
+    } catch (_) {}
+  }
+
+  int? _daysUntilExpiry(String productId) {
+    final dt = _expiryDates[productId];
+    if (dt == null) return null;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return dt.difference(today).inDays;
+  }
+
+  Future<void> _quickRestock(Product p, double qty, AppStrings tr) async {
+    final db = ref.read(databaseProvider);
+    await db.adjustStock(
+      productId: p.id,
+      changeQuantity: qty,
+      reason: 'RESTOCK',
+      notes: 'Quick +${qty.toInt()} restock',
+    );
+    await FeedbackHelper.triggerSuccessFeedback();
+    if (!mounted) return;
+    showTindaToast(
+      context,
+      '+${qty.toInt()} ${p.name}',
+      type: TindaToastType.success,
+    );
+  }
+
+  Future<void> _bulkRestock(List<Product> allProducts, AppStrings tr) async {
+    final db = ref.read(databaseProvider);
+    final targets = allProducts.where((p) => _selectedIds.contains(p.id)).toList();
+    if (targets.isEmpty) return;
+    for (final p in targets) {
+      await db.adjustStock(
+        productId: p.id,
+        changeQuantity: 10,
+        reason: 'RESTOCK',
+        notes: 'Batch +10 restock',
+      );
+    }
+    await FeedbackHelper.triggerSuccessFeedback();
+    if (!mounted) return;
+    setState(() => _selectedIds.clear());
+    showTindaToast(
+      context,
+      tr.isTaglish
+          ? 'Nadagdagan ng +10 ang ${targets.length} paninda.'
+          : 'Restocked +10 on ${targets.length} products.',
+      type: TindaToastType.success,
+    );
+  }
+
+  Future<void> _bulkChangeCategory(List<Product> allProducts, AppStrings tr) async {
+    final ctrl = TextEditingController();
+    final newCat = await showFrostDialog<String>(
+      context: context,
+      maxWidth: 360,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              tr.isTaglish ? 'Palitan ang Kategorya' : 'Change Category',
+              style: AppTheme.heading(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              autofocus: true,
+              decoration: InputDecoration(
+                labelText: tr.isTaglish ? 'Bagong Kategorya' : 'New Category',
+                hintText: 'e.g. Beverages, Medicine, Snacks',
+              ),
+              onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Cancel'),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+                  child: const Text('Apply'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    ctrl.dispose();
+    if (newCat == null || newCat.isEmpty || !mounted) return;
+    final db = ref.read(databaseProvider);
+    final targets = allProducts.where((p) => _selectedIds.contains(p.id)).toList();
+    for (final p in targets) {
+      await db.saveProduct(
+        p.toCompanion(true).copyWith(
+              category: drift.Value(newCat),
+              updatedAt: drift.Value(DateTime.now()),
+            ),
+      );
+    }
+    await FeedbackHelper.triggerSuccessFeedback();
+    if (!mounted) return;
+    setState(() => _selectedIds.clear());
+    showTindaToast(
+      context,
+      'Updated ${targets.length} items to "$newCat".',
+      type: TindaToastType.success,
+    );
+  }
+
+  Future<void> _bulkDelete(List<Product> allProducts, AppStrings tr) async {
+    final count = _selectedIds.length;
+    if (count == 0) return;
+    final confirmed = await showFrostDialog<bool>(
+      context: context,
+      maxWidth: 360,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              tr.isTaglish ? 'Burahin ang $count paninda?' : 'Delete $count products?',
+              style: AppTheme.heading(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              tr.isTaglish
+                  ? 'Hindi na maibabalik ang mga napiling paninda.'
+                  : 'Selected products will be removed from inventory.',
+              style: AppTheme.body(fontSize: 12.5),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Cancel'),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.alert,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Delete'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final db = ref.read(databaseProvider);
+    final targets = allProducts.where((p) => _selectedIds.contains(p.id)).toList();
+    for (final p in targets) {
+      await db.saveProduct(
+        p.toCompanion(true).copyWith(
+              isDeleted: const drift.Value(true),
+              updatedAt: drift.Value(DateTime.now()),
+            ),
+      );
+    }
+    await FeedbackHelper.triggerSuccessFeedback();
+    if (!mounted) return;
+    setState(() => _selectedIds.clear());
+    showTindaToast(
+      context,
+      'Deleted ${targets.length} products.',
+      type: TindaToastType.info,
+    );
   }
 
   Future<void> _copyRestockList(List<Product> items, AppStrings tr) async {
@@ -385,6 +604,37 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                   ),
                 ),
                 IconButton(
+                  icon: Icon(
+                    Icons.event_outlined,
+                    size: 19,
+                    color: _expiryDates.containsKey(product.id)
+                        ? AppColors.warning
+                        : null,
+                  ),
+                  tooltip: tr.isTaglish ? 'Petsa ng Expiry (FEFO)' : 'Set Expiry Date (FEFO)',
+                  onPressed: () async {
+                    final current = _expiryDates[product.id];
+                    final picked = await showDatePicker(
+                      context: ctx,
+                      initialDate: current ?? DateTime.now().add(const Duration(days: 30)),
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime(2035),
+                      helpText: tr.isTaglish ? 'Piliin ang Expiry Date' : 'Select Expiry Date',
+                    );
+                    if (picked != null) {
+                      await _saveExpiryDate(product.id, picked);
+                      setModalState(() {});
+                      if (mounted) {
+                        showTindaToast(
+                          context,
+                          'Expiry set: ${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}',
+                          type: TindaToastType.success,
+                        );
+                      }
+                    }
+                  },
+                ),
+                IconButton(
                   icon: const Icon(Icons.edit_outlined, size: 18),
                   tooltip: 'Edit',
                   onPressed: () {
@@ -561,23 +811,64 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
 
     return Scaffold(
       appBar: FrostAppBar(
+        leading: _isBulkMode
+            ? IconButton(
+                tooltip: 'Exit Selection',
+                icon: Icon(Icons.close_rounded, color: accentColor, size: 21),
+                onPressed: () => setState(() => _selectedIds.clear()),
+              )
+            : null,
         title: Text(
-          tr.inventoryTitle,
+          _isBulkMode ? '${_selectedIds.length} selected' : tr.inventoryTitle,
           style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 20),
         ),
-        actions: [
-          IconButton(
-            tooltip: tr.isTaglish ? 'I-scan ang Barcode' : 'Scan Barcode',
-            icon: Icon(Icons.qr_code_scanner_rounded, color: accentColor, size: 20),
-            onPressed: () => _scanAndAddOrRestock(tr),
-          ),
-          IconButton(
-            tooltip: tr.addProduct,
-            icon: Icon(Icons.add_circle_outline_rounded, color: accentColor, size: 21),
-            onPressed: () => _showProductFormDialog(tr: tr),
-          ),
-          const SizedBox(width: 8),
-        ],
+        actions: _isBulkMode
+            ? [
+                StreamBuilder<List<Product>>(
+                  stream: _productsStream,
+                  builder: (_, snap) {
+                    final all = snap.data ?? const <Product>[];
+                    return Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: '+10 Restock',
+                          icon: Icon(Icons.add_box_outlined, color: accentColor, size: 20),
+                          onPressed: () => _bulkRestock(all, tr),
+                        ),
+                        IconButton(
+                          tooltip: 'Change Category',
+                          icon: Icon(Icons.label_outline_rounded, color: accentColor, size: 20),
+                          onPressed: () => _bulkChangeCategory(all, tr),
+                        ),
+                        IconButton(
+                          tooltip: 'Delete Selected',
+                          icon: Icon(
+                            Icons.delete_outline_rounded,
+                            color: isLight ? AppColors.alert : AppColors.alertDark,
+                            size: 20,
+                          ),
+                          onPressed: () => _bulkDelete(all, tr),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(width: 6),
+              ]
+            : [
+                IconButton(
+                  tooltip: tr.isTaglish ? 'I-scan ang Barcode' : 'Scan Barcode',
+                  icon: Icon(Icons.qr_code_scanner_rounded, color: accentColor, size: 20),
+                  onPressed: () => _scanAndAddOrRestock(tr),
+                ),
+                IconButton(
+                  tooltip: tr.addProduct,
+                  icon: Icon(Icons.add_circle_outline_rounded, color: accentColor, size: 21),
+                  onPressed: () => _showProductFormDialog(tr: tr),
+                ),
+                const SizedBox(width: 8),
+              ],
       ),
       body: StreamBuilder<List<Product>>(
         stream: _productsStream,
@@ -602,6 +893,10 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
               allProducts.where((p) => p.currentStock <= _lowStockThreshold).toList();
           final outOfStockCount = outOfStockItems.length;
           final lowStockCount = lowStockItems.length;
+          final expiringCount = allProducts.where((p) {
+            final days = _daysUntilExpiry(p.id);
+            return days != null && days <= 30;
+          }).length;
           final totalStockValue = allProducts.fold<double>(
             0.0,
             (sum, p) => sum + (p.costPrice * p.currentStock),
@@ -626,6 +921,10 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
             }
             if (_activeFilter == 'LOW_STOCK') {
               return p.currentStock <= _lowStockThreshold;
+            }
+            if (_activeFilter == 'EXPIRING') {
+              final days = _daysUntilExpiry(p.id);
+              return days != null && days <= 30;
             }
             if (_activeFilter == 'TINGI') {
               return p.isTingi;
@@ -836,36 +1135,50 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                       ],
                     ),
                   ],
-                  const SizedBox(height: 10),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        _buildFilterChip('ALL', tr.isTaglish ? 'Lahat' : 'All'),
-                        const SizedBox(width: 8),
-                        _buildFilterChip(
-                          'OUT_OF_STOCK',
-                          '${tr.isTaglish ? 'Ubos' : 'Out of Stock'} ($outOfStockCount)',
-                        ),
-                        const SizedBox(width: 8),
-                        _buildFilterChip(
-                          'LOW_STOCK',
-                          '${tr.lowStockWarning} ($lowStockCount)',
-                        ),
-                        const SizedBox(width: 8),
-                        _buildFilterChip('TINGI', 'Tingi'),
-                        for (final cat in categories) ...[
-                          const SizedBox(width: 8),
-                          _buildFilterChip(cat, cat),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 0),
                         ],
                       ),
                     ),
                   ),
+                  SliverPersistentHeader(
+                    pinned: true,
+                    delegate: _StickyInventoryFilterDelegate(
+                      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                      borderColor: borderColor,
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          children: [
+                            _buildFilterChip('ALL', tr.isTaglish ? 'Lahat' : 'All'),
+                            const SizedBox(width: 8),
+                            _buildFilterChip(
+                              'OUT_OF_STOCK',
+                              '${tr.isTaglish ? 'Ubos' : 'Out of Stock'} ($outOfStockCount)',
+                            ),
+                            const SizedBox(width: 8),
+                            _buildFilterChip(
+                              'LOW_STOCK',
+                              '${tr.lowStockWarning} ($lowStockCount)',
+                            ),
+                            if (expiringCount > 0) ...[
+                              const SizedBox(width: 8),
+                              _buildFilterChip(
+                                'EXPIRING',
+                                '${tr.isTaglish ? 'Malapit Ma-expire' : 'Expiring'} ($expiringCount)',
+                              ),
+                            ],
+                            const SizedBox(width: 8),
+                            _buildFilterChip('TINGI', 'Tingi'),
+                            for (final cat in categories) ...[
+                              const SizedBox(width: 8),
+                              _buildFilterChip(cat, cat),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SliverToBoxAdapter(child: SizedBox(height: 10)),
                   if (pageItems.isEmpty)
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -927,11 +1240,25 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                           final isFirst = idx == 0;
                           final isLast = idx == pageItems.length - 1;
                           final isLow = p.currentStock <= _lowStockThreshold;
+                          final isSelected = _selectedIds.contains(p.id);
+                          final daysLeft = _daysUntilExpiry(p.id);
+                          final showInlineRestock = !_isBulkMode &&
+                              (_activeFilter == 'LOW_STOCK' || _activeFilter == 'OUT_OF_STOCK');
                           final margin = p.sellingPrice - p.costPrice;
                           final marginPct =
                               p.sellingPrice > 0 ? (margin / p.sellingPrice) * 100 : 0.0;
-                          final surfaceColor =
-                              isLight ? AppColors.surfaceLight : AppColors.surfaceDark;
+                          final Color marginColor = marginPct >= 20
+                              ? (isLight ? AppColors.success : AppColors.successDark)
+                              : (marginPct >= 10
+                                  ? (isLight
+                                      ? AppColors.textSecondaryLight
+                                      : AppColors.textSecondaryDark)
+                                  : (marginPct > 0
+                                      ? (isLight ? AppColors.warning : AppColors.warningDark)
+                                      : (isLight ? AppColors.alert : AppColors.alertDark)));
+                          final surfaceColor = isSelected
+                              ? accentColor.withValues(alpha: 0.08)
+                              : (isLight ? AppColors.surfaceLight : AppColors.surfaceDark);
                           final rowRadius = BorderRadius.vertical(
                             top: isFirst ? const Radius.circular(12) : Radius.zero,
                             bottom: isLast ? const Radius.circular(12) : Radius.zero,
@@ -954,7 +1281,29 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                 type: MaterialType.transparency,
                                 child: InkWell(
                                   borderRadius: rowRadius,
-                                  onTap: () => _showProductActionSheet(p, tr),
+                                  onLongPress: () {
+                                    FeedbackHelper.triggerSelectionClick();
+                                    setState(() {
+                                      if (isSelected) {
+                                        _selectedIds.remove(p.id);
+                                      } else {
+                                        _selectedIds.add(p.id);
+                                      }
+                                    });
+                                  },
+                                  onTap: () {
+                                    if (_isBulkMode) {
+                                      setState(() {
+                                        if (isSelected) {
+                                          _selectedIds.remove(p.id);
+                                        } else {
+                                          _selectedIds.add(p.id);
+                                        }
+                                      });
+                                      return;
+                                    }
+                                    _showProductActionSheet(p, tr);
+                                  },
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                                     child: Row(
@@ -963,30 +1312,44 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                           width: 38,
                                           height: 38,
                                           decoration: BoxDecoration(
-                                            color: isLow
-                                                ? (isLight
-                                                    ? AppColors.alertLight
-                                                    : AppColors.alertDark.withValues(alpha: 0.14))
-                                                : (isLight
-                                                    ? AppColors.surfaceMutedLight
-                                                    : AppColors.surfaceMutedDark),
+                                            color: isSelected
+                                                ? accentColor
+                                                : (isLow
+                                                    ? (isLight
+                                                        ? AppColors.alertLight
+                                                        : AppColors.alertDark
+                                                            .withValues(alpha: 0.14))
+                                                    : (isLight
+                                                        ? AppColors.surfaceMutedLight
+                                                        : AppColors.surfaceMutedDark)),
                                             borderRadius: BorderRadius.circular(10),
                                             border: Border.all(
-                                              color: isLow
-                                                  ? (isLight
-                                                      ? AppColors.alert.withValues(alpha: 0.25)
-                                                      : AppColors.alertDark.withValues(alpha: 0.35))
-                                                  : borderColor,
+                                              color: isSelected
+                                                  ? accentColor
+                                                  : (isLow
+                                                      ? (isLight
+                                                          ? AppColors.alert.withValues(alpha: 0.25)
+                                                          : AppColors.alertDark
+                                                              .withValues(alpha: 0.35))
+                                                      : borderColor),
                                               width: 1.0,
                                             ),
                                           ),
                                           child: Icon(
-                                            p.isTingi
-                                                ? Icons.inventory_2_outlined
-                                                : Icons.shopping_bag_outlined,
-                                            color: isLow
-                                                ? (isLight ? AppColors.alert : AppColors.alertDark)
-                                                : accentColor,
+                                            isSelected
+                                                ? Icons.check_rounded
+                                                : (p.isTingi
+                                                    ? Icons.inventory_2_outlined
+                                                    : Icons.shopping_bag_outlined),
+                                            color: isSelected
+                                                ? (isLight
+                                                    ? Colors.white
+                                                    : const Color(0xFF09090B))
+                                                : (isLow
+                                                    ? (isLight
+                                                        ? AppColors.alert
+                                                        : AppColors.alertDark)
+                                                    : accentColor),
                                             size: 18,
                                           ),
                                         ),
@@ -1019,23 +1382,17 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                               ),
                                               if (p.costPrice > 0)
                                                 Text(
-                                                  'Margin: +₱${margin.toStringAsFixed(2)} (${marginPct.toStringAsFixed(0)}%)',
+                                                  'Margin: ${margin >= 0 ? '+' : ''}₱${margin.toStringAsFixed(2)} (${marginPct.toStringAsFixed(0)}%)',
                                                   style: AppTheme.body(
                                                     fontSize: 10,
                                                     fontWeight: FontWeight.w600,
-                                                    color: margin >= 0
-                                                        ? (isLight
-                                                            ? AppColors.success
-                                                            : AppColors.successDark)
-                                                        : (isLight
-                                                            ? AppColors.alert
-                                                            : AppColors.alertDark),
+                                                    color: marginColor,
                                                   ),
                                                 ),
                                             ],
                                           ),
                                         ),
-                                        const SizedBox(width: 12),
+                                        const SizedBox(width: 10),
                                         Column(
                                           mainAxisSize: MainAxisSize.min,
                                           crossAxisAlignment: CrossAxisAlignment.end,
@@ -1049,36 +1406,120 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                               ),
                                             ),
                                             const SizedBox(height: 3),
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(
-                                                horizontal: 7,
-                                                vertical: 2,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: isLow
-                                                    ? (isLight
-                                                        ? AppColors.alertLight
-                                                        : AppColors.alertDark.withValues(alpha: 0.16))
-                                                    : (isLight
-                                                        ? AppColors.surfaceMutedLight
-                                                        : AppColors.surfaceMutedDark),
-                                                borderRadius: BorderRadius.circular(8),
-                                              ),
-                                              child: Text(
-                                                '${_formatQty(p.currentStock)} ${p.unit.split(':').first.trim()}',
-                                                style: AppTheme.body(
-                                                  fontSize: 10,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: isLow
-                                                      ? (isLight
-                                                          ? AppColors.alert
-                                                          : AppColors.alertDark)
-                                                      : null,
+                                            Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                if (daysLeft != null) ...[
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 2,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: daysLeft <= 0
+                                                          ? (isLight
+                                                              ? AppColors.alertLight
+                                                              : AppColors.alertDark
+                                                                  .withValues(alpha: 0.16))
+                                                          : (daysLeft <= 30
+                                                              ? AppColors.warning
+                                                                  .withValues(alpha: 0.14)
+                                                              : (isLight
+                                                                  ? AppColors.surfaceMutedLight
+                                                                  : AppColors.surfaceMutedDark)),
+                                                      borderRadius: BorderRadius.circular(8),
+                                                      border: Border.all(
+                                                        color: daysLeft <= 0
+                                                            ? (isLight
+                                                                    ? AppColors.alert
+                                                                    : AppColors.alertDark)
+                                                                .withValues(alpha: 0.4)
+                                                            : (daysLeft <= 30
+                                                                ? AppColors.warning
+                                                                    .withValues(alpha: 0.4)
+                                                                : borderColor),
+                                                        width: 0.8,
+                                                      ),
+                                                    ),
+                                                    child: Text(
+                                                      daysLeft <= 0
+                                                          ? 'Expired'
+                                                          : 'Exp ${daysLeft}d',
+                                                      style: AppTheme.body(
+                                                        fontSize: 9.5,
+                                                        fontWeight: FontWeight.w700,
+                                                        color: daysLeft <= 0
+                                                            ? (isLight
+                                                                ? AppColors.alert
+                                                                : AppColors.alertDark)
+                                                            : (daysLeft <= 30
+                                                                ? (isLight
+                                                                    ? AppColors.warning
+                                                                    : AppColors.warningDark)
+                                                                : (isLight
+                                                                    ? AppColors.textSecondaryLight
+                                                                    : AppColors.textSecondaryDark)),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 4),
+                                                ],
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(
+                                                    horizontal: 7,
+                                                    vertical: 2,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: isLow
+                                                        ? (isLight
+                                                            ? AppColors.alertLight
+                                                            : AppColors.alertDark
+                                                                .withValues(alpha: 0.16))
+                                                        : (isLight
+                                                            ? AppColors.surfaceMutedLight
+                                                            : AppColors.surfaceMutedDark),
+                                                    borderRadius: BorderRadius.circular(8),
+                                                  ),
+                                                  child: Text(
+                                                    '${_formatQty(p.currentStock)} ${p.unit.split(':').first.trim()}',
+                                                    style: AppTheme.body(
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.w700,
+                                                      color: isLow
+                                                          ? (isLight
+                                                              ? AppColors.alert
+                                                              : AppColors.alertDark)
+                                                          : null,
+                                                    ),
+                                                  ),
                                                 ),
-                                              ),
+                                              ],
                                             ),
                                           ],
                                         ),
+                                        if (showInlineRestock) ...[
+                                          const SizedBox(width: 8),
+                                          OutlinedButton(
+                                            style: OutlinedButton.styleFrom(
+                                              minimumSize: const Size(44, 34),
+                                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                                              visualDensity: VisualDensity.compact,
+                                              side: BorderSide(color: borderColor, width: 1.0),
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius: BorderRadius.circular(8),
+                                              ),
+                                            ),
+                                            onPressed: () => _quickRestock(p, 10, tr),
+                                            child: Text(
+                                              '+10',
+                                              style: AppTheme.mono(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w700,
+                                                color: accentColor,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ],
                                     ),
                                   ),
@@ -1214,4 +1655,40 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
       ),
     );
   }
+}
+
+class _StickyInventoryFilterDelegate extends SliverPersistentHeaderDelegate {
+  final Color backgroundColor;
+  final Color borderColor;
+  final Widget child;
+
+  const _StickyInventoryFilterDelegate({
+    required this.backgroundColor,
+    required this.borderColor,
+    required this.child,
+  });
+
+  @override
+  double get minExtent => 46;
+
+  @override
+  double get maxExtent => 46;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    return Container(
+      height: 46,
+      alignment: Alignment.centerLeft,
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        border: overlapsContent
+            ? Border(bottom: BorderSide(color: borderColor, width: 1.0))
+            : null,
+      ),
+      child: child,
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _StickyInventoryFilterDelegate oldDelegate) => true;
 }
