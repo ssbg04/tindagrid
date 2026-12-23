@@ -477,14 +477,20 @@ class MainNavigationShell extends ConsumerStatefulWidget {
   ConsumerState<MainNavigationShell> createState() => _MainNavigationShellState();
 }
 
-class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
+class _MainNavigationShellState extends ConsumerState<MainNavigationShell>
+    with SingleTickerProviderStateMixin {
   int _currentIndex = 0;
+  double _navDirection = 1.0;
 
   // Keep POS mounted so cashier cart never resets; mount other tabs lazily to save RAM.
   static const Widget _posScreen = PosDashboardScreen(isEmbeddedInNav: true);
 
   late final Stream<bool> _hasLowStockStream;
   late final Stream<bool> _hasOverdueDebtStream;
+  late final AnimationController _tabAnimController;
+  late final Animation<double> _tabCurve;
+  late final Animation<double> _tabFade;
+  final ValueNotifier<int> _pillHoverNotifier = ValueNotifier<int>(0);
 
   @override
   void initState() {
@@ -494,12 +500,32 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
     final db = ref.read(databaseProvider);
     _hasLowStockStream = db.watchHasLowStock();
     _hasOverdueDebtStream = db.watchHasOverdueDebt();
+
+    _tabAnimController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 170),
+    )..value = 1.0;
+    _tabCurve = CurvedAnimation(
+      parent: _tabAnimController,
+      curve: Curves.easeOutCubic,
+    );
+    _tabFade = Tween<double>(begin: 0.35, end: 1.0).animate(_tabCurve);
+  }
+
+  @override
+  void dispose() {
+    _tabAnimController.dispose();
+    _pillHoverNotifier.dispose();
+    super.dispose();
   }
 
   void _selectTab(int index) {
     if (index == _currentIndex) return;
     FeedbackHelper.triggerSelectionClick();
+    _navDirection = index > _currentIndex ? 1.0 : -1.0;
+    _pillHoverNotifier.value = index;
     setState(() => _currentIndex = index);
+    _tabAnimController.forward(from: 0.0);
   }
 
   Widget _buildActiveSecondaryScreen() {
@@ -518,7 +544,7 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
   }
 
   Widget _buildBody() {
-    return Stack(
+    final stack = Stack(
       fit: StackFit.expand,
       children: [
         Offstage(
@@ -533,6 +559,22 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
             child: _buildActiveSecondaryScreen(),
           ),
       ],
+    );
+
+    return AnimatedBuilder(
+      animation: _tabCurve,
+      child: stack,
+      builder: (context, child) {
+        if (!_tabAnimController.isAnimating) return child!;
+        final dx = _navDirection * 14.0 * (1.0 - _tabCurve.value);
+        return Transform.translate(
+          offset: Offset(dx, 0),
+          child: FadeTransition(
+            opacity: _tabFade,
+            child: child,
+          ),
+        );
+      },
     );
   }
 
@@ -565,7 +607,7 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
                     ? AppColors.primaryLight
                     : AppColors.primaryDark.withAlpha(42),
                 selectedIndex: _currentIndex,
-                onDestinationSelected: (index) => setState(() => _currentIndex = index),
+                onDestinationSelected: _selectTab,
                 labelType: isExtendedRail
                     ? NavigationRailLabelType.none
                     : (isShortScreen
@@ -726,6 +768,7 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
                       ? AppColors.primary.withValues(alpha: 0.22)
                       : AppColors.borderDark,
                   onSelected: _selectTab,
+                  onHoverChanged: (idx) => _pillHoverNotifier.value = idx,
                   child: NavigationBar(
                     height: 60,
                     elevation: 0,
@@ -738,96 +781,136 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
                     labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
                     destinations: [
                     NavigationDestination(
-                      icon: const Icon(Icons.point_of_sale_outlined, size: 21),
-                      selectedIcon: Icon(Icons.point_of_sale_rounded, size: 21, color: accentColor),
+                      icon: _PopNavIcon(
+                        index: 0,
+                        activeIndexListenable: _pillHoverNotifier,
+                        child: const Icon(Icons.point_of_sale_outlined, size: 21),
+                      ),
+                      selectedIcon: _PopNavIcon(
+                        index: 0,
+                        activeIndexListenable: _pillHoverNotifier,
+                        child: Icon(Icons.point_of_sale_rounded, size: 21, color: accentColor),
+                      ),
                       label: tr.navPos,
                     ),
                     NavigationDestination(
-                      icon: StreamBuilder<bool>(
-                        stream: _hasLowStockStream,
-                        initialData: false,
-                        builder: (_, snap) {
-                          return _NavBadgeIcon(
-                            icon: Icons.inventory_2_outlined,
-                            showDot: snap.data ?? false,
-                            dotColor: AppColors.warning,
-                          );
-                        },
+                      icon: _PopNavIcon(
+                        index: 1,
+                        activeIndexListenable: _pillHoverNotifier,
+                        child: StreamBuilder<bool>(
+                          stream: _hasLowStockStream,
+                          initialData: false,
+                          builder: (_, snap) {
+                            return _NavBadgeIcon(
+                              icon: Icons.inventory_2_outlined,
+                              showDot: snap.data ?? false,
+                              dotColor: AppColors.warning,
+                            );
+                          },
+                        ),
                       ),
-                      selectedIcon: StreamBuilder<bool>(
-                        stream: _hasLowStockStream,
-                        initialData: false,
-                        builder: (_, snap) {
-                          return _NavBadgeIcon(
-                            icon: Icons.inventory_2_rounded,
-                            color: accentColor,
-                            showDot: snap.data ?? false,
-                            dotColor: AppColors.warning,
-                          );
-                        },
+                      selectedIcon: _PopNavIcon(
+                        index: 1,
+                        activeIndexListenable: _pillHoverNotifier,
+                        child: StreamBuilder<bool>(
+                          stream: _hasLowStockStream,
+                          initialData: false,
+                          builder: (_, snap) {
+                            return _NavBadgeIcon(
+                              icon: Icons.inventory_2_rounded,
+                              color: accentColor,
+                              showDot: snap.data ?? false,
+                              dotColor: AppColors.warning,
+                            );
+                          },
+                        ),
                       ),
                       label: tr.navInventory,
                     ),
                     NavigationDestination(
-                      icon: StreamBuilder<bool>(
-                        stream: _hasOverdueDebtStream,
-                        initialData: false,
-                        builder: (_, snap) {
-                          return _NavBadgeIcon(
-                            icon: Icons.menu_book_outlined,
-                            showDot: snap.data ?? false,
-                            dotColor: AppColors.alert,
-                          );
-                        },
+                      icon: _PopNavIcon(
+                        index: 2,
+                        activeIndexListenable: _pillHoverNotifier,
+                        child: StreamBuilder<bool>(
+                          stream: _hasOverdueDebtStream,
+                          initialData: false,
+                          builder: (_, snap) {
+                            return _NavBadgeIcon(
+                              icon: Icons.menu_book_outlined,
+                              showDot: snap.data ?? false,
+                              dotColor: AppColors.alert,
+                            );
+                          },
+                        ),
                       ),
-                      selectedIcon: StreamBuilder<bool>(
-                        stream: _hasOverdueDebtStream,
-                        initialData: false,
-                        builder: (_, snap) {
-                          return _NavBadgeIcon(
-                            icon: Icons.menu_book_rounded,
-                            color: accentColor,
-                            showDot: snap.data ?? false,
-                            dotColor: AppColors.alert,
-                          );
-                        },
+                      selectedIcon: _PopNavIcon(
+                        index: 2,
+                        activeIndexListenable: _pillHoverNotifier,
+                        child: StreamBuilder<bool>(
+                          stream: _hasOverdueDebtStream,
+                          initialData: false,
+                          builder: (_, snap) {
+                            return _NavBadgeIcon(
+                              icon: Icons.menu_book_rounded,
+                              color: accentColor,
+                              showDot: snap.data ?? false,
+                              dotColor: AppColors.alert,
+                            );
+                          },
+                        ),
                       ),
                       label: tr.navDebts,
                     ),
                     NavigationDestination(
-                      icon: const Icon(Icons.account_balance_wallet_outlined, size: 21),
-                      selectedIcon: Icon(
-                        Icons.account_balance_wallet_rounded,
-                        size: 21,
-                        color: accentColor,
+                      icon: _PopNavIcon(
+                        index: 3,
+                        activeIndexListenable: _pillHoverNotifier,
+                        child: const Icon(Icons.account_balance_wallet_outlined, size: 21),
+                      ),
+                      selectedIcon: _PopNavIcon(
+                        index: 3,
+                        activeIndexListenable: _pillHoverNotifier,
+                        child: Icon(
+                          Icons.account_balance_wallet_rounded,
+                          size: 21,
+                          color: accentColor,
+                        ),
                       ),
                       label: tr.navGcash,
                     ),
                     NavigationDestination(
-                      icon: Consumer(
-                        builder: (_, badgeRef, _) {
-                          final hasPendingSync = badgeRef.watch(
-                            syncProvider.select((s) => s.pendingCount > 0),
-                          );
-                          return _NavBadgeIcon(
-                            icon: Icons.settings_outlined,
-                            showDot: hasPendingSync,
-                            dotColor: AppColors.warning,
-                          );
-                        },
+                      icon: _PopNavIcon(
+                        index: 4,
+                        activeIndexListenable: _pillHoverNotifier,
+                        child: Consumer(
+                          builder: (_, badgeRef, _) {
+                            final hasPendingSync = badgeRef.watch(
+                              syncProvider.select((s) => s.pendingCount > 0),
+                            );
+                            return _NavBadgeIcon(
+                              icon: Icons.settings_outlined,
+                              showDot: hasPendingSync,
+                              dotColor: AppColors.warning,
+                            );
+                          },
+                        ),
                       ),
-                      selectedIcon: Consumer(
-                        builder: (_, badgeRef, _) {
-                          final hasPendingSync = badgeRef.watch(
-                            syncProvider.select((s) => s.pendingCount > 0),
-                          );
-                          return _NavBadgeIcon(
-                            icon: Icons.settings_rounded,
-                            color: accentColor,
-                            showDot: hasPendingSync,
-                            dotColor: AppColors.warning,
-                          );
-                        },
+                      selectedIcon: _PopNavIcon(
+                        index: 4,
+                        activeIndexListenable: _pillHoverNotifier,
+                        child: Consumer(
+                          builder: (_, badgeRef, _) {
+                            final hasPendingSync = badgeRef.watch(
+                              syncProvider.select((s) => s.pendingCount > 0),
+                            );
+                            return _NavBadgeIcon(
+                              icon: Icons.settings_rounded,
+                              color: accentColor,
+                              showDot: hasPendingSync,
+                              dotColor: AppColors.warning,
+                            );
+                          },
+                        ),
                       ),
                       label: tr.navSettings,
                     ),
@@ -851,6 +934,7 @@ class _MorphingNavBarHost extends StatefulWidget {
   final Color pillColor;
   final Color pillBorderColor;
   final ValueChanged<int> onSelected;
+  final ValueChanged<int>? onHoverChanged;
   final Widget child;
 
   const _MorphingNavBarHost({
@@ -859,6 +943,7 @@ class _MorphingNavBarHost extends StatefulWidget {
     required this.pillColor,
     required this.pillBorderColor,
     required this.onSelected,
+    this.onHoverChanged,
     required this.child,
   });
 
@@ -953,6 +1038,7 @@ class _MorphingNavBarHostState extends State<_MorphingNavBarHost>
     final nextHover = nextFraction.round().clamp(0, widget.itemCount - 1);
     if (nextHover != _hoverIndex) {
       FeedbackHelper.triggerSelectionClick();
+      widget.onHoverChanged?.call(nextHover);
     }
     setState(() {
       _scrubFraction = nextFraction;
@@ -971,6 +1057,7 @@ class _MorphingNavBarHostState extends State<_MorphingNavBarHost>
       _velocityStretch = 0.0;
     });
     _snapController.forward(from: 0.0);
+    widget.onHoverChanged?.call(target);
     if (commit && target != widget.selectedIndex) {
       widget.onSelected(target);
     }
@@ -1044,6 +1131,42 @@ class _MorphingNavBarHostState extends State<_MorphingNavBarHost>
               ),
               widget.child,
             ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Pure GPU transform icon lift: pops up (-3px) & scales (1.14x) with easeOutBack
+/// whenever the liquid pill is resting on or gliding over this tab index.
+class _PopNavIcon extends StatelessWidget {
+  final int index;
+  final ValueListenable<int> activeIndexListenable;
+  final Widget child;
+
+  const _PopNavIcon({
+    required this.index,
+    required this.activeIndexListenable,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: activeIndexListenable,
+      child: child,
+      builder: (context, activeIndex, iconChild) {
+        final lifted = activeIndex == index;
+        return AnimatedSlide(
+          offset: lifted ? const Offset(0, -0.15) : Offset.zero,
+          duration: const Duration(milliseconds: 190),
+          curve: Curves.easeOutBack,
+          child: AnimatedScale(
+            scale: lifted ? 1.14 : 1.0,
+            duration: const Duration(milliseconds: 190),
+            curve: Curves.easeOutBack,
+            child: iconChild,
           ),
         );
       },
