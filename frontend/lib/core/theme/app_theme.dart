@@ -145,6 +145,8 @@ class AppTheme {
       useMaterial3: true,
       brightness: Brightness.light,
       scaffoldBackgroundColor: AppColors.backgroundLight,
+      hoverColor: AppColors.primary.withValues(alpha: 0.045),
+      highlightColor: AppColors.primary.withValues(alpha: 0.07),
       splashFactory: InkRipple.splashFactory,
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
@@ -396,6 +398,8 @@ class AppTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       scaffoldBackgroundColor: AppColors.backgroundDark,
+      hoverColor: AppColors.primaryDark.withValues(alpha: 0.06),
+      highlightColor: AppColors.primaryDark.withValues(alpha: 0.09),
       splashFactory: InkRipple.splashFactory,
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {

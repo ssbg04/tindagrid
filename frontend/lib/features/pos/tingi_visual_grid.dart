@@ -59,7 +59,18 @@ class TingiVisualGrid extends ConsumerStatefulWidget {
 class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
   int _selectedMultiplier = 1;
   bool _isEditMode = false;
+  bool _isCompactGrid = false;
   late final Stream<List<Product>> _tingiProductsStream;
+
+  String _monogram(String name) {
+    final parts = name.trim().split(RegExp(r'\s+')).where((s) => s.isNotEmpty).toList();
+    if (parts.isEmpty) return 'TG';
+    if (parts.length == 1) {
+      final w = parts.first.toUpperCase();
+      return w.length >= 2 ? w.substring(0, 2) : w;
+    }
+    return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+  }
 
   @override
   void initState() {
@@ -176,7 +187,35 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
             ),
             const SizedBox(width: 6),
             InkWell(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => setState(() => _isCompactGrid = !_isCompactGrid),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+                decoration: BoxDecoration(
+                  color: _isCompactGrid
+                      ? accentColor.withValues(alpha: 0.14)
+                      : (isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: _isCompactGrid
+                        ? accentColor.withValues(alpha: 0.5)
+                        : (isLight ? AppColors.borderLight : AppColors.borderDark),
+                    width: 1.0,
+                  ),
+                ),
+                child: Text(
+                  _isCompactGrid ? '4×' : '3×',
+                  style: AppTheme.mono(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: _isCompactGrid ? accentColor : subColor,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            InkWell(
+              borderRadius: BorderRadius.circular(10),
               onTap: () => setState(() => _isEditMode = !_isEditMode),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
@@ -313,10 +352,12 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
               physics: const NeverScrollableScrollPhysics(),
               itemCount: displayItems.length + 1,
               gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: isShortLandscape ? 130 : 140,
-                crossAxisSpacing: isShortLandscape ? 8 : 10,
-                mainAxisSpacing: isShortLandscape ? 8 : 10,
-                childAspectRatio: isShortLandscape ? 1.05 : 0.95,
+                maxCrossAxisExtent: _isCompactGrid
+                    ? (isShortLandscape ? 92 : 98)
+                    : (isShortLandscape ? 130 : 140),
+                crossAxisSpacing: _isCompactGrid ? 7 : (isShortLandscape ? 8 : 10),
+                mainAxisSpacing: _isCompactGrid ? 7 : (isShortLandscape ? 8 : 10),
+                childAspectRatio: _isCompactGrid ? 0.92 : (isShortLandscape ? 1.05 : 0.95),
               ),
               itemBuilder: (context, index) {
                 if (index == displayItems.length) {
@@ -367,6 +408,9 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
                   decoration: SoftDecorations.card(
                     context,
                     radius: 12,
+                    color: isOut
+                        ? (isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark)
+                        : null,
                     borderColor: _isEditMode
                         ? AppColors.warning.withValues(alpha: 0.7)
                         : (qtyInCart > 0
@@ -399,20 +443,48 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
                         children: [
                           Center(
                             child: Padding(
-                              padding: EdgeInsets.all(isShortLandscape ? 6 : 8),
+                              padding: EdgeInsets.all(_isCompactGrid ? 5 : (isShortLandscape ? 6 : 8)),
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Text(
-                                    item.emoji,
-                                    style: TextStyle(fontSize: isShortLandscape ? 22 : 26),
+                                  Container(
+                                    width: _isCompactGrid ? 28 : 34,
+                                    height: _isCompactGrid ? 28 : 34,
+                                    decoration: BoxDecoration(
+                                      color: isOut
+                                          ? (isLight
+                                              ? AppColors.alertLight
+                                              : AppColors.alertDark.withValues(alpha: 0.14))
+                                          : (isLight
+                                              ? AppColors.surfaceMutedLight
+                                              : AppColors.surfaceMutedDark),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: isLight
+                                            ? AppColors.borderLight
+                                            : AppColors.borderDark,
+                                        width: 1.0,
+                                      ),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      _monogram(item.name),
+                                      style: AppTheme.mono(
+                                        fontSize: _isCompactGrid ? 10.5 : 12,
+                                        fontWeight: FontWeight.w800,
+                                        color: isOut
+                                            ? (isLight ? AppColors.alert : AppColors.alertDark)
+                                            : accentColor,
+                                      ),
+                                    ),
                                   ),
-                                  const SizedBox(height: 4),
+                                  const SizedBox(height: 5),
                                   Text(
                                     item.name,
                                     style: AppTheme.body(
                                       fontWeight: FontWeight.w600,
-                                      fontSize: isShortLandscape ? 11 : 12,
+                                      fontSize: _isCompactGrid ? 10.5 : (isShortLandscape ? 11 : 12),
+                                      color: isOut ? subColor : null,
                                     ),
                                     textAlign: TextAlign.center,
                                     maxLines: 1,

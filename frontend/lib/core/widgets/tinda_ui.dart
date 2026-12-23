@@ -98,15 +98,18 @@ class TindaStatCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
-            Text(
-              value,
-              maxLines: 1,
-              style: AppTheme.heading(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: color,
-              ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
-              overflow: TextOverflow.ellipsis,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: AppTheme.heading(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: color,
+                ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+              ),
             ),
             if (subtitle != null && subtitle!.isNotEmpty) ...[
               const SizedBox(height: 2),
@@ -226,6 +229,85 @@ class TindaPaginationBar extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Zero-ticker static flat placeholder bar for async loading states (no shimmer/spinner GPU load).
+class TindaSkeletonBox extends StatelessWidget {
+  final double? width;
+  final double height;
+  final double radius;
+
+  const TindaSkeletonBox({
+    super.key,
+    this.width,
+    this.height = 14,
+    this.radius = 8,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark,
+        borderRadius: BorderRadius.circular(radius),
+      ),
+    );
+  }
+}
+
+/// Zero-ticker static flat list skeleton for async list/card loading states.
+class TindaListSkeleton extends StatelessWidget {
+  final int count;
+  final double itemHeight;
+
+  const TindaListSkeleton({
+    super.key,
+    this.count = 3,
+    this.itemHeight = 56,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: List.generate(count, (i) {
+        return Container(
+          height: itemHeight,
+          margin: EdgeInsets.only(bottom: i == count - 1 ? 0 : 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: isLight ? AppColors.surfaceLight : AppColors.surfaceDark,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: borderColor, width: 1.0),
+          ),
+          child: const Row(
+            children: [
+              TindaSkeletonBox(width: 34, height: 34, radius: 10),
+              SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TindaSkeletonBox(width: 130, height: 12, radius: 6),
+                    SizedBox(height: 6),
+                    TindaSkeletonBox(width: 84, height: 10, radius: 5),
+                  ],
+                ),
+              ),
+              TindaSkeletonBox(width: 48, height: 14, radius: 6),
+            ],
+          ),
+        );
+      }),
     );
   }
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/auth/security_provider.dart';
@@ -29,8 +30,11 @@ export 'features/pos/pos_screen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Unlock native 90Hz/120Hz display refresh rate on supported Android devices
+  // Unlock native 90Hz/120Hz display refresh rate & edge-to-edge system bars on Android
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    try {
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    } catch (_) {}
     try {
       await FlutterDisplayMode.setHighRefreshRate();
     } catch (_) {
@@ -67,9 +71,22 @@ class TindaGridApp extends ConsumerWidget {
       darkTheme: AppTheme.darkTheme,
       themeMode: themeMode,
       builder: (context, child) {
-        return _AppSecurityGate(
-          child: _GlobalUnfocusWrapper(
-            child: child ?? const SizedBox.shrink(),
+        final isLight = Theme.of(context).brightness == Brightness.light;
+        final overlayStyle = SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: isLight ? Brightness.dark : Brightness.light,
+          statusBarBrightness: isLight ? Brightness.light : Brightness.dark,
+          systemNavigationBarColor: Colors.transparent,
+          systemNavigationBarDividerColor: Colors.transparent,
+          systemNavigationBarIconBrightness: isLight ? Brightness.dark : Brightness.light,
+          systemNavigationBarContrastEnforced: false,
+        );
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: overlayStyle,
+          child: _AppSecurityGate(
+            child: _GlobalUnfocusWrapper(
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
         );
       },

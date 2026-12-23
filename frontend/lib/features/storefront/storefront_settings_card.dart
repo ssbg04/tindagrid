@@ -557,8 +557,8 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
               const SizedBox(height: 14),
               if (st.isLoading)
                 const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
-                  child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: TindaListSkeleton(count: 2, itemHeight: 62),
                 )
               else if (photos.isEmpty)
                 Container(
