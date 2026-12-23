@@ -1320,6 +1320,21 @@ class AppDatabase extends _$AppDatabase {
       await applyRemoteGcash(remoteGcash);
     });
   }
+
+  /// Permanently wipes all local store records (used when user opts to erase device data).
+  Future<void> wipeAllLocalData() async {
+    await transaction(() async {
+      await delete(saleItems).go();
+      await delete(sales).go();
+      await delete(debtItems).go();
+      await delete(debts).go();
+      await delete(payables).go();
+      await delete(inventoryLogs).go();
+      await delete(products).go();
+      await delete(gcashLedger).go();
+      await delete(syncQueue).go();
+    });
+  }
 }
 
 /// Riverpod Provider exposing the single AppDatabase instance across the entire application

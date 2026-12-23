@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { notFound } from '../../lib/errors.js';
 import { parseJsonBody } from '../../lib/http.js';
+import { createR2Storage } from '../../lib/r2.js';
 import { requireMerchantAuth } from '../../middleware/auth.js';
 import type { AppDeps, AppEnv } from '../../types.js';
 import {
@@ -81,6 +82,48 @@ export function createAuthRoutes({
     const dto = await parseJsonBody(c, googleAccessTokenSchema);
     const result = await authService.loginWithGoogleAccessToken(dto.accessToken);
     return c.json(result, 200);
+  });
+
+  app.delete('/account', authMiddleware, async (c) => {
+    const merchantCtx = c.get('merchant');
+    const merchant = await db.merchant.findUnique({
+      where: { id: merchantCtx.sub },
+      include: { stores: true },
+    });
+
+    if (!merchant) {
+      throw notFound('Hindi nahanap ang account');
+    }
+
+    let deletedPhotos = 0;
+    const r2 = createR2Storage(config);
+    for (const store of merchant.stores) {
+      try {
+        const objects = await r2.listObjects(`storefronts/${store.id}/`);
+        for (const obj of objects) {
+          await r2.deleteObject(obj.fileKey);
+          deletedPhotos++;
+        }
+      } catch (err) {
+        console.warn(`[Auth] R2 cleanup warning for store ${store.id}:`, err);
+      }
+    }
+
+    await db.merchant.delete({ where: { id: merchant.id } });
+
+    if (merchant.userId) {
+      try {
+        await db.user.delete({ where: { id: merchant.userId } });
+      } catch (err) {
+        console.warn(`[Auth] Better Auth user cleanup warning for ${merchant.userId}:`, err);
+      }
+    }
+
+    return c.json({
+      success: true,
+      deletedStores: merchant.stores.length,
+      deletedPhotos,
+    });
   });
 
   return app;

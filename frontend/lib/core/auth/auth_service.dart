@@ -366,6 +366,33 @@ class AuthService {
     );
   }
 
+  /// Permanently delete cloud merchant account, stores, R2 photos, and auth sessions.
+  Future<void> deleteAccount() async {
+    final token = await _storage.read(key: _keyAccessToken);
+    if (token == null || token.isEmpty) {
+      throw Exception('Hindi naka-sign in sa cloud account.');
+    }
+
+    final response = await _client.delete(
+      Uri.parse('$baseUrl/auth/account'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+    );
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      String message = 'Nabigo ang pagbura ng account.';
+      try {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        message = (data['message'] as String?) ?? message;
+      } catch (_) {}
+      throw Exception(message);
+    }
+
+    await logout();
+  }
+
   /// Logout and clear secure device storage
   Future<void> logout() async {
     try {

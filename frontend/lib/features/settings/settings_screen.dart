@@ -994,7 +994,210 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ],
             ),
           ),
+          if (ref.watch(authProvider).isAuthenticated) ...[
+            const FDivider(style: .delta(padding: .value(EdgeInsets.zero))),
+            Material(
+              color: Colors.transparent,
+              child: ListTile(
+                dense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                leading: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: (isLight ? AppColors.alert : AppColors.alertDark).withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    FLucideIcons.trash2,
+                    color: isLight ? AppColors.alert : AppColors.alertDark,
+                    size: 17,
+                  ),
+                ),
+                title: Text(
+                  tr.isTaglish ? 'Burahin ang Cloud Account' : 'Delete Account',
+                  style: AppTheme.body(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    color: isLight ? AppColors.alert : AppColors.alertDark,
+                  ),
+                ),
+                subtitle: Text(
+                  tr.isTaglish
+                      ? 'Permanenteng burahin ang cloud account, storefront at mga larawan'
+                      : 'Permanently delete cloud account, storefront & uploaded photos',
+                  style: AppTheme.body(fontSize: 11.5, color: subColor),
+                ),
+                trailing: Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: isLight ? AppColors.alert : AppColors.alertDark,
+                ),
+                onTap: () => _showDeleteAccountModal(context, ref, tr),
+              ),
+            ),
+          ],
         ],
+      ),
+    );
+  }
+
+  Future<void> _showDeleteAccountModal(
+    BuildContext context,
+    WidgetRef ref,
+    AppStrings tr,
+  ) async {
+    final confirmCtrl = TextEditingController();
+    bool wipeLocal = false;
+    bool isDeleting = false;
+
+    await showTindaAdaptiveModal<void>(
+      context,
+      maxWidth: 460,
+      builder: (ctx, isDialog) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final isLight = Theme.of(ctx).brightness == Brightness.light;
+          final subColor = isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
+          final dangerColor = isLight ? AppColors.alert : AppColors.alertDark;
+          final canDelete = confirmCtrl.text.trim().toUpperCase() == 'DELETE' && !isDeleting;
+
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      tr.isTaglish ? 'Burahin ang Account?' : 'Delete Account?',
+                      style: AppTheme.heading(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: dangerColor,
+                      ),
+                    ),
+                  ),
+                  if (isDialog)
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(FLucideIcons.x, size: 18),
+                      onPressed: isDeleting ? null : () => Navigator.pop(ctx),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                tr.isTaglish
+                    ? 'Permanenteng mabubura ang iyong cloud account, public storefront page, mga uploaded na larawan, at cloud backup. Hindi na ito maibabalik.'
+                    : 'This permanently deletes your cloud account, public storefront page, uploaded R2 photos, and cloud backups. This cannot be undone.',
+                style: AppTheme.body(fontSize: 12.5, color: subColor),
+              ),
+              const SizedBox(height: 12),
+              Material(
+                type: MaterialType.transparency,
+                child: CheckboxListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: wipeLocal,
+                  onChanged: isDeleting
+                      ? null
+                      : (v) => setModalState(() => wipeLocal = v ?? false),
+                  title: Text(
+                    tr.isTaglish
+                        ? 'Burahin din ang lokal na data sa device na ito'
+                        : 'Also wipe local store data on this device',
+                    style: AppTheme.body(fontSize: 12.5, fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    tr.isTaglish
+                        ? 'Kapag hindi naka-check, mananatiling ligtas ang offline SQLite data mo.'
+                        : 'Leave unchecked to keep your offline SQLite store data intact.',
+                    style: AppTheme.body(fontSize: 11, color: subColor),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: confirmCtrl,
+                enabled: !isDeleting,
+                onChanged: (_) => setModalState(() {}),
+                decoration: InputDecoration(
+                  labelText: tr.isTaglish
+                      ? 'I-type ang DELETE para kumpirmahin'
+                      : 'Type DELETE to confirm',
+                  hintText: 'DELETE',
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: isDeleting ? null : () => Navigator.pop(ctx),
+                      child: Text(tr.isTaglish ? 'Kanselahin' : 'Cancel'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.alert,
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: !canDelete
+                          ? null
+                          : () async {
+                              setModalState(() => isDeleting = true);
+                              try {
+                                await ref.read(authProvider.notifier).deleteAccount();
+                                if (wipeLocal) {
+                                  await ref.read(databaseProvider).wipeAllLocalData();
+                                  await ref.read(securityProvider.notifier).removePin();
+                                }
+                                if (ctx.mounted) Navigator.pop(ctx);
+                                if (context.mounted) {
+                                  showTindaToast(
+                                    context,
+                                    wipeLocal
+                                        ? (tr.isTaglish
+                                            ? 'Nabura ang cloud account at lokal na data.'
+                                            : 'Cloud account and local data deleted.')
+                                        : (tr.isTaglish
+                                            ? 'Nabura ang cloud account. Ligtas pa ang lokal data.'
+                                            : 'Cloud account deleted. Local offline data kept.'),
+                                    type: TindaToastType.info,
+                                  );
+                                }
+                              } catch (e) {
+                                setModalState(() => isDeleting = false);
+                                if (context.mounted) {
+                                  showTindaToast(
+                                    context,
+                                    'Delete failed: $e',
+                                    type: TindaToastType.error,
+                                  );
+                                }
+                              }
+                            },
+                      child: isDeleting
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Text(tr.isTaglish ? 'Burahin' : 'Delete'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }
