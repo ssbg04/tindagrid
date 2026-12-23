@@ -197,6 +197,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                         ? Image.network(
                             state.photoUrl!,
                             fit: BoxFit.cover,
+                            cacheWidth: 800,
                             errorBuilder: (context, error, stackTrace) =>
                                 _buildPhotoPlaceholder(isLight, tr),
                           )
@@ -625,6 +626,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                               child: Image.network(
                                 item.publicUrl,
                                 fit: BoxFit.cover,
+                                cacheWidth: 400,
                                 errorBuilder: (_, _, _) => const Center(
                                   child: Icon(Icons.broken_image_outlined),
                                 ),

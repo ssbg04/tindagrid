@@ -28,6 +28,11 @@ export 'features/pos/pos_screen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Cap decoded bitmap RAM for low/midrange Android devices (default is 100 MB / 1000 images)
+  PaintingBinding.instance.imageCache
+    ..maximumSize = 40
+    ..maximumSizeBytes = 20 << 20; // 20 MB
+
   // Storage Eviction Defense for Web PWA
   await WebStorageHelper.requestPersistentStorage();
 
