@@ -733,10 +733,15 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
           return Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1120),
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  Row(
+              child: CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+                    sliver: SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
                     children: [
                       Expanded(
                         child: _buildSoftSummaryCard(
@@ -851,234 +856,263 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 0),
+                        ],
+                      ),
+                    ),
+                  ),
                   if (pageItems.isEmpty)
-                    Container(
-                      padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
-                      decoration: SoftDecorations.card(context, radius: 16),
-                      child: Column(
-                        children: [
-                          Icon(
-                            Icons.inventory_2_outlined,
-                            size: 42,
-                            color: Colors.grey.shade400,
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            allProducts.isEmpty
-                                ? (tr.isTaglish
-                                    ? 'Wala pang paninda sa imbentaryo.'
-                                    : 'No products in inventory yet.')
-                                : (tr.isTaglish
-                                    ? 'Walang tumugmang paninda.'
-                                    : 'No matching products.'),
-                            style: AppTheme.heading(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 15,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 10,
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      sliver: SliverToBoxAdapter(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
+                          decoration: SoftDecorations.card(context, radius: 16),
+                          child: Column(
                             children: [
-                              ElevatedButton.icon(
-                                onPressed: () => _scanAndAddOrRestock(tr),
-                                icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
-                                label: Text(tr.isTaglish ? 'I-scan' : 'Scan Barcode'),
+                              Icon(
+                                FLucideIcons.package,
+                                size: 40,
+                                color: Colors.grey.shade400,
                               ),
-                              OutlinedButton.icon(
-                                onPressed: () => _showProductFormDialog(tr: tr),
-                                icon: const Icon(Icons.add_rounded, size: 18),
-                                label: Text(tr.addProduct),
+                              const SizedBox(height: 10),
+                              Text(
+                                allProducts.isEmpty
+                                    ? (tr.isTaglish
+                                        ? 'Wala pang paninda sa imbentaryo.'
+                                        : 'No products in inventory yet.')
+                                    : (tr.isTaglish
+                                        ? 'Walang tumugmang paninda.'
+                                        : 'No matching products.'),
+                                style: AppTheme.heading(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 15,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Wrap(
+                                spacing: 10,
+                                children: [
+                                  ElevatedButton.icon(
+                                    onPressed: () => _scanAndAddOrRestock(tr),
+                                    icon: const Icon(FLucideIcons.scanBarcode, size: 17),
+                                    label: Text(tr.isTaglish ? 'I-scan' : 'Scan Barcode'),
+                                  ),
+                                  OutlinedButton.icon(
+                                    onPressed: () => _showProductFormDialog(tr: tr),
+                                    icon: const Icon(FLucideIcons.plus, size: 17),
+                                    label: Text(tr.addProduct),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
-                        ],
+                        ),
                       ),
                     )
                   else ...[
-                    Container(
-                      decoration: SoftDecorations.card(context, radius: 14),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child: ListView.separated(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: pageItems.length,
-                          separatorBuilder: (_, _) => Divider(
-                            height: 1,
-                            color: borderColor,
-                          ),
-                          itemBuilder: (_, idx) {
-                            final p = pageItems[idx];
-                            final isLow = p.currentStock <= _lowStockThreshold;
-                            final margin = p.sellingPrice - p.costPrice;
-                            final marginPct =
-                                p.sellingPrice > 0 ? (margin / p.sellingPrice) * 100 : 0.0;
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      sliver: SliverList.builder(
+                        itemCount: pageItems.length,
+                        itemBuilder: (_, idx) {
+                          final p = pageItems[idx];
+                          final isFirst = idx == 0;
+                          final isLast = idx == pageItems.length - 1;
+                          final isLow = p.currentStock <= _lowStockThreshold;
+                          final margin = p.sellingPrice - p.costPrice;
+                          final marginPct =
+                              p.sellingPrice > 0 ? (margin / p.sellingPrice) * 100 : 0.0;
+                          final surfaceColor =
+                              isLight ? AppColors.surfaceLight : AppColors.surfaceDark;
+                          final rowRadius = BorderRadius.vertical(
+                            top: isFirst ? const Radius.circular(14) : Radius.zero,
+                            bottom: isLast ? const Radius.circular(14) : Radius.zero,
+                          );
 
-                            return Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                onTap: () => _showProductActionSheet(p, tr),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                                  child: Row(
-                                    children: [
-                                      CircleAvatar(
-                                        radius: 19,
-                                        backgroundColor: isLow
-                                            ? (isLight
-                                                ? AppColors.alertLight
-                                                : AppColors.alertDark.withValues(alpha: 0.16))
-                                            : (isLight
-                                                ? AppColors.primaryLight
-                                                : AppColors.surfaceMutedDark),
-                                        child: Icon(
-                                          p.isTingi ? FLucideIcons.package : FLucideIcons.shoppingBag,
-                                          color: isLow
-                                              ? (isLight ? AppColors.alert : AppColors.alertDark)
-                                              : accentColor,
-                                          size: 18,
+                          return RepaintBoundary(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: surfaceColor,
+                                borderRadius: rowRadius,
+                                border: Border(
+                                  top: isFirst
+                                      ? BorderSide(color: borderColor, width: 1)
+                                      : BorderSide.none,
+                                  left: BorderSide(color: borderColor, width: 1),
+                                  right: BorderSide(color: borderColor, width: 1),
+                                  bottom: BorderSide(color: borderColor, width: 1),
+                                ),
+                              ),
+                              child: Material(
+                                type: MaterialType.transparency,
+                                child: InkWell(
+                                  borderRadius: rowRadius,
+                                  onTap: () => _showProductActionSheet(p, tr),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                    child: Row(
+                                      children: [
+                                        CircleAvatar(
+                                          radius: 19,
+                                          backgroundColor: isLow
+                                              ? (isLight
+                                                  ? AppColors.alertLight
+                                                  : AppColors.alertDark.withValues(alpha: 0.16))
+                                              : (isLight
+                                                  ? AppColors.primaryLight
+                                                  : AppColors.surfaceMutedDark),
+                                          child: Icon(
+                                            p.isTingi ? FLucideIcons.package : FLucideIcons.shoppingBag,
+                                            color: isLow
+                                                ? (isLight ? AppColors.alert : AppColors.alertDark)
+                                                : accentColor,
+                                            size: 18,
+                                          ),
                                         ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              p.name,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: AppTheme.body(
-                                                fontWeight: FontWeight.w600,
-                                                fontSize: 14,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              '${p.barcode ?? p.category} • ${tr.costPrice}: ₱${p.costPrice.toStringAsFixed(2)}',
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: AppTheme.body(
-                                                fontSize: 11,
-                                                color: isLight
-                                                    ? AppColors.textSecondaryLight
-                                                    : AppColors.textSecondaryDark,
-                                              ),
-                                            ),
-                                            if (p.costPrice > 0)
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
                                               Text(
-                                                'Margin: +₱${margin.toStringAsFixed(2)} (${marginPct.toStringAsFixed(0)}%)',
+                                                p.name,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
                                                 style: AppTheme.body(
-                                                  fontSize: 10,
                                                   fontWeight: FontWeight.w600,
-                                                  color: margin >= 0
-                                                      ? (isLight
-                                                          ? AppColors.success
-                                                          : AppColors.successDark)
-                                                      : (isLight
-                                                          ? AppColors.alert
-                                                          : AppColors.alertDark),
+                                                  fontSize: 14,
                                                 ),
                                               ),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        crossAxisAlignment: CrossAxisAlignment.end,
-                                        children: [
-                                          Text(
-                                            '₱${p.sellingPrice.toStringAsFixed(2)}',
-                                            style: AppTheme.heading(
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.w800,
-                                              color: accentColor,
-                                            ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                '${p.barcode ?? p.category} • ${tr.costPrice}: ₱${p.costPrice.toStringAsFixed(2)}',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: AppTheme.body(
+                                                  fontSize: 11,
+                                                  color: isLight
+                                                      ? AppColors.textSecondaryLight
+                                                      : AppColors.textSecondaryDark,
+                                                ),
+                                              ),
+                                              if (p.costPrice > 0)
+                                                Text(
+                                                  'Margin: +₱${margin.toStringAsFixed(2)} (${marginPct.toStringAsFixed(0)}%)',
+                                                  style: AppTheme.body(
+                                                    fontSize: 10,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: margin >= 0
+                                                        ? (isLight
+                                                            ? AppColors.success
+                                                            : AppColors.successDark)
+                                                        : (isLight
+                                                            ? AppColors.alert
+                                                            : AppColors.alertDark),
+                                                  ),
+                                                ),
+                                            ],
                                           ),
-                                          const SizedBox(height: 3),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 7,
-                                              vertical: 2,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: isLow
-                                                  ? (isLight
-                                                      ? AppColors.alertLight
-                                                      : AppColors.alertDark.withValues(alpha: 0.16))
-                                                  : (isLight
-                                                      ? AppColors.surfaceMutedLight
-                                                      : AppColors.surfaceMutedDark),
-                                              borderRadius: BorderRadius.circular(8),
-                                            ),
-                                            child: Text(
-                                              '${_formatQty(p.currentStock)} ${p.unit}',
-                                              style: AppTheme.body(
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.w700,
-                                                color: isLow
-                                                    ? (isLight
-                                                        ? AppColors.alert
-                                                        : AppColors.alertDark)
-                                                    : null,
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          crossAxisAlignment: CrossAxisAlignment.end,
+                                          children: [
+                                            Text(
+                                              '₱${p.sellingPrice.toStringAsFixed(2)}',
+                                              style: AppTheme.heading(
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w800,
+                                                color: accentColor,
                                               ),
                                             ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
+                                            const SizedBox(height: 3),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: 7,
+                                                vertical: 2,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: isLow
+                                                    ? (isLight
+                                                        ? AppColors.alertLight
+                                                        : AppColors.alertDark.withValues(alpha: 0.16))
+                                                    : (isLight
+                                                        ? AppColors.surfaceMutedLight
+                                                        : AppColors.surfaceMutedDark),
+                                                borderRadius: BorderRadius.circular(8),
+                                              ),
+                                              child: Text(
+                                                '${_formatQty(p.currentStock)} ${p.unit}',
+                                                style: AppTheme.body(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: isLow
+                                                      ? (isLight
+                                                          ? AppColors.alert
+                                                          : AppColors.alertDark)
+                                                      : null,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
-                            );
-                          },
-                        ),
+                            ),
+                          );
+                        },
                       ),
                     ),
-                    if (totalPages > 1) ...[
-                      const SizedBox(height: 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(0, 38),
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
-                            ),
-                            onPressed: safePage > 0
-                                ? () => setState(() => _page = safePage - 1)
-                                : null,
-                            icon: const Icon(Icons.chevron_left_rounded, size: 18),
-                            label: Text(tr.isTaglish ? 'Nakaraan' : 'Prev'),
-                          ),
-                          Text(
-                            'Page ${safePage + 1} / $totalPages (${filtered.length})',
-                            style: AppTheme.body(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: isLight
-                                  ? AppColors.textSecondaryLight
-                                  : AppColors.textSecondaryDark,
-                            ),
-                          ),
-                          OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(0, 38),
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
-                            ),
-                            onPressed: safePage < totalPages - 1
-                                ? () => setState(() => _page = safePage + 1)
-                                : null,
-                            icon: const Icon(Icons.chevron_right_rounded, size: 18),
-                            label: Text(tr.isTaglish ? 'Susunod' : 'Next'),
-                          ),
-                        ],
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                      sliver: SliverToBoxAdapter(
+                        child: totalPages > 1
+                            ? Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(
+                                      minimumSize: const Size(0, 38),
+                                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                                    ),
+                                    onPressed: safePage > 0
+                                        ? () => setState(() => _page = safePage - 1)
+                                        : null,
+                                    icon: const Icon(Icons.chevron_left_rounded, size: 18),
+                                    label: Text(tr.isTaglish ? 'Nakaraan' : 'Prev'),
+                                  ),
+                                  Text(
+                                    'Page ${safePage + 1} / $totalPages (${filtered.length})',
+                                    style: AppTheme.body(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: isLight
+                                          ? AppColors.textSecondaryLight
+                                          : AppColors.textSecondaryDark,
+                                    ),
+                                  ),
+                                  OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(
+                                      minimumSize: const Size(0, 38),
+                                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                                    ),
+                                    onPressed: safePage < totalPages - 1
+                                        ? () => setState(() => _page = safePage + 1)
+                                        : null,
+                                    icon: const Icon(Icons.chevron_right_rounded, size: 18),
+                                    label: Text(tr.isTaglish ? 'Susunod' : 'Next'),
+                                  ),
+                                ],
+                              )
+                            : const SizedBox.shrink(),
                       ),
-                    ],
+                    ),
                   ],
                 ],
               ),

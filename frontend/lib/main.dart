@@ -533,72 +533,80 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
     }
 
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 100;
-    final hasPendingSync = ref.watch(syncProvider.select((s) => s.pendingCount > 0));
 
-    return StreamBuilder<List<Product>>(
-      stream: _productsBadgeStream,
-      builder: (context, prodSnap) {
-        final hasLowStock = (prodSnap.data ?? const <Product>[]).any((p) => p.currentStock <= 5);
-        return StreamBuilder<List<Debt>>(
-          stream: _debtsBadgeStream,
-          builder: (context, debtSnap) {
-            final now = DateTime.now();
-            final hasOverdueDebt = (debtSnap.data ?? const <Debt>[]).any(
-              (d) => d.dueDate != null && d.dueDate!.isBefore(now),
-            );
-
-            return Scaffold(
-              body: _buildBody(),
-              bottomNavigationBar: keyboardOpen
-                  ? null
-                  : FrostSurface(
-                      border: Border(top: BorderSide(color: borderColor, width: 1.0)),
-                      child: FBottomNavigationBar(
-                        index: _currentIndex,
-                        onChange: _selectTab,
-                        style: .delta(
-                          decoration: .value(const BoxDecoration(color: Colors.transparent)),
-                        ),
-                        children: [
-                          FBottomNavigationBarItem(
-                            icon: const Icon(FLucideIcons.calculator, size: 20),
-                            label: Text(tr.navPos),
-                          ),
-                          FBottomNavigationBarItem(
-                            icon: _NavBadgeIcon(
-                              icon: FLucideIcons.package,
-                              showDot: hasLowStock,
-                              dotColor: AppColors.warning,
-                            ),
-                            label: Text(tr.navInventory),
-                          ),
-                          FBottomNavigationBarItem(
-                            icon: _NavBadgeIcon(
-                              icon: FLucideIcons.bookOpen,
-                              showDot: hasOverdueDebt,
-                              dotColor: AppColors.alert,
-                            ),
-                            label: Text(tr.navDebts),
-                          ),
-                          FBottomNavigationBarItem(
-                            icon: const Icon(FLucideIcons.wallet, size: 20),
-                            label: Text(tr.navGcash),
-                          ),
-                          FBottomNavigationBarItem(
-                            icon: _NavBadgeIcon(
-                              icon: FLucideIcons.settings,
-                              showDot: hasPendingSync,
-                              dotColor: AppColors.warning,
-                            ),
-                            label: Text(tr.navSettings),
-                          ),
-                        ],
-                      ),
+    return Scaffold(
+      body: RepaintBoundary(child: _buildBody()),
+      bottomNavigationBar: keyboardOpen
+          ? null
+          : RepaintBoundary(
+              child: FrostSurface(
+                border: Border(top: BorderSide(color: borderColor, width: 1.0)),
+                child: FBottomNavigationBar(
+                  index: _currentIndex,
+                  onChange: _selectTab,
+                  style: .delta(
+                    decoration: .value(const BoxDecoration(color: Colors.transparent)),
+                  ),
+                  children: [
+                    FBottomNavigationBarItem(
+                      icon: const Icon(FLucideIcons.calculator, size: 20),
+                      label: Text(tr.navPos),
                     ),
-            );
-          },
-        );
-      },
+                    FBottomNavigationBarItem(
+                      icon: StreamBuilder<List<Product>>(
+                        stream: _productsBadgeStream,
+                        builder: (_, snap) {
+                          final hasLowStock = (snap.data ?? const <Product>[])
+                              .any((p) => p.currentStock <= 5);
+                          return _NavBadgeIcon(
+                            icon: FLucideIcons.package,
+                            showDot: hasLowStock,
+                            dotColor: AppColors.warning,
+                          );
+                        },
+                      ),
+                      label: Text(tr.navInventory),
+                    ),
+                    FBottomNavigationBarItem(
+                      icon: StreamBuilder<List<Debt>>(
+                        stream: _debtsBadgeStream,
+                        builder: (_, snap) {
+                          final now = DateTime.now();
+                          final hasOverdueDebt = (snap.data ?? const <Debt>[]).any(
+                            (d) => d.dueDate != null && d.dueDate!.isBefore(now),
+                          );
+                          return _NavBadgeIcon(
+                            icon: FLucideIcons.bookOpen,
+                            showDot: hasOverdueDebt,
+                            dotColor: AppColors.alert,
+                          );
+                        },
+                      ),
+                      label: Text(tr.navDebts),
+                    ),
+                    FBottomNavigationBarItem(
+                      icon: const Icon(FLucideIcons.wallet, size: 20),
+                      label: Text(tr.navGcash),
+                    ),
+                    FBottomNavigationBarItem(
+                      icon: Consumer(
+                        builder: (_, badgeRef, _) {
+                          final hasPendingSync = badgeRef.watch(
+                            syncProvider.select((s) => s.pendingCount > 0),
+                          );
+                          return _NavBadgeIcon(
+                            icon: FLucideIcons.settings,
+                            showDot: hasPendingSync,
+                            dotColor: AppColors.warning,
+                          );
+                        },
+                      ),
+                      label: Text(tr.navSettings),
+                    ),
+                  ],
+                ),
+              ),
+            ),
     );
   }
 }

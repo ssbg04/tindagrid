@@ -48,8 +48,8 @@ final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(() {
 });
 
 /// Battery Saver / Reduce Blur toggle.
-/// When true, FrostSurface skips BackdropFilter offscreen GPU passes and uses
-/// crisp high-opacity frosted surfaces instead.
+/// Defaults to true (solid flat hairline surfaces, zero BackdropFilter GPU passes)
+/// for locked 60fps performance on low and midrange Android devices.
 class ReduceBlurNotifier extends Notifier<bool> {
   static const _storage = FlutterSecureStorage();
   static const _key = 'tg_pref_reduce_blur';
@@ -57,7 +57,7 @@ class ReduceBlurNotifier extends Notifier<bool> {
   @override
   bool build() {
     _load();
-    return false;
+    return true;
   }
 
   Future<void> _load() async {

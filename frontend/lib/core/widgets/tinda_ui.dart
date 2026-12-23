@@ -26,66 +26,75 @@ class TindaStatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isLight = Theme.of(context).brightness == Brightness.light;
     final subColor = isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
+    final bgColor = isLight ? AppColors.surfaceLight : AppColors.surfaceDark;
+    final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
 
-    return FCard(
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(icon, color: color, size: 16),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: AppTheme.body(
-                      fontSize: 11.5,
-                      color: subColor,
-                      fontWeight: FontWeight.w600,
+    return RepaintBoundary(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: borderColor, width: 1.0),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
                     ),
-                    overflow: TextOverflow.ellipsis,
+                    child: Icon(icon, color: color, size: 16),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              value,
-              style: AppTheme.heading(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: color,
-              ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
-              overflow: TextOverflow.ellipsis,
-            ),
-            if (subtitle != null && subtitle!.isNotEmpty) ...[
-              const SizedBox(height: 2),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: AppTheme.body(
+                        fontSize: 11.5,
+                        color: subColor,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
               Text(
-                subtitle!,
-                style: AppTheme.body(fontSize: 10.5, color: subColor),
+                value,
+                style: AppTheme.heading(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: color,
+                ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
                 overflow: TextOverflow.ellipsis,
               ),
+              if (subtitle != null && subtitle!.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  subtitle!,
+                  style: AppTheme.body(fontSize: 10.5, color: subColor),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// Flush zero-spacing grouped list container built on Forui's [FCard] and [FDivider].
+/// Flush zero-spacing grouped list container using lightweight flat hairline borders
+/// (avoids superellipse path clipping overhead on budget GPUs).
 class TindaGroupedList extends StatelessWidget {
   final int itemCount;
   final IndexedWidgetBuilder itemBuilder;
@@ -98,16 +107,25 @@ class TindaGroupedList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FCard(
-      clipBehavior: Clip.antiAlias,
-      child: ListView.separated(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: itemCount,
-        separatorBuilder: (_, _) => const FDivider(
-          style: .delta(padding: .value(EdgeInsets.zero)),
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final bgColor = isLight ? AppColors.surfaceLight : AppColors.surfaceDark;
+    final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
+
+    return RepaintBoundary(
+      child: Container(
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: borderColor, width: 1.0),
         ),
-        itemBuilder: itemBuilder,
+        clipBehavior: Clip.hardEdge,
+        child: ListView.separated(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: itemCount,
+          separatorBuilder: (_, _) => Divider(height: 1, thickness: 1, color: borderColor),
+          itemBuilder: itemBuilder,
+        ),
       ),
     );
   }
