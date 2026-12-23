@@ -322,17 +322,17 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
                 if (index == displayItems.length) {
                   return Container(
                     decoration: BoxDecoration(
-                      color: accentColor.withValues(alpha: 0.06),
-                      borderRadius: BorderRadius.circular(14),
+                      color: isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark,
+                      borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: accentColor.withValues(alpha: 0.3),
-                        style: BorderStyle.solid,
+                        color: isLight ? AppColors.borderLight : AppColors.borderDark,
+                        width: 1.0,
                       ),
                     ),
                     child: Material(
                       color: Colors.transparent,
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(12),
                         onTap: () => _showTingiFormDialog(),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -366,17 +366,17 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
                 return Container(
                   decoration: SoftDecorations.card(
                     context,
-                    radius: 14,
+                    radius: 12,
                     borderColor: _isEditMode
                         ? AppColors.warning.withValues(alpha: 0.7)
                         : (qtyInCart > 0
-                            ? AppColors.primary.withValues(alpha: 0.65)
+                            ? accentColor.withValues(alpha: 0.7)
                             : null),
                   ),
                   child: Material(
                     color: Colors.transparent,
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(12),
                       onTap: () {
                         if (_isEditMode) {
                           _showTingiFormDialog(existing: item);

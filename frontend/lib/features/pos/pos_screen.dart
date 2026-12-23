@@ -848,20 +848,52 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
               ),
               const SizedBox(width: 8),
             ],
+            IconButton(
+              icon: Icon(
+                Icons.add_shopping_cart_rounded,
+                color: isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark,
+                size: 19,
+              ),
+              tooltip: tr.isTaglish ? 'Custom na Presyo (+ ₱)' : 'Quick Misc Price (+ ₱)',
+              onPressed: () => _showQuickMiscItemDialog(tr),
+            ),
+            IconButton(
+              icon: Icon(
+                Icons.qr_code_scanner_rounded,
+                color: isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark,
+                size: 20,
+              ),
+              tooltip: 'Camera / Webcam Scanner',
+              onPressed: () => _openScanner(tr),
+            ),
+            IconButton(
+              icon: Icon(
+                Icons.smartphone_rounded,
+                color: isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark,
+                size: 19,
+              ),
+              tooltip: tr.isTaglish ? 'I-pair ang Smartphone' : 'Pair Smartphone Scanner',
+              onPressed: () => _openCompanionScanner(tr),
+            ),
+            const SizedBox(width: 2),
             InkWell(
               borderRadius: BorderRadius.circular(10),
               onTap: () => AssistantDrawer.show(context),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                 decoration: BoxDecoration(
-                  color: Colors.purple.withAlpha(25),
+                  color: isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.purple.withAlpha(60), width: 0.8),
+                  border: Border.all(color: borderColor, width: 1.0),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.auto_awesome_rounded, color: Colors.purple, size: 14),
+                    Icon(
+                      Icons.auto_awesome_rounded,
+                      color: isLight ? AppColors.primary : AppColors.primaryDark,
+                      size: 14,
+                    ),
                     if (screenWidth >= 440) ...[
                       const SizedBox(width: 4),
                       Text(
@@ -869,7 +901,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                         style: AppTheme.body(
                           fontWeight: FontWeight.w700,
                           fontSize: 11,
-                          color: Colors.purple.shade700,
+                          color: isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark,
                         ),
                       ),
                     ],
@@ -1513,7 +1545,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                     decoration: BoxDecoration(
-                                      color: AppColors.primary,
+                                      color: isLight ? AppColors.primary : AppColors.primaryDark,
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                     child: Text(
@@ -1521,7 +1553,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                                       style: AppTheme.heading(
                                         fontSize: 10.5,
                                         fontWeight: FontWeight.w800,
-                                        color: Colors.white,
+                                        color: isLight ? Colors.white : const Color(0xFF09090B),
                                       ),
                                     ),
                                   ),
@@ -1635,8 +1667,18 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                   final cat = sortedCategories[idx];
                   final selected = cat == activeCategory;
                   return ChoiceChip(
-                    label: Text(cat),
+                    label: Text(
+                      cat,
+                      style: AppTheme.body(
+                        fontSize: 12,
+                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                        color: selected
+                            ? (isLight ? Colors.white : const Color(0xFF09090B))
+                            : (isLight ? AppColors.textSecondaryLight : AppColors.textPrimaryDark),
+                      ),
+                    ),
                     selected: selected,
+                    showCheckmark: false,
                     visualDensity: VisualDensity.compact,
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     onSelected: (_) => setState(() {
@@ -1677,23 +1719,24 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                   final isLow = !isOut && p.currentStock <= 5;
                   final stockText = isOut
                       ? (tr.isTaglish ? 'Ubos' : 'Out')
-                      : '${p.currentStock == p.currentStock.roundToDouble() ? p.currentStock.toInt() : p.currentStock.toStringAsFixed(1)} ${p.unit}';
+                      : '${p.currentStock == p.currentStock.roundToDouble() ? p.currentStock.toInt() : p.currentStock.toStringAsFixed(1)} ${p.unit.split(':').first.trim()}';
 
+                  final cardAccent = isLight ? AppColors.primary : AppColors.primaryDark;
                   return Container(
                     decoration: SoftDecorations.card(
                       context,
-                      radius: 13,
+                      radius: 12,
                       borderColor: qtyInCart > 0
-                          ? AppColors.primary.withValues(alpha: 0.65)
+                          ? cardAccent.withValues(alpha: 0.7)
                           : null,
                     ),
                     child: Material(
                       color: qtyInCart > 0
-                          ? AppColors.primary.withValues(alpha: 0.04)
+                          ? cardAccent.withValues(alpha: 0.05)
                           : Colors.transparent,
-                      borderRadius: BorderRadius.circular(13),
+                      borderRadius: BorderRadius.circular(12),
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(13),
+                        borderRadius: BorderRadius.circular(12),
                         onTap: () {
                           final added = _addTingiItem(
                             p.name,
@@ -1742,13 +1785,13 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                                               vertical: 1.5,
                                             ),
                                             decoration: BoxDecoration(
-                                              color: AppColors.primary,
+                                              color: cardAccent,
                                               borderRadius: BorderRadius.circular(10),
                                             ),
                                             child: Text(
                                               'x$qtyInCart',
                                               style: AppTheme.heading(
-                                                color: Colors.white,
+                                                color: isLight ? Colors.white : const Color(0xFF09090B),
                                                 fontSize: 10,
                                                 fontWeight: FontWeight.w800,
                                               ),
@@ -1839,7 +1882,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                       final isLow = !isOut && p.currentStock <= 5;
                       final stockText = isOut
                           ? (tr.isTaglish ? 'Ubos' : 'Out')
-                          : '${p.currentStock == p.currentStock.roundToDouble() ? p.currentStock.toInt() : p.currentStock.toStringAsFixed(1)} ${p.unit}';
+                          : '${p.currentStock == p.currentStock.roundToDouble() ? p.currentStock.toInt() : p.currentStock.toStringAsFixed(1)} ${p.unit.split(':').first.trim()}';
 
                       return Material(
                         color: qtyInCart > 0
@@ -1895,13 +1938,13 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                                                 vertical: 1.5,
                                               ),
                                               decoration: BoxDecoration(
-                                                color: AppColors.primary,
+                                                color: isLight ? AppColors.primary : AppColors.primaryDark,
                                                 borderRadius: BorderRadius.circular(10),
                                               ),
                                               child: Text(
                                                 'x$qtyInCart',
                                                 style: AppTheme.heading(
-                                                  color: Colors.white,
+                                                  color: isLight ? Colors.white : const Color(0xFF09090B),
                                                   fontSize: 10,
                                                   fontWeight: FontWeight.w800,
                                                 ),
@@ -1997,44 +2040,21 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
 
   Widget _buildSearchBar(AppStrings tr) {
     final hasText = _searchController.text.isNotEmpty;
-    final iconAccent = Theme.of(context).brightness == Brightness.light
-        ? AppColors.primary
-        : AppColors.primaryDark;
 
     return TextField(
       controller: _searchController,
       focusNode: _searchFocusNode,
       decoration: InputDecoration(
         hintText: tr.isTaglish
-            ? 'Maghanap, i-scan, o mag-type ng 2-digit PLU (hal. 01)...'
-            : 'Search items, scan barcode, or type 2-digit PLU (e.g. 01)...',
+            ? 'Maghanap, i-scan, o 2-digit PLU (hal. 01)...'
+            : 'Search items, barcode, or 2-digit PLU (01)...',
         prefixIcon: const Icon(Icons.search_rounded, size: 19),
-        suffixIcon: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (hasText)
-              IconButton(
+        suffixIcon: hasText
+            ? IconButton(
                 icon: const Icon(Icons.close_rounded, size: 17),
                 onPressed: () => _searchController.clear(),
-              ),
-            IconButton(
-              icon: Icon(Icons.add_shopping_cart_rounded, color: iconAccent, size: 19),
-              tooltip: tr.isTaglish ? 'Custom na Presyo (+ ₱)' : 'Quick Misc Price (+ ₱)',
-              onPressed: () => _showQuickMiscItemDialog(tr),
-            ),
-            IconButton(
-              icon: Icon(Icons.qr_code_scanner_rounded, color: iconAccent, size: 20),
-              tooltip: 'Camera / Webcam Scanner',
-              onPressed: () => _openScanner(tr),
-            ),
-            IconButton(
-              icon: Icon(Icons.smartphone_rounded, color: iconAccent, size: 19),
-              tooltip: tr.isTaglish ? 'I-pair ang Smartphone' : 'Pair Smartphone Scanner',
-              onPressed: () => _openCompanionScanner(tr),
-            ),
-            const SizedBox(width: 4),
-          ],
-        ),
+              )
+            : null,
       ),
       onSubmitted: (val) async {
         final query = val.trim();
@@ -2277,7 +2297,9 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                       '₱${item.subtotal.toStringAsFixed(2)}',
                       style: AppTheme.heading(
                         fontWeight: FontWeight.w800,
-                        color: AppColors.primary,
+                        color: Theme.of(context).brightness == Brightness.light
+                            ? AppColors.primary
+                            : AppColors.primaryDark,
                         fontSize: 14,
                       ),
                     ),
@@ -2285,9 +2307,11 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                       visualDensity: VisualDensity.compact,
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.remove_circle_outline_rounded,
-                        color: AppColors.alert,
+                        color: Theme.of(context).brightness == Brightness.light
+                            ? AppColors.alert
+                            : AppColors.alertDark,
                         size: 18,
                       ),
                       onPressed: () {
@@ -2305,9 +2329,11 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                       visualDensity: VisualDensity.compact,
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.add_circle_outline_rounded,
-                        color: AppColors.primary,
+                        color: Theme.of(context).brightness == Brightness.light
+                            ? AppColors.primary
+                            : AppColors.primaryDark,
                         size: 18,
                       ),
                       onPressed: () {

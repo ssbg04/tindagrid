@@ -1930,22 +1930,21 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
 
                                 if (context.mounted) {
                                   Navigator.pop(ctx);
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        tr.isTaglish
-                                            ? '$selectedProvider ${isCashIn ? "Cash-In" : "Cash-Out"} naitala! (+₱${calculatedFee.toStringAsFixed(2)} tubo)'
-                                            : '$selectedProvider ${isCashIn ? "Cash-In" : "Cash-Out"} logged! (+₱${calculatedFee.toStringAsFixed(2)} fee)',
-                                      ),
-                                      backgroundColor: AppColors.primary,
-                                    ),
+                                  showTindaToast(
+                                    context,
+                                    tr.isTaglish
+                                        ? '$selectedProvider ${isCashIn ? "Cash-In" : "Cash-Out"} naitala! (+₱${calculatedFee.toStringAsFixed(2)} tubo)'
+                                        : '$selectedProvider ${isCashIn ? "Cash-In" : "Cash-Out"} logged! (+₱${calculatedFee.toStringAsFixed(2)} fee)',
+                                    type: TindaToastType.success,
                                   );
                                 }
                               },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: isCashIn ? Colors.blue.shade600 : AppColors.primary,
-                          foregroundColor: Colors.white,
-                          minimumSize: const Size.fromHeight(48),
+                          backgroundColor: isCashIn
+                              ? (isLight ? AppColors.gcash : AppColors.gcashDark)
+                              : (isLight ? AppColors.primary : AppColors.primaryDark),
+                          foregroundColor: isLight ? Colors.white : const Color(0xFF09090B),
+                          minimumSize: const Size.fromHeight(46),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),
                         child: Text(

@@ -959,15 +959,27 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                                     child: Row(
                                       children: [
-                                        CircleAvatar(
-                                          radius: 19,
-                                          backgroundColor: isLow
-                                              ? (isLight
-                                                  ? AppColors.alertLight
-                                                  : AppColors.alertDark.withValues(alpha: 0.16))
-                                              : (isLight
-                                                  ? AppColors.primaryLight
-                                                  : AppColors.surfaceMutedDark),
+                                        Container(
+                                          width: 38,
+                                          height: 38,
+                                          decoration: BoxDecoration(
+                                            color: isLow
+                                                ? (isLight
+                                                    ? AppColors.alertLight
+                                                    : AppColors.alertDark.withValues(alpha: 0.14))
+                                                : (isLight
+                                                    ? AppColors.surfaceMutedLight
+                                                    : AppColors.surfaceMutedDark),
+                                            borderRadius: BorderRadius.circular(10),
+                                            border: Border.all(
+                                              color: isLow
+                                                  ? (isLight
+                                                      ? AppColors.alert.withValues(alpha: 0.25)
+                                                      : AppColors.alertDark.withValues(alpha: 0.35))
+                                                  : borderColor,
+                                              width: 1.0,
+                                            ),
+                                          ),
                                           child: Icon(
                                             p.isTingi
                                                 ? Icons.inventory_2_outlined
@@ -1053,7 +1065,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                                 borderRadius: BorderRadius.circular(8),
                                               ),
                                               child: Text(
-                                                '${_formatQty(p.currentStock)} ${p.unit}',
+                                                '${_formatQty(p.currentStock)} ${p.unit.split(':').first.trim()}',
                                                 style: AppTheme.body(
                                                   fontSize: 10,
                                                   fontWeight: FontWeight.w700,
