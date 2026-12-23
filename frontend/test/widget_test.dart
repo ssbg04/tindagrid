@@ -64,6 +64,6 @@ void main() {
     await tester.tap(find.text('POS'));
     await tester.pumpAndSettle();
 
-    expect(find.text('MABILISANG TINGI (Walang Barcode — Pindutin Agad):'), findsOneWidget);
+    expect(find.text('TINGI'), findsOneWidget);
   });
 }

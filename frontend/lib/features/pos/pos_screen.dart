@@ -874,16 +874,23 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
       },
       child: Scaffold(
         appBar: FrostAppBar(
-          titleSpacing: hasRail ? 16 : 0,
-          leadingWidth: hasRail ? 0 : 36,
+          titleSpacing: hasRail ? 16 : 6,
+          leadingWidth: hasRail ? 0 : 42,
           leading: hasRail
               ? const SizedBox.shrink()
               : Padding(
-                  padding: const EdgeInsets.only(left: 6),
-                  child: Icon(
-                    Icons.storefront_rounded,
-                    color: isLight ? AppColors.primary : AppColors.primaryDark,
-                    size: 21,
+                  padding: const EdgeInsets.only(left: 14),
+                  child: Center(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(7),
+                      child: Image.asset(
+                        'assets/logo.png',
+                        width: 26,
+                        height: 26,
+                        cacheWidth: 96,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
                   ),
                 ),
           title: Text(
@@ -929,15 +936,6 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
             ),
             IconButton(
               icon: Icon(
-                Icons.add_shopping_cart_rounded,
-                color: isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark,
-                size: 19,
-              ),
-              tooltip: tr.isTaglish ? 'Custom na Presyo (+ ₱)' : 'Quick Misc Price (+ ₱)',
-              onPressed: () => _showQuickMiscItemDialog(tr),
-            ),
-            IconButton(
-              icon: Icon(
                 Icons.qr_code_scanner_rounded,
                 color: isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark,
                 size: 20,
@@ -945,14 +943,42 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
               tooltip: 'Camera / Webcam Scanner',
               onPressed: () => _openScanner(tr),
             ),
-            IconButton(
+            PopupMenuButton<String>(
+              tooltip: tr.isTaglish ? 'Iba pang Gamit' : 'More POS Tools',
               icon: Icon(
-                Icons.smartphone_rounded,
+                Icons.more_horiz_rounded,
                 color: isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark,
-                size: 19,
+                size: 20,
               ),
-              tooltip: tr.isTaglish ? 'I-pair ang Smartphone' : 'Pair Smartphone Scanner',
-              onPressed: () => _openCompanionScanner(tr),
+              onSelected: (val) {
+                if (val == 'misc') {
+                  _showQuickMiscItemDialog(tr);
+                } else if (val == 'companion') {
+                  _openCompanionScanner(tr);
+                }
+              },
+              itemBuilder: (ctx) => [
+                PopupMenuItem(
+                  value: 'misc',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.add_shopping_cart_rounded, size: 18),
+                      const SizedBox(width: 10),
+                      Text(tr.isTaglish ? 'Custom na Presyo (+ ₱)' : 'Quick Misc Price (+ ₱)'),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'companion',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.smartphone_rounded, size: 18),
+                      const SizedBox(width: 10),
+                      Text(tr.isTaglish ? 'I-pair ang Smartphone' : 'Pair Smartphone Scanner'),
+                    ],
+                  ),
+                ),
+              ],
             ),
             const SizedBox(width: 2),
             InkWell(
@@ -1409,26 +1435,28 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
           ],
         ),
         const SizedBox(height: 12),
-        if (_catalogTabIndex == 0)
-          TingiVisualGrid(
-            isTaglish: tr.isTaglish,
-            cartQuantities: _cartQuantityMap,
-            onAddTingi: (name, price, qty) => _addTingiItem(name, price, qty),
-            onAddTingiItem: (name, price, qty, {productId, costPrice, availableStock}) =>
-                _addTingiItem(
-              name,
-              price,
-              qty,
-              productId: productId,
-              costPrice: costPrice,
-              availableStock: availableStock,
-            ),
-            onDecrementTingi: _decrementTingiItem,
-          )
-        else if (_catalogTabIndex == 1)
-          _buildPaginatedInventoryCatalog(tr, borderColor)
-        else
-          _buildTopSellersCatalog(tr, borderColor),
+        TindaDirectionalSwitch(
+          index: _catalogTabIndex,
+          child: _catalogTabIndex == 0
+              ? TingiVisualGrid(
+                  isTaglish: tr.isTaglish,
+                  cartQuantities: _cartQuantityMap,
+                  onAddTingi: (name, price, qty) => _addTingiItem(name, price, qty),
+                  onAddTingiItem: (name, price, qty, {productId, costPrice, availableStock}) =>
+                      _addTingiItem(
+                    name,
+                    price,
+                    qty,
+                    productId: productId,
+                    costPrice: costPrice,
+                    availableStock: availableStock,
+                  ),
+                  onDecrementTingi: _decrementTingiItem,
+                )
+              : (_catalogTabIndex == 1
+                  ? _buildPaginatedInventoryCatalog(tr, borderColor)
+                  : _buildTopSellersCatalog(tr, borderColor)),
+        ),
       ],
     );
   }
@@ -2062,8 +2090,8 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
       focusNode: _searchFocusNode,
       decoration: InputDecoration(
         hintText: tr.isTaglish
-            ? 'Maghanap, i-scan, o 2-digit PLU (hal. 01)...'
-            : 'Search items, barcode, or 2-digit PLU (01)...',
+            ? 'Maghanap, barcode, o PLU...'
+            : 'Search items, barcode, or PLU...',
         prefixIcon: const Icon(Icons.search_rounded, size: 19),
         suffixIcon: hasText
             ? IconButton(

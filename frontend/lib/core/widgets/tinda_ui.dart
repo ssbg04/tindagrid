@@ -515,6 +515,75 @@ class _TindaLiquidSegmentedBarState extends State<TindaLiquidSegmentedBar>
   }
 }
 
+/// Zero-lag directional micro-slide + fade wrapper matching main tab transitions
+/// (10px slide in segment direction, 160ms easeOutCubic, bypasses layers at rest).
+class TindaDirectionalSwitch extends StatefulWidget {
+  final int index;
+  final Widget child;
+
+  const TindaDirectionalSwitch({
+    super.key,
+    required this.index,
+    required this.child,
+  });
+
+  @override
+  State<TindaDirectionalSwitch> createState() => _TindaDirectionalSwitchState();
+}
+
+class _TindaDirectionalSwitchState extends State<TindaDirectionalSwitch>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _curve;
+  late final Animation<double> _fade;
+  double _direction = 1.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 160),
+    )..value = 1.0;
+    _curve = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
+    _fade = Tween<double>(begin: 0.45, end: 1.0).animate(_curve);
+  }
+
+  @override
+  void didUpdateWidget(covariant TindaDirectionalSwitch oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index != widget.index) {
+      _direction = widget.index > oldWidget.index ? 1.0 : -1.0;
+      _controller.forward(from: 0.0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _curve,
+      child: widget.child,
+      builder: (context, child) {
+        if (!_controller.isAnimating) return child!;
+        final dx = _direction * 10.0 * (1.0 - _curve.value);
+        return Transform.translate(
+          offset: Offset(dx, 0),
+          child: FadeTransition(
+            opacity: _fade,
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+}
+
 /// Unified minimalist uppercase section header (`11px`, w700, letterSpacing 0.6).
 class TindaSectionHeader extends StatelessWidget {
   final String title;

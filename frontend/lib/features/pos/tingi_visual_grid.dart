@@ -178,10 +178,13 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
           children: [
             Expanded(
               child: Text(
-                tr
-                    ? 'MABILISANG TINGI (Walang Barcode — Pindutin Agad):'
-                    : 'QUICK TINGI (No Barcode — 1-Tap):',
-                style: AppTheme.heading(fontSize: 13, fontWeight: FontWeight.w700),
+                tr ? 'TINGI' : 'QUICK TINGI',
+                style: AppTheme.heading(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.4,
+                  color: subColor,
+                ),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -380,8 +383,8 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
                           children: [
                             Icon(
                               Icons.add_circle_outline_rounded,
-                              color: accentColor,
-                              size: isShortLandscape ? 24 : 28,
+                              color: subColor,
+                              size: isShortLandscape ? 22 : 24,
                             ),
                             SizedBox(height: isShortLandscape ? 4 : 6),
                             Text(
@@ -389,7 +392,7 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
                               style: AppTheme.heading(
                                 fontSize: isShortLandscape ? 11 : 12,
                                 fontWeight: FontWeight.w700,
-                                color: accentColor,
+                                color: subColor,
                               ),
                             ),
                           ],
@@ -492,7 +495,7 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    '₱ ${item.price.toStringAsFixed(item.price % 1 == 0 ? 0 : 2)}',
+                                    '₱${item.price.toStringAsFixed(item.price % 1 == 0 ? 0 : 2)}',
                                     style: AppTheme.heading(
                                       color: accentColor,
                                       fontWeight: FontWeight.w800,

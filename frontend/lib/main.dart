@@ -627,18 +627,14 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell>
                       ? Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Container(
-                              padding: const EdgeInsets.all(7),
-                              decoration: BoxDecoration(
-                                color: isLight
-                                    ? AppColors.primaryLight
-                                    : AppColors.surfaceMutedDark,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Icon(
-                                Icons.storefront_rounded,
-                                color: isLight ? AppColors.primary : AppColors.primaryDark,
-                                size: 20,
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Image.asset(
+                                'assets/logo.png',
+                                width: 28,
+                                height: 28,
+                                cacheWidth: 96,
+                                fit: BoxFit.cover,
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -653,34 +649,26 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell>
                           ],
                         )
                       : isShortScreen
-                          ? Container(
-                              padding: const EdgeInsets.all(6),
-                              decoration: BoxDecoration(
-                                color: isLight
-                                    ? AppColors.primaryLight
-                                    : AppColors.surfaceMutedDark,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Icon(
-                                Icons.storefront_rounded,
-                                color: isLight ? AppColors.primary : AppColors.primaryDark,
-                                size: 20,
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Image.asset(
+                                'assets/logo.png',
+                                width: 28,
+                                height: 28,
+                                cacheWidth: 96,
+                                fit: BoxFit.cover,
                               ),
                             )
                           : Column(
                               children: [
-                                Container(
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    color: isLight
-                                        ? AppColors.primaryLight
-                                        : AppColors.surfaceMutedDark,
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Icon(
-                                    Icons.storefront_rounded,
-                                    color: isLight ? AppColors.primary : AppColors.primaryDark,
-                                    size: 22,
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(9),
+                                  child: Image.asset(
+                                    'assets/logo.png',
+                                    width: 32,
+                                    height: 32,
+                                    cacheWidth: 96,
+                                    fit: BoxFit.cover,
                                   ),
                                 ),
                                 const SizedBox(height: 4),
@@ -1106,8 +1094,8 @@ class _MorphingNavBarHostState extends State<_MorphingNavBarHost>
                       final height = (baseHeight - morph * 5.0).clamp(25.0, baseHeight);
                       final centerX = (frac + 0.5) * slotWidth;
                       final left = (centerX - width / 2).clamp(4.0, maxWidth - width - 4.0);
-                      // Align pill vertically behind the 21px icon in the 60px NavigationBar
-                      final top = 6.0 + (baseHeight - height) / 2;
+                      // Align pill vertically behind the lifted 21px icon in the 60px NavigationBar
+                      final top = 5.0 + (baseHeight - height) / 2;
 
                       return Stack(
                         children: [
@@ -1163,12 +1151,12 @@ class _PopNavIcon extends StatelessWidget {
       builder: (context, activeIndex, iconChild) {
         final lifted = activeIndex == index;
         return AnimatedSlide(
-          offset: lifted ? const Offset(0, -0.15) : Offset.zero,
-          duration: const Duration(milliseconds: 190),
+          offset: lifted ? const Offset(0, -0.08) : Offset.zero,
+          duration: const Duration(milliseconds: 180),
           curve: Curves.easeOutBack,
           child: AnimatedScale(
-            scale: lifted ? 1.14 : 1.0,
-            duration: const Duration(milliseconds: 190),
+            scale: lifted ? 1.10 : 1.0,
+            duration: const Duration(milliseconds: 180),
             curve: Curves.easeOutBack,
             child: iconChild,
           ),
