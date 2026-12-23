@@ -2802,9 +2802,11 @@ class _CloudAccountSection extends ConsumerWidget {
           if (_supportsGoogleSignIn) ...[
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: isLight ? Colors.white : AppColors.surfaceDark,
-                foregroundColor: isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark,
-                side: BorderSide(color: borderColor),
+                backgroundColor: isLight ? Colors.white : const Color(0xFF131314),
+                foregroundColor: isLight ? const Color(0xFF1F1F1F) : const Color(0xFFE3E3E3),
+                side: BorderSide(
+                  color: isLight ? const Color(0xFFDADCE0) : const Color(0xFF5F6368),
+                ),
                 elevation: 0,
                 minimumSize: const Size.fromHeight(44),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -2812,46 +2814,97 @@ class _CloudAccountSection extends ConsumerWidget {
               onPressed: isLoading
                   ? null
                   : () async {
-                      final scaffold = ScaffoldMessenger.of(context);
                       try {
                         await ref.read(authProvider.notifier).signInWithGoogle();
-                        scaffold.showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              isTaglish
-                                  ? 'Matagumpay na naka-sign in gamit ang Google!'
-                                  : 'Signed in with Google! Cloud sync active.',
-                            ),
-                            backgroundColor: AppColors.primary,
-                          ),
-                        );
+                        if (context.mounted) {
+                          showTindaToast(
+                            context,
+                            isTaglish
+                                ? 'Matagumpay na naka-sign in gamit ang Google!'
+                                : 'Signed in with Google! Cloud sync active.',
+                            type: TindaToastType.success,
+                          );
+                        }
                       } catch (e) {
-                        scaffold.showSnackBar(
-                          SnackBar(
-                            content: Text('Google Sign-In: $e'),
-                            backgroundColor: AppColors.alert,
-                          ),
-                        );
+                        if (context.mounted) {
+                          showTindaToast(
+                            context,
+                            'Google Sign-In: $e',
+                            type: TindaToastType.error,
+                          );
+                        }
                       }
                     },
               icon: isLoading
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 16,
                       height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: isLight ? const Color(0xFF1F1F1F) : const Color(0xFFE3E3E3),
+                      ),
                     )
-                  : Icon(
-                      Icons.g_mobiledata_rounded,
-                      size: 24,
-                      color: isLight ? AppColors.primary : AppColors.primaryDark,
-                    ),
+                  : const _GoogleGLogo(size: 18),
               label: Text(
                 isTaglish ? 'Mag-sign in gamit ang Google' : 'Continue with Google',
-                style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 13),
+                style: AppTheme.heading(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13.5,
+                  color: isLight ? const Color(0xFF1F1F1F) : const Color(0xFFE3E3E3),
+                ),
               ),
             ),
             const SizedBox(height: 8),
           ],
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF1877F2),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              minimumSize: const Size.fromHeight(44),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            onPressed: isLoading
+                ? null
+                : () async {
+                    try {
+                      await ref.read(authProvider.notifier).signInWithFacebook();
+                      if (context.mounted) {
+                        showTindaToast(
+                          context,
+                          isTaglish
+                              ? 'Naka-sign in gamit ang Facebook! Nagsi-sync sa cloud.'
+                              : 'Signed in with Facebook! Syncing to cloud.',
+                          type: TindaToastType.success,
+                        );
+                      }
+                    } catch (e) {
+                      if (context.mounted) {
+                        showTindaToast(
+                          context,
+                          'Facebook Sign-In: $e',
+                          type: TindaToastType.error,
+                        );
+                      }
+                    }
+                  },
+            icon: isLoading
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  )
+                : const Icon(Icons.facebook_rounded, size: 19),
+            label: Text(
+              isTaglish ? 'Mag-sign in gamit ang Facebook' : 'Continue with Facebook',
+              style: AppTheme.heading(
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+                color: Colors.white,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(40),
@@ -2961,4 +3014,72 @@ class _CloudAccountSection extends ConsumerWidget {
       ),
     );
   }
+}
+
+class _GoogleGLogo extends StatelessWidget {
+  final double size;
+  const _GoogleGLogo({this.size = 18});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(painter: _GoogleGLogoPainter()),
+    );
+  }
+}
+
+class _GoogleGLogoPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = size.width * 0.21;
+    final rect = Rect.fromLTWH(
+      stroke / 2,
+      stroke / 2,
+      size.width - stroke,
+      size.height - stroke,
+    );
+
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.butt;
+
+    const pi = 3.141592653589793;
+
+    // Red top-left arc
+    paint.color = const Color(0xFFEA4335);
+    canvas.drawArc(rect, -pi * 0.85, pi * 0.62, false, paint);
+
+    // Yellow bottom-left arc
+    paint.color = const Color(0xFFFBBC05);
+    canvas.drawArc(rect, pi * 0.68, pi * 0.47, false, paint);
+
+    // Green bottom-right arc
+    paint.color = const Color(0xFF34A853);
+    canvas.drawArc(rect, pi * 0.14, pi * 0.56, false, paint);
+
+    // Blue right arc
+    paint.color = const Color(0xFF4285F4);
+    canvas.drawArc(rect, -0.04, pi * 0.20, false, paint);
+
+    // Blue horizontal crossbar of the "G"
+    final barPaint = Paint()
+      ..color = const Color(0xFF4285F4)
+      ..style = PaintingStyle.fill;
+    final barHeight = stroke * 0.96;
+    canvas.drawRect(
+      Rect.fromLTWH(
+        size.width * 0.50,
+        (size.height - barHeight) / 2,
+        size.width * 0.50,
+        barHeight,
+      ),
+      barPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

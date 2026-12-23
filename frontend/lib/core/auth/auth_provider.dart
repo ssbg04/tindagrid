@@ -106,6 +106,21 @@ class AuthNotifier extends Notifier<AuthState> {
     }
   }
 
+  Future<void> signInWithFacebook() async {
+    state = state.copyWith(isLoading: true, errorMessage: null);
+    try {
+      final newState = await _authService.signInWithFacebook();
+      state = newState;
+
+      try {
+        await ref.read(syncProvider.notifier).syncNow(isSilent: true);
+      } catch (_) {}
+    } catch (e) {
+      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+      rethrow;
+    }
+  }
+
   Future<void> signInWithEmail({
     required String email,
     required String password,

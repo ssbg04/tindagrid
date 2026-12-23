@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:local_auth/local_auth.dart';
@@ -271,6 +273,31 @@ class AuthService {
     throw Exception(
       'Walang Google token. I-check ang GOOGLE_WEB_CLIENT_ID configuration.',
     );
+  }
+
+  /// Sign in with Facebook OAuth via Better Auth browser flow (/auth/oauth/facebook)
+  Future<AuthState> signInWithFacebook() async {
+    try {
+      final resultUrl = await FlutterWebAuth2.authenticate(
+        url: '$baseUrl/auth/oauth/facebook',
+        callbackUrlScheme: 'tindagrid',
+      );
+      final uri = Uri.parse(resultUrl);
+      final error = uri.queryParameters['error'];
+      if (error != null && error.isNotEmpty) {
+        throw Exception(error);
+      }
+      final token = uri.queryParameters['token'];
+      if (token == null || token.isEmpty) {
+        throw Exception('No session token returned from Facebook OAuth');
+      }
+      return _fetchMeAndPersist(token);
+    } on PlatformException catch (e) {
+      if (e.code == 'CANCELED') {
+        throw Exception('Kinansela ang Facebook Sign-In');
+      }
+      rethrow;
+    }
   }
 
   /// Sign in with Email & Password via Better Auth (/api/auth/sign-in/email)

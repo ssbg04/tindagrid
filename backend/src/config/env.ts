@@ -14,6 +14,8 @@ const envSchema = z.object({
   BETTER_AUTH_URL: z.string().url().default('http://localhost:3000'),
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
+  FACEBOOK_CLIENT_ID: z.string().optional(),
+  FACEBOOK_CLIENT_SECRET: z.string().optional(),
   TRUSTED_ORIGINS: z
     .string()
     .default('https://tindagrid.us.ci,https://tindagrid-api.fly.dev,http://localhost:3000'),
