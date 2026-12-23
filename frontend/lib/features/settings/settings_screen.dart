@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, Tar
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:forui/forui.dart';
 import 'package:http/http.dart' as http;
 import '../../core/auth/auth_provider.dart';
 import '../../core/auth/security_provider.dart';
@@ -17,7 +16,6 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/frost_surface.dart';
 import '../../core/theme/theme_provider.dart';
 import '../../core/widgets/tinda_ui.dart';
-import '../assistant/local_llm_service.dart';
 import '../storefront/storefront_settings_card.dart';
 import 'store_profile_provider.dart';
 
@@ -30,7 +28,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  int _selectedTab = 0; // 0: General, 1: Store & AI, 2: System
+  int _selectedTab = 0; // 0: General, 1: Storefront, 2: System
 
   @override
   Widget build(BuildContext context) {
@@ -83,8 +81,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         case 1:
           return const [
             StorefrontSettingsCard(),
-            SizedBox(height: 14),
-            _LocalAiSettingsCard(),
           ];
         case 2:
           return [securityAndSystemCard];
@@ -108,9 +104,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
       (
         icon: Icons.storefront_rounded,
-        label: tr.isTaglish ? 'Tindahan at AI' : 'Store & AI',
-        shortLabel: tr.isTaglish ? 'Store & AI' : 'Store & AI',
-        subtitle: tr.isTaglish ? 'Storefront at Qwen AI' : 'Storefront & Offline AI',
+        label: 'Storefront',
+        shortLabel: 'Storefront',
+        subtitle: tr.isTaglish ? 'Profile at Web Storefront' : 'Store Profile & Web Link',
       ),
       (
         icon: Icons.shield_outlined,
@@ -141,14 +137,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     children: [
                       SizedBox(
                         width: 248,
-                        child: FCard(
+                        child: TindaCard(
                           clipBehavior: Clip.antiAlias,
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               for (int i = 0; i < categories.length; i++) ...[
                                 if (i > 0)
-                                  const FDivider(style: .delta(padding: .value(EdgeInsets.zero))),
+                                  Divider(height: 1, thickness: 1, color: borderColor),
                                 Material(
                                   color: _selectedTab == i
                                       ? AppColors.primary.withValues(alpha: 0.10)
@@ -356,7 +352,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       );
     }
 
-    return FCard(
+    return TindaCard(
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -423,7 +419,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ],
             ),
             const SizedBox(height: 14),
-            const FDivider(style: .delta(padding: .value(EdgeInsets.zero))),
+            Divider(height: 1, thickness: 1, color: borderColor),
             const SizedBox(height: 6),
             Material(
               type: MaterialType.transparency,
@@ -493,7 +489,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     required Color borderColor,
     required Color subColor,
   }) {
-    return FCard(
+    return TindaCard(
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -804,7 +800,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final accentColor = isLight ? AppColors.primary : AppColors.primaryDark;
     final successColor = isLight ? AppColors.success : AppColors.successDark;
 
-    return FCard(
+    return TindaCard(
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -822,7 +818,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: borderColor),
                 ),
-                child: Icon(FLucideIcons.lock, color: accentColor, size: 17),
+                child: Icon(Icons.lock_outline_rounded, color: accentColor, size: 17),
               ),
               title: Row(
                 children: [
@@ -869,7 +865,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               onTap: () => _showSecurityModal(context, ref, tr),
             ),
           ),
-          const FDivider(style: .delta(padding: .value(EdgeInsets.zero))),
+          Divider(height: 1, thickness: 1, color: borderColor),
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -929,28 +925,36 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    FButton(
-                      variant: .outline,
-                      size: .sm,
-                      mainAxisSize: .min,
-                      prefix: const Icon(Icons.download_rounded, size: 15),
-                      onPress: () => _exportLocalBackupJson(context, ref, tr),
-                      child: Text(tr.isTaglish ? 'Kopyahin JSON' : 'Copy JSON'),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 36),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        side: BorderSide(color: borderColor),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      onPressed: () => _exportLocalBackupJson(context, ref, tr),
+                      icon: const Icon(Icons.download_rounded, size: 15),
+                      label: Text(tr.isTaglish ? 'Kopyahin JSON' : 'Copy JSON'),
                     ),
-                    FButton(
-                      variant: .outline,
-                      size: .sm,
-                      mainAxisSize: .min,
-                      prefix: const Icon(Icons.upload_rounded, size: 15),
-                      onPress: () => _showImportLocalBackupModal(context, ref, tr),
-                      child: Text(tr.isTaglish ? 'I-import JSON' : 'Import JSON'),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 36),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        side: BorderSide(color: borderColor),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      onPressed: () => _showImportLocalBackupModal(context, ref, tr),
+                      icon: const Icon(Icons.upload_rounded, size: 15),
+                      label: Text(tr.isTaglish ? 'I-import JSON' : 'Import JSON'),
                     ),
                   ],
                 ),
               ],
             ),
           ),
-          const FDivider(style: .delta(padding: .value(EdgeInsets.zero))),
+          Divider(height: 1, thickness: 1, color: borderColor),
           Theme(
             data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
             child: ExpansionTile(
@@ -982,20 +986,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 const SizedBox(height: 10),
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: FButton(
-                    variant: .outline,
-                    size: .sm,
-                    mainAxisSize: .min,
-                    prefix: const Icon(Icons.network_check_rounded, size: 15),
-                    onPress: () => _testCloudConnection(context, tr),
-                    child: Text(tr.isTaglish ? 'I-test ang Cloud API' : 'Test Cloud Connection'),
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      side: BorderSide(color: borderColor),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: () => _testCloudConnection(context, tr),
+                    icon: const Icon(Icons.network_check_rounded, size: 15),
+                    label: Text(tr.isTaglish ? 'I-test ang Cloud API' : 'Test Cloud Connection'),
                   ),
                 ),
               ],
             ),
           ),
           if (ref.watch(authProvider).isAuthenticated) ...[
-            const FDivider(style: .delta(padding: .value(EdgeInsets.zero))),
+            Divider(height: 1, thickness: 1, color: borderColor),
             Material(
               color: Colors.transparent,
               child: ListTile(
@@ -1009,7 +1017,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Icon(
-                    FLucideIcons.trash2,
+                    Icons.delete_outline_rounded,
                     color: isLight ? AppColors.alert : AppColors.alertDark,
                     size: 17,
                   ),
@@ -1080,7 +1088,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   if (isDialog)
                     IconButton(
                       visualDensity: VisualDensity.compact,
-                      icon: const Icon(FLucideIcons.x, size: 18),
+                      icon: const Icon(Icons.close_rounded, size: 18),
                       onPressed: isDeleting ? null : () => Navigator.pop(ctx),
                     ),
                 ],
@@ -1511,7 +1519,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     if (isDialog)
                       IconButton(
                         visualDensity: VisualDensity.compact,
-                        icon: const Icon(FLucideIcons.x, size: 18),
+                        icon: const Icon(Icons.close_rounded, size: 18),
                         onPressed: () => Navigator.pop(ctx),
                       ),
                   ],
@@ -1536,7 +1544,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
                       labelText: tr.isTaglish ? 'Kasalukuyang PIN (para palitan)' : 'Current PIN (to change)',
-                      prefixIcon: const Icon(FLucideIcons.lock, size: 18),
+                      prefixIcon: const Icon(Icons.lock_outline_rounded, size: 18),
                       isDense: true,
                     ),
                   ),
@@ -1815,7 +1823,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       Navigator.pop(ctx);
                       modalRef.read(securityProvider.notifier).lockNow();
                     },
-                    icon: const Icon(FLucideIcons.lock, size: 16),
+                    icon: const Icon(Icons.lock_outline_rounded, size: 16),
                     label: Text(tr.isTaglish ? 'I-lock Ngayon' : 'Lock App Now'),
                   ),
                 ],
@@ -2198,194 +2206,6 @@ class _CloudAccountSection extends ConsumerWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _LocalAiSettingsCard extends ConsumerWidget {
-  const _LocalAiSettingsCard();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final tr = ref.watch(stringsProvider);
-    final llm = ref.watch(localLlmProvider);
-    final isLight = Theme.of(context).brightness == Brightness.light;
-    final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
-    final subTextColor =
-        isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
-    final sizeMb = llm.modelSizeBytes > 0
-        ? '${(llm.modelSizeBytes / (1024 * 1024)).toStringAsFixed(0)} MB'
-        : '~400 MB';
-    final downloadedMb = (llm.downloadedBytes / (1024 * 1024)).toStringAsFixed(1);
-    final totalMb = llm.totalBytes > 0
-        ? (llm.totalBytes / (1024 * 1024)).toStringAsFixed(0)
-        : '400';
-
-    final statusLabel = !llm.isSupported
-        ? 'Android Only'
-        : llm.isDownloading
-            ? '${(llm.downloadProgress * 100).toStringAsFixed(0)}%'
-            : llm.isDownloaded
-                ? (llm.isEnabled ? 'Active • $sizeMb' : 'Ready • $sizeMb')
-                : 'Optional';
-
-    final accentColor = isLight ? AppColors.primary : AppColors.primaryDark;
-    final statusColor = !llm.isSupported
-        ? subTextColor
-        : llm.isDownloaded && llm.isEnabled
-            ? (isLight ? AppColors.success : AppColors.successDark)
-            : accentColor;
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: SoftDecorations.card(context, radius: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.memory_rounded, color: accentColor, size: 22),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Offline Local AI (Qwen 2.5 0.5B)',
-                      style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 15),
-                    ),
-                    Text(
-                      tr.isTaglish
-                          ? 'Opsyonal • Maglo-load lang kapag bukas si TindaBot'
-                          : 'Optional • Loads only while TindaBot is open to save RAM',
-                      style: AppTheme.body(fontSize: 11.5, color: subTextColor),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: statusColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  statusLabel,
-                  style: AppTheme.heading(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    color: statusColor,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (llm.isDownloading) ...[
-            const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: LinearProgressIndicator(
-                value: llm.downloadProgress > 0 ? llm.downloadProgress : null,
-                minHeight: 7,
-                backgroundColor: borderColor,
-                color: AppColors.primary,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Downloading Qwen 2.5 ($downloadedMb / $totalMb MB)...',
-                  style: AppTheme.body(fontSize: 11.5, color: subTextColor),
-                ),
-                TextButton(
-                  style: TextButton.styleFrom(
-                    minimumSize: Size.zero,
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  onPressed: () => ref.read(localLlmProvider.notifier).cancelDownload(),
-                  child: const Text('Cancel', style: TextStyle(color: AppColors.alert)),
-                ),
-              ],
-            ),
-          ],
-          if (llm.error != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              llm.error!,
-              style: AppTheme.body(fontSize: 11.5, color: AppColors.alert),
-            ),
-          ],
-          const SizedBox(height: 12),
-          if (!llm.isSupported)
-            Text(
-              tr.isTaglish
-                  ? 'Available ang on-device Qwen 2.5 download sa Android app. Gumagana pa rin ang 0ms offline SQLite TindaBot dito.'
-                  : 'On-device Qwen 2.5 GGUF inference runs on Android. Instant 0ms offline SQLite TindaBot still works here.',
-              style: AppTheme.body(fontSize: 12, color: subTextColor),
-            )
-          else if (!llm.isDownloaded)
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: llm.isDownloading
-                    ? null
-                    : () => ref.read(localLlmProvider.notifier).downloadModel(),
-                icon: const Icon(Icons.download_rounded, size: 18),
-                label: Text(
-                  tr.isTaglish
-                      ? 'I-download ang Qwen 2.5 0.5B (~400 MB)'
-                      : 'Download Qwen 2.5 0.5B (~400 MB)',
-                  style: AppTheme.body(fontSize: 13, fontWeight: FontWeight.w600),
-                ),
-              ),
-            )
-          else ...[
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        tr.isTaglish ? 'Gamitin si Qwen 2.5 sa TindaBot' : 'Use Qwen 2.5 in TindaBot',
-                        style: AppTheme.body(fontSize: 13, fontWeight: FontWeight.w600),
-                      ),
-                      Text(
-                        tr.isTaglish
-                            ? 'Natural Taglish/English replies gamit ang lokal na datos'
-                            : 'Natural Taglish/English replies grounded on SQLite data',
-                        style: AppTheme.body(fontSize: 11, color: subTextColor),
-                      ),
-                    ],
-                  ),
-                ),
-                Switch.adaptive(
-                  value: llm.isEnabled,
-                  onChanged: (val) => ref.read(localLlmProvider.notifier).setEnabled(val),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.alert,
-                  visualDensity: VisualDensity.compact,
-                ),
-                onPressed: () => ref.read(localLlmProvider.notifier).deleteModel(),
-                icon: const Icon(Icons.delete_outline_rounded, size: 16),
-                label: Text(
-                  tr.isTaglish ? 'Burahin ang Model ($sizeMb)' : 'Delete Model ($sizeMb)',
-                ),
-              ),
-            ),
-          ],
-        ],
       ),
     );
   }

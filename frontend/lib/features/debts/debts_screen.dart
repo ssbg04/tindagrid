@@ -216,400 +216,458 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 900),
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                // Collectibles Summary Card
-            // Summary Header Card (Forui TindaStatCard)
-            TindaStatCard(
-              title: tr.totalCollectibles,
-              value: '₱ ${totalCollectibles.toStringAsFixed(2)}',
-              subtitle:
-                  '${activeDebts.length} ${tr.activeDebtors}${overdueCount > 0 ? ' • $overdueCount overdue' : ''}',
-              icon: Icons.menu_book_rounded,
-              color: overdueCount > 0 ? AppColors.alert : AppColors.warning,
-            ),
-            const SizedBox(height: 14),
-
-            // Search, Sort & Group View Bar
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _debtSearchCtrl,
-                    decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                      hintText: tr.isTaglish
-                          ? 'Hanapin ang suki o telepono...'
-                          : 'Search borrower, phone, or notes...',
-                      isDense: true,
-                      suffixIcon: _debtQuery.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear_rounded, size: 18),
-                              onPressed: () => _debtSearchCtrl.clear(),
-                            )
-                          : null,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  height: 44,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  decoration: BoxDecoration(
-                    color: isLight ? AppColors.surfaceLight : AppColors.surfaceDark,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: borderColor),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      value: _debtSort,
-                      isDense: true,
-                      borderRadius: BorderRadius.circular(12),
-                      icon: const Icon(Icons.sort_rounded, size: 17),
-                      style: AppTheme.body(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: isLight
-                            ? AppColors.textPrimaryLight
-                            : AppColors.textPrimaryDark,
-                      ),
-                      items: [
-                        DropdownMenuItem(
-                          value: 'NEWEST',
-                          child: Text(tr.isTaglish ? 'Pinakabago' : 'Newest'),
+            child: CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Collectibles Summary Card
+                        TindaStatCard(
+                          title: tr.totalCollectibles,
+                          value: '₱ ${totalCollectibles.toStringAsFixed(2)}',
+                          subtitle:
+                              '${activeDebts.length} ${tr.activeDebtors}${overdueCount > 0 ? ' • $overdueCount overdue' : ''}',
+                          icon: Icons.menu_book_rounded,
+                          color: overdueCount > 0 ? AppColors.alert : AppColors.warning,
                         ),
-                        DropdownMenuItem(
-                          value: 'BALANCE_DESC',
-                          child: Text(tr.isTaglish ? 'Pinakamalaki' : 'Highest'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'DUE_ASC',
-                          child: Text(tr.isTaglish ? 'Malapit Due' : 'Soonest Due'),
-                        ),
-                      ],
-                      onChanged: (val) {
-                        if (val != null) {
-                          setState(() {
-                            _debtSort = val;
-                            _debtPage = 0;
-                          });
-                        }
-                      },
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _buildDebtFilterChip('ACTIVE', '${tr.isTaglish ? 'Aktibo' : 'Active'} (${activeDebts.length})'),
-                  const SizedBox(width: 8),
-                  _buildDebtFilterChip('OVERDUE', '${tr.isTaglish ? 'Lagpas Due' : 'Overdue'} ($overdueCount)'),
-                  const SizedBox(width: 8),
-                  _buildDebtFilterChip('PARTIAL', tr.isTaglish ? 'May Bawas' : 'Partial'),
-                  const SizedBox(width: 8),
-                  _buildDebtFilterChip('PAID', '${tr.isTaglish ? 'Bayad na' : 'Paid'} ($paidCount)'),
-                  const SizedBox(width: 8),
-                  FilterChip(
-                    selected: _groupByCustomer,
-                    label: Text(
-                      tr.isTaglish ? 'I-grupo bawat Suki' : 'By Customer',
-                      style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600),
-                    ),
-                    selectedColor: AppColors.primary.withValues(alpha: 0.18),
-                    onSelected: (v) => setState(() {
-                      _groupByCustomer = v;
-                      _debtPage = 0;
-                    }),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
+                        const SizedBox(height: 14),
 
-            // Quick Add Customer Debt & Copy Overdue Actions
-            Row(
-              children: [
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: () => _showAddCustomerDebtModal(context, db, tr),
-                    icon: const Icon(Icons.add_rounded, size: 20),
-                    label: Text(
-                      tr.isTaglish ? 'Maglista ng Bagong Utang' : 'Record New Customer Debt',
-                      style: AppTheme.heading(fontWeight: FontWeight.w700),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                  ),
-                ),
-                if (overdueCount > 0) ...[
-                  const SizedBox(width: 8),
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      final overdueList = activeDebts
-                          .where((d) => d.dueDate != null && d.dueDate!.isBefore(now))
-                          .toList();
-                      final buf = StringBuffer(
-                        tr.isTaglish
-                            ? 'OVERDUE UTANG (${overdueList.length}):\n'
-                            : 'OVERDUE DEBTS (${overdueList.length}):\n',
-                      );
-                      for (final d in overdueList) {
-                        final ph = (d.customerPhone != null && d.customerPhone!.isNotEmpty)
-                            ? ' (${d.customerPhone})'
-                            : '';
-                        buf.writeln('- ${d.customerName}$ph: ₱${d.remainingBalance.toStringAsFixed(2)}');
-                      }
-                      Clipboard.setData(ClipboardData(text: buf.toString().trim()));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            tr.isTaglish
-                                ? 'Nakopya ang ${overdueList.length} overdue na utang!'
-                                : 'Copied ${overdueList.length} overdue debts to clipboard!',
-                          ),
-                          backgroundColor: AppColors.primary,
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.copy_all_rounded, size: 18),
-                    label: const Text('Overdue'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.alert,
-                      side: BorderSide(color: AppColors.alert.withValues(alpha: 0.4)),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            const SizedBox(height: 16),
-
-            // Debtors List
-            if (debtList.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 40),
-                child: Center(
-                  child: Column(
-                    children: [
-                      Icon(Icons.check_circle_outline_rounded, size: 50, color: Colors.green.shade400),
-                      const SizedBox(height: 10),
-                      Text(
-                        _debtFilter == 'PAID'
-                            ? (tr.isTaglish ? 'Wala pang bayad na talaan.' : 'No settled debts yet.')
-                            : (tr.isTaglish ? 'Walang aktibong pautang. Bayad lahat!' : 'No matching customer debts.'),
-                        style: AppTheme.body(fontSize: 14, color: Colors.grey.shade600),
-                      ),
-                    ],
-                  ),
-                ),
-              )
-            else if (_groupByCustomer)
-              Container(
-                decoration: SoftDecorations.card(context, radius: 14),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: customerGroups.length,
-                    separatorBuilder: (_, _) => Divider(height: 1, color: borderColor),
-                    itemBuilder: (_, idx) {
-                      final entries = customerGroups[idx];
-                      final first = entries.first;
-                      final combinedBalance = entries.fold<double>(
-                        0.0,
-                        (s, e) => s + e.remainingBalance,
-                      );
-                      final hasOverdue = entries.any(
-                        (e) =>
-                            e.status != 'PAID' &&
-                            e.dueDate != null &&
-                            e.dueDate!.isBefore(now),
-                      );
-
-                      return Theme(
-                        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-                        child: ExpansionTile(
-                          tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-                          title: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  first.customerName,
-                                  style: AppTheme.heading(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
+                        // Search, Sort & Group View Bar
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _debtSearchCtrl,
+                                decoration: InputDecoration(
+                                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                                  hintText: tr.isTaglish
+                                      ? 'Hanapin ang suki o telepono...'
+                                      : 'Search borrower, phone, or notes...',
+                                  isDense: true,
+                                  suffixIcon: _debtQuery.isNotEmpty
+                                      ? IconButton(
+                                          icon: const Icon(Icons.clear_rounded, size: 18),
+                                          onPressed: () => _debtSearchCtrl.clear(),
+                                        )
+                                      : null,
                                 ),
                               ),
-                              if (hasOverdue) ...[
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: Colors.red.shade100,
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: Text(
-                                    'OVERDUE',
-                                    style: AppTheme.body(
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.red.shade800,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          subtitle: Text(
-                            '${entries.length} ${entries.length == 1 ? 'entry' : 'entries'}${first.customerPhone != null && first.customerPhone!.isNotEmpty ? ' • ${first.customerPhone}' : ''}',
-                            style: AppTheme.body(fontSize: 11.5),
-                          ),
-                          trailing: Text(
-                            '₱ ${combinedBalance.toStringAsFixed(2)}',
-                            style: AppTheme.heading(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: hasOverdue ? AppColors.alert : AppColors.primary,
                             ),
-                          ),
-                          children: [
-                            if (combinedBalance > 0) ...[
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.end,
-                                  children: [
-                                    FilledButton.tonalIcon(
-                                      onPressed: () async {
-                                        final activeEntries = entries
-                                            .where((e) => e.status != 'PAID' && e.remainingBalance > 0)
-                                            .toList();
-                                        if (activeEntries.isEmpty) return;
-                                        final ok = await showDialog<bool>(
-                                          context: context,
-                                          builder: (dCtx) => AlertDialog(
-                                            title: Text(
-                                              tr.isTaglish
-                                                  ? 'Bayaran Lahat ng Utang?'
-                                                  : 'Settle All Debts?',
-                                              style: AppTheme.heading(fontWeight: FontWeight.w700),
-                                            ),
-                                            content: Text(
-                                              '${first.customerName}: ${activeEntries.length} ${activeEntries.length == 1 ? 'entry' : 'entries'} • ₱${combinedBalance.toStringAsFixed(2)}',
-                                              style: AppTheme.body(fontSize: 13),
-                                            ),
-                                            actions: [
-                                              TextButton(
-                                                onPressed: () => Navigator.pop(dCtx, false),
-                                                child: Text(tr.isTaglish ? 'Hindi' : 'Cancel'),
-                                              ),
-                                              ElevatedButton(
-                                                style: ElevatedButton.styleFrom(
-                                                  backgroundColor: AppColors.primary,
-                                                  foregroundColor: Colors.white,
-                                                ),
-                                                onPressed: () => Navigator.pop(dCtx, true),
-                                                child: Text(tr.isTaglish ? 'Bayaran Lahat' : 'Settle All'),
-                                              ),
-                                            ],
-                                          ),
-                                        );
-                                        if (ok != true) return;
-                                        for (final entry in activeEntries) {
-                                          await db.payDebt(
-                                            entry.id,
-                                            entry.remainingBalance,
-                                          );
-                                        }
-                                        await FeedbackHelper.triggerSuccessFeedback();
-                                        if (context.mounted) {
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                tr.isTaglish
-                                                    ? 'Bayad na lahat ng utang ni ${first.customerName}!'
-                                                    : 'Settled all debts for ${first.customerName}!',
-                                              ),
-                                              backgroundColor: AppColors.success,
-                                            ),
-                                          );
-                                        }
-                                      },
-                                      icon: const Icon(Icons.done_all_rounded, size: 16),
-                                      label: Text(
-                                        '${tr.isTaglish ? 'Bayaran Lahat' : 'Settle All'} (₱${combinedBalance.toStringAsFixed(2)})',
-                                        style: AppTheme.heading(fontSize: 12, fontWeight: FontWeight.w700),
-                                      ),
+                            const SizedBox(width: 8),
+                            Container(
+                              height: 44,
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              decoration: BoxDecoration(
+                                color: isLight ? AppColors.surfaceLight : AppColors.surfaceDark,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: borderColor),
+                              ),
+                              child: DropdownButtonHideUnderline(
+                                child: DropdownButton<String>(
+                                  value: _debtSort,
+                                  isDense: true,
+                                  borderRadius: BorderRadius.circular(12),
+                                  icon: const Icon(Icons.sort_rounded, size: 17),
+                                  style: AppTheme.body(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: isLight
+                                        ? AppColors.textPrimaryLight
+                                        : AppColors.textPrimaryDark,
+                                  ),
+                                  items: [
+                                    DropdownMenuItem(
+                                      value: 'NEWEST',
+                                      child: Text(tr.isTaglish ? 'Pinakabago' : 'Newest'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'BALANCE_DESC',
+                                      child: Text(tr.isTaglish ? 'Pinakamalaki' : 'Highest'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'DUE_ASC',
+                                      child: Text(tr.isTaglish ? 'Malapit Due' : 'Soonest Due'),
                                     ),
                                   ],
+                                  onChanged: (val) {
+                                    if (val != null) {
+                                      setState(() {
+                                        _debtSort = val;
+                                        _debtPage = 0;
+                                      });
+                                    }
+                                  },
                                 ),
                               ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              _buildDebtFilterChip('ACTIVE', '${tr.isTaglish ? 'Aktibo' : 'Active'} (${activeDebts.length})'),
+                              const SizedBox(width: 8),
+                              _buildDebtFilterChip('OVERDUE', '${tr.isTaglish ? 'Lagpas Due' : 'Overdue'} ($overdueCount)'),
+                              const SizedBox(width: 8),
+                              _buildDebtFilterChip('PARTIAL', tr.isTaglish ? 'May Bawas' : 'Partial'),
+                              const SizedBox(width: 8),
+                              _buildDebtFilterChip('PAID', '${tr.isTaglish ? 'Bayad na' : 'Paid'} ($paidCount)'),
+                              const SizedBox(width: 8),
+                              FilterChip(
+                                selected: _groupByCustomer,
+                                label: Text(
+                                  tr.isTaglish ? 'I-grupo bawat Suki' : 'By Customer',
+                                  style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600),
+                                ),
+                                selectedColor: AppColors.primary.withValues(alpha: 0.18),
+                                onSelected: (v) => setState(() {
+                                  _groupByCustomer = v;
+                                  _debtPage = 0;
+                                }),
+                              ),
                             ],
-                            Divider(height: 1, color: borderColor),
-                            for (int i = 0; i < entries.length; i++) ...[
-                              if (i > 0) Divider(height: 1, color: borderColor),
-                              _buildCustomerDebtCard(
-                                context,
-                                db,
-                                tr,
-                                entries[i],
-                                isLight,
-                                borderColor,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+
+                        // Quick Add Customer Debt & Copy Overdue Actions
+                        Row(
+                          children: [
+                            Expanded(
+                              child: ElevatedButton.icon(
+                                onPressed: () => _showAddCustomerDebtModal(context, db, tr),
+                                icon: const Icon(Icons.add_rounded, size: 20),
+                                label: Text(
+                                  tr.isTaglish ? 'Maglista ng Bagong Utang' : 'Record New Customer Debt',
+                                  style: AppTheme.heading(fontWeight: FontWeight.w700),
+                                ),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.primary,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(vertical: 12),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                ),
+                              ),
+                            ),
+                            if (overdueCount > 0) ...[
+                              const SizedBox(width: 8),
+                              OutlinedButton.icon(
+                                onPressed: () {
+                                  final overdueList = activeDebts
+                                      .where((d) => d.dueDate != null && d.dueDate!.isBefore(now))
+                                      .toList();
+                                  final buf = StringBuffer(
+                                    tr.isTaglish
+                                        ? 'OVERDUE UTANG (${overdueList.length}):\n'
+                                        : 'OVERDUE DEBTS (${overdueList.length}):\n',
+                                  );
+                                  for (final d in overdueList) {
+                                    final ph = (d.customerPhone != null && d.customerPhone!.isNotEmpty)
+                                        ? ' (${d.customerPhone})'
+                                        : '';
+                                    buf.writeln('- ${d.customerName}$ph: ₱${d.remainingBalance.toStringAsFixed(2)}');
+                                  }
+                                  Clipboard.setData(ClipboardData(text: buf.toString().trim()));
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        tr.isTaglish
+                                            ? 'Nakopya ang ${overdueList.length} overdue na utang!'
+                                            : 'Copied ${overdueList.length} overdue debts to clipboard!',
+                                      ),
+                                      backgroundColor: AppColors.primary,
+                                    ),
+                                  );
+                                },
+                                icon: const Icon(Icons.copy_all_rounded, size: 18),
+                                label: const Text('Overdue'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.alert,
+                                  side: BorderSide(color: AppColors.alert.withValues(alpha: 0.4)),
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                ),
                               ),
                             ],
                           ],
                         ),
-                      );
-                    },
+                      ],
+                    ),
                   ),
                 ),
-              )
-            else ...[
-              TindaGroupedList(
-                itemCount: pagedDebts.length,
-                itemBuilder: (_, idx) => _buildCustomerDebtCard(
-                  context,
-                  db,
-                  tr,
-                  pagedDebts[idx],
-                  isLight,
-                  borderColor,
-                ),
-              ),
-              if (totalPages > 1) ...[
-                const SizedBox(height: 12),
-                TindaPaginationBar(
-                  currentPage: safePage,
-                  totalPages: totalPages,
-                  totalItems: debtList.length,
-                  isTaglish: tr.isTaglish,
-                  onPrevious: safePage > 0
-                      ? () => setState(() => _debtPage = safePage - 1)
-                      : null,
-                  onNext: safePage < totalPages - 1
-                      ? () => setState(() => _debtPage = safePage + 1)
-                      : null,
-                ),
+
+                // Debtors List
+                if (debtList.isEmpty)
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
+                    sliver: SliverToBoxAdapter(
+                      child: Center(
+                        child: Column(
+                          children: [
+                            Icon(Icons.check_circle_outline_rounded, size: 50, color: Colors.green.shade400),
+                            const SizedBox(height: 10),
+                            Text(
+                              _debtFilter == 'PAID'
+                                  ? (tr.isTaglish ? 'Wala pang bayad na talaan.' : 'No settled debts yet.')
+                                  : (tr.isTaglish ? 'Walang aktibong pautang. Bayad lahat!' : 'No matching customer debts.'),
+                              style: AppTheme.body(fontSize: 14, color: Colors.grey.shade600),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                else if (_groupByCustomer)
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    sliver: SliverList.builder(
+                      itemCount: customerGroups.length,
+                      itemBuilder: (_, idx) {
+                        final entries = customerGroups[idx];
+                        final first = entries.first;
+                        final combinedBalance = entries.fold<double>(
+                          0.0,
+                          (s, e) => s + e.remainingBalance,
+                        );
+                        final hasOverdue = entries.any(
+                          (e) =>
+                              e.status != 'PAID' &&
+                              e.dueDate != null &&
+                              e.dueDate!.isBefore(now),
+                        );
+
+                        return _wrapLazyGroupedRow(
+                          isLight: isLight,
+                          borderColor: borderColor,
+                          isFirst: idx == 0,
+                          isLast: idx == customerGroups.length - 1,
+                          child: Theme(
+                            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                            child: ExpansionTile(
+                              tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                              title: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      first.customerName,
+                                      style: AppTheme.heading(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  if (hasOverdue) ...[
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: Colors.red.shade100,
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        'OVERDUE',
+                                        style: AppTheme.body(
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.red.shade800,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              subtitle: Text(
+                                '${entries.length} ${entries.length == 1 ? 'entry' : 'entries'}${first.customerPhone != null && first.customerPhone!.isNotEmpty ? ' • ${first.customerPhone}' : ''}',
+                                style: AppTheme.body(fontSize: 11.5),
+                              ),
+                              trailing: Text(
+                                '₱ ${combinedBalance.toStringAsFixed(2)}',
+                                style: AppTheme.heading(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: hasOverdue ? AppColors.alert : AppColors.primary,
+                                ),
+                              ),
+                              children: [
+                                if (combinedBalance > 0) ...[
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.end,
+                                      children: [
+                                        FilledButton.tonalIcon(
+                                          onPressed: () async {
+                                            final activeEntries = entries
+                                                .where((e) => e.status != 'PAID' && e.remainingBalance > 0)
+                                                .toList();
+                                            if (activeEntries.isEmpty) return;
+                                            final ok = await showDialog<bool>(
+                                              context: context,
+                                              builder: (dCtx) => AlertDialog(
+                                                title: Text(
+                                                  tr.isTaglish
+                                                      ? 'Bayaran Lahat ng Utang?'
+                                                      : 'Settle All Debts?',
+                                                  style: AppTheme.heading(fontWeight: FontWeight.w700),
+                                                ),
+                                                content: Text(
+                                                  '${first.customerName}: ${activeEntries.length} ${activeEntries.length == 1 ? 'entry' : 'entries'} • ₱${combinedBalance.toStringAsFixed(2)}',
+                                                  style: AppTheme.body(fontSize: 13),
+                                                ),
+                                                actions: [
+                                                  TextButton(
+                                                    onPressed: () => Navigator.pop(dCtx, false),
+                                                    child: Text(tr.isTaglish ? 'Hindi' : 'Cancel'),
+                                                  ),
+                                                  ElevatedButton(
+                                                    style: ElevatedButton.styleFrom(
+                                                      backgroundColor: AppColors.primary,
+                                                      foregroundColor: Colors.white,
+                                                    ),
+                                                    onPressed: () => Navigator.pop(dCtx, true),
+                                                    child: Text(tr.isTaglish ? 'Bayaran Lahat' : 'Settle All'),
+                                                  ),
+                                                ],
+                                              ),
+                                            );
+                                            if (ok != true) return;
+                                            for (final entry in activeEntries) {
+                                              await db.payDebt(
+                                                entry.id,
+                                                entry.remainingBalance,
+                                              );
+                                            }
+                                            await FeedbackHelper.triggerSuccessFeedback();
+                                            if (context.mounted) {
+                                              ScaffoldMessenger.of(context).showSnackBar(
+                                                SnackBar(
+                                                  content: Text(
+                                                    tr.isTaglish
+                                                        ? 'Bayad na lahat ng utang ni ${first.customerName}!'
+                                                        : 'Settled all debts for ${first.customerName}!',
+                                                  ),
+                                                  backgroundColor: AppColors.success,
+                                                ),
+                                              );
+                                            }
+                                          },
+                                          icon: const Icon(Icons.done_all_rounded, size: 16),
+                                          label: Text(
+                                            '${tr.isTaglish ? 'Bayaran Lahat' : 'Settle All'} (₱${combinedBalance.toStringAsFixed(2)})',
+                                            style: AppTheme.heading(fontSize: 12, fontWeight: FontWeight.w700),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                                Divider(height: 1, color: borderColor),
+                                for (int i = 0; i < entries.length; i++) ...[
+                                  if (i > 0) Divider(height: 1, color: borderColor),
+                                  _buildCustomerDebtCard(
+                                    context,
+                                    db,
+                                    tr,
+                                    entries[i],
+                                    isLight,
+                                    borderColor,
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  )
+                else ...[
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                    sliver: SliverList.builder(
+                      itemCount: pagedDebts.length,
+                      itemBuilder: (_, idx) => _wrapLazyGroupedRow(
+                        isLight: isLight,
+                        borderColor: borderColor,
+                        isFirst: idx == 0,
+                        isLast: idx == pagedDebts.length - 1,
+                        child: _buildCustomerDebtCard(
+                          context,
+                          db,
+                          tr,
+                          pagedDebts[idx],
+                          isLight,
+                          borderColor,
+                        ),
+                      ),
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        totalPages > 1 ? 12 : 0,
+                        16,
+                        16,
+                      ),
+                      child: totalPages > 1
+                          ? TindaPaginationBar(
+                              currentPage: safePage,
+                              totalPages: totalPages,
+                              totalItems: debtList.length,
+                              isTaglish: tr.isTaglish,
+                              onPrevious: safePage > 0
+                                  ? () => setState(() => _debtPage = safePage - 1)
+                                  : null,
+                              onNext: safePage < totalPages - 1
+                                  ? () => setState(() => _debtPage = safePage + 1)
+                                  : null,
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ),
+                ],
               ],
-            ],
-            ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _wrapLazyGroupedRow({
+    required bool isLight,
+    required Color borderColor,
+    required bool isFirst,
+    required bool isLast,
+    required Widget child,
+  }) {
+    final bgColor = isLight ? AppColors.surfaceLight : AppColors.surfaceDark;
+    final radius = BorderRadius.vertical(
+      top: isFirst ? const Radius.circular(14) : Radius.zero,
+      bottom: isLast ? const Radius.circular(14) : Radius.zero,
+    );
+    return RepaintBoundary(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: radius,
+          border: Border(
+            top: isFirst ? BorderSide(color: borderColor, width: 1.0) : BorderSide.none,
+            left: BorderSide(color: borderColor, width: 1.0),
+            right: BorderSide(color: borderColor, width: 1.0),
+            bottom: BorderSide(color: borderColor, width: 1.0),
           ),
         ),
-      );
-      },
+        child: (isFirst || isLast)
+            ? ClipRRect(borderRadius: radius, child: child)
+            : child,
+      ),
     );
   }
 
@@ -895,233 +953,261 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 900),
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                // 48-Hour Urgent Banner Alert
-            StreamBuilder<List<Payable>>(
-              stream: _urgentPayablesStream,
-              builder: (context, alertSnapshot) {
-                final urgentPayables = alertSnapshot.data ?? [];
-                if (urgentPayables.isEmpty) return const SizedBox.shrink();
+            child: CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // 48-Hour Urgent Banner Alert
+                        StreamBuilder<List<Payable>>(
+                          stream: _urgentPayablesStream,
+                          builder: (context, alertSnapshot) {
+                            final urgentPayables = alertSnapshot.data ?? [];
+                            if (urgentPayables.isEmpty) return const SizedBox.shrink();
 
-                final urgentTotal = urgentPayables.fold(
-                  0.0,
-                  (sum, p) => sum + (p.totalAmount - p.paidAmount),
-                );
+                            final urgentTotal = urgentPayables.fold(
+                              0.0,
+                              (sum, p) => sum + (p.totalAmount - p.paidAmount),
+                            );
 
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 16),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Colors.red.shade50,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Colors.red.shade400, width: 1.5),
-                  ),
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        backgroundColor: Colors.red.shade100,
-                        radius: 18,
-                        child: const Icon(Icons.alarm_rounded, color: Colors.red, size: 20),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 16),
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: Colors.red.shade50,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: Colors.red.shade400, width: 1.5),
+                              ),
+                              child: Row(
+                                children: [
+                                  CircleAvatar(
+                                    backgroundColor: Colors.red.shade100,
+                                    radius: 18,
+                                    child: const Icon(Icons.alarm_rounded, color: Colors.red, size: 20),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          tr.isTaglish
+                                              ? 'BABALA: Utang sa Bodega Due sa Loob ng 48 Oras!'
+                                              : 'URGENT: Supplier Debts Due within 48 Hours!',
+                                          style: AppTheme.heading(fontWeight: FontWeight.w800, fontSize: 13, color: Colors.red.shade900),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          tr.isTaglish
+                                              ? '${urgentPayables.length} delivery van / bodega ang dapat bayaran (Kabuuang ₱${urgentTotal.toStringAsFixed(2)})'
+                                              : '${urgentPayables.length} suppliers due (Total ₱${urgentTotal.toStringAsFixed(2)})',
+                                          style: AppTheme.body(fontSize: 11, color: Colors.red.shade800),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+
+                        // Payables Summary Card
+                        TindaStatCard(
+                          title: tr.isTaglish ? 'Kabuuang Utang sa Bodega' : 'Total Supplier Payables',
+                          value: '₱ ${totalPayables.toStringAsFixed(2)}',
+                          subtitle:
+                              '${activePayables.length} ${tr.isTaglish ? "nakabinbing bayarin sa bodega" : "pending supplier invoices"}',
+                          icon: Icons.local_shipping_rounded,
+                          color: Colors.blue.shade700,
+                        ),
+                        const SizedBox(height: 14),
+
+                        Row(
                           children: [
-                            Text(
-                              tr.isTaglish
-                                  ? 'BABALA: Utang sa Bodega Due sa Loob ng 48 Oras!'
-                                  : 'URGENT: Supplier Debts Due within 48 Hours!',
-                              style: AppTheme.heading(fontWeight: FontWeight.w800, fontSize: 13, color: Colors.red.shade900),
+                            Expanded(
+                              child: TextField(
+                                controller: _payableSearchCtrl,
+                                decoration: InputDecoration(
+                                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                                  hintText: tr.isTaglish ? 'Hanapin ang supplier o bodega...' : 'Search supplier, phone, or invoice...',
+                                  isDense: true,
+                                  suffixIcon: _payableQuery.isNotEmpty
+                                      ? IconButton(
+                                          icon: const Icon(Icons.clear_rounded, size: 18),
+                                          onPressed: () => _payableSearchCtrl.clear(),
+                                        )
+                                      : null,
+                                ),
+                              ),
                             ),
-                            const SizedBox(height: 2),
+                            const SizedBox(width: 8),
+                            Container(
+                              height: 44,
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              decoration: BoxDecoration(
+                                color: isLight ? AppColors.surfaceLight : AppColors.surfaceDark,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: borderColor),
+                              ),
+                              child: DropdownButtonHideUnderline(
+                                child: DropdownButton<String>(
+                                  value: _payableSort,
+                                  isDense: true,
+                                  borderRadius: BorderRadius.circular(12),
+                                  icon: const Icon(Icons.sort_rounded, size: 17),
+                                  style: AppTheme.body(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark,
+                                  ),
+                                  items: [
+                                    DropdownMenuItem(
+                                      value: 'DUE_ASC',
+                                      child: Text(tr.isTaglish ? 'Pinakamalapit' : 'Soonest Due'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'BALANCE_DESC',
+                                      child: Text(tr.isTaglish ? 'Pinakamalaki' : 'Highest'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'NEWEST',
+                                      child: Text(tr.isTaglish ? 'Pinakabago' : 'Newest'),
+                                    ),
+                                  ],
+                                  onChanged: (v) {
+                                    if (v != null) {
+                                      setState(() {
+                                        _payableSort = v;
+                                        _payablePage = 0;
+                                      });
+                                    }
+                                  },
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            ChoiceChip(
+                              label: Text(
+                                '${tr.isTaglish ? 'Aktibo' : 'Active'} (${activePayables.length})',
+                              ),
+                              selected: _payableFilter == 'ACTIVE',
+                              onSelected: (_) => setState(() {
+                                _payableFilter = 'ACTIVE';
+                                _payablePage = 0;
+                              }),
+                            ),
+                            const SizedBox(width: 8),
+                            ChoiceChip(
+                              label: Text(
+                                '${tr.isTaglish ? 'Bayad na' : 'Paid'} (${paidPayables.length})',
+                              ),
+                              selected: _payableFilter == 'PAID',
+                              onSelected: (_) => setState(() {
+                                _payableFilter = 'PAID';
+                                _payablePage = 0;
+                              }),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+
+                        // Quick Add Supplier Payable Action
+                        ElevatedButton.icon(
+                          onPressed: () => _showAddSupplierPayableModal(context, db, tr),
+                          icon: const Icon(Icons.add_rounded, size: 20),
+                          label: Text(
+                            tr.isTaglish ? 'Maglista ng Utang sa Bodega' : 'Add Supplier / Bodega Payable',
+                            style: AppTheme.heading(fontWeight: FontWeight.w700),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.blue.shade700,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // Payables List
+                if (payablesList.isEmpty)
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
+                    sliver: SliverToBoxAdapter(
+                      child: Center(
+                        child: Column(
+                          children: [
+                            Icon(Icons.inventory_2_outlined, size: 50, color: Colors.grey.shade400),
+                            const SizedBox(height: 10),
                             Text(
-                              tr.isTaglish
-                                  ? '${urgentPayables.length} delivery van / bodega ang dapat bayaran (Kabuuang ₱${urgentTotal.toStringAsFixed(2)})'
-                                  : '${urgentPayables.length} suppliers due (Total ₱${urgentTotal.toStringAsFixed(2)})',
-                              style: AppTheme.body(fontSize: 11, color: Colors.red.shade800),
+                              tr.isTaglish ? 'Walang nakabinbing utang sa bodega!' : 'No pending supplier payables!',
+                              style: AppTheme.body(fontSize: 14, color: Colors.grey.shade600),
                             ),
                           ],
                         ),
                       ),
-                    ],
+                    ),
+                  )
+                else ...[
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                    sliver: SliverList.builder(
+                      itemCount: pagedPayables.length,
+                      itemBuilder: (_, idx) => _wrapLazyGroupedRow(
+                        isLight: isLight,
+                        borderColor: borderColor,
+                        isFirst: idx == 0,
+                        isLast: idx == pagedPayables.length - 1,
+                        child: _buildSupplierPayableCard(
+                          context,
+                          db,
+                          tr,
+                          pagedPayables[idx],
+                          isLight,
+                          borderColor,
+                        ),
+                      ),
+                    ),
                   ),
-                );
-              },
-            ),
-
-            // Payables Summary Card (Forui TindaStatCard)
-            TindaStatCard(
-              title: tr.isTaglish ? 'Kabuuang Utang sa Bodega' : 'Total Supplier Payables',
-              value: '₱ ${totalPayables.toStringAsFixed(2)}',
-              subtitle:
-                  '${activePayables.length} ${tr.isTaglish ? "nakabinbing bayarin sa bodega" : "pending supplier invoices"}',
-              icon: Icons.local_shipping_rounded,
-              color: Colors.blue.shade700,
-            ),
-            const SizedBox(height: 14),
-
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _payableSearchCtrl,
-                    decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                      hintText: tr.isTaglish ? 'Hanapin ang supplier o bodega...' : 'Search supplier, phone, or invoice...',
-                      isDense: true,
-                      suffixIcon: _payableQuery.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear_rounded, size: 18),
-                              onPressed: () => _payableSearchCtrl.clear(),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        payableTotalPages > 1 ? 12 : 0,
+                        16,
+                        16,
+                      ),
+                      child: payableTotalPages > 1
+                          ? TindaPaginationBar(
+                              currentPage: safePayablePage,
+                              totalPages: payableTotalPages,
+                              totalItems: payablesList.length,
+                              isTaglish: tr.isTaglish,
+                              onPrevious: safePayablePage > 0
+                                  ? () => setState(() => _payablePage = safePayablePage - 1)
+                                  : null,
+                              onNext: safePayablePage < payableTotalPages - 1
+                                  ? () => setState(() => _payablePage = safePayablePage + 1)
+                                  : null,
                             )
-                          : null,
+                          : const SizedBox.shrink(),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  height: 44,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  decoration: BoxDecoration(
-                    color: isLight ? AppColors.surfaceLight : AppColors.surfaceDark,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: borderColor),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      value: _payableSort,
-                      isDense: true,
-                      borderRadius: BorderRadius.circular(12),
-                      icon: const Icon(Icons.sort_rounded, size: 17),
-                      style: AppTheme.body(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark,
-                      ),
-                      items: [
-                        DropdownMenuItem(
-                          value: 'DUE_ASC',
-                          child: Text(tr.isTaglish ? 'Pinakamalapit' : 'Soonest Due'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'BALANCE_DESC',
-                          child: Text(tr.isTaglish ? 'Pinakamalaki' : 'Highest'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'NEWEST',
-                          child: Text(tr.isTaglish ? 'Pinakabago' : 'Newest'),
-                        ),
-                      ],
-                      onChanged: (v) {
-                        if (v != null) {
-                          setState(() {
-                            _payableSort = v;
-                            _payablePage = 0;
-                          });
-                        }
-                      },
-                    ),
-                  ),
-                ),
+                ],
               ],
             ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                ChoiceChip(
-                  label: Text(
-                    '${tr.isTaglish ? 'Aktibo' : 'Active'} (${activePayables.length})',
-                  ),
-                  selected: _payableFilter == 'ACTIVE',
-                  onSelected: (_) => setState(() {
-                    _payableFilter = 'ACTIVE';
-                    _payablePage = 0;
-                  }),
-                ),
-                const SizedBox(width: 8),
-                ChoiceChip(
-                  label: Text(
-                    '${tr.isTaglish ? 'Bayad na' : 'Paid'} (${paidPayables.length})',
-                  ),
-                  selected: _payableFilter == 'PAID',
-                  onSelected: (_) => setState(() {
-                    _payableFilter = 'PAID';
-                    _payablePage = 0;
-                  }),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-
-            // Quick Add Supplier Payable Action
-            ElevatedButton.icon(
-              onPressed: () => _showAddSupplierPayableModal(context, db, tr),
-              icon: const Icon(Icons.add_rounded, size: 20),
-              label: Text(
-                tr.isTaglish ? 'Maglista ng Utang sa Bodega' : 'Add Supplier / Bodega Payable',
-                style: AppTheme.heading(fontWeight: FontWeight.w700),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.blue.shade700,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Payables List
-            if (payablesList.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 40),
-                child: Center(
-                  child: Column(
-                    children: [
-                      Icon(Icons.inventory_2_outlined, size: 50, color: Colors.grey.shade400),
-                      const SizedBox(height: 10),
-                      Text(
-                        tr.isTaglish ? 'Walang nakabinbing utang sa bodega!' : 'No pending supplier payables!',
-                        style: AppTheme.body(fontSize: 14, color: Colors.grey.shade600),
-                      ),
-                    ],
-                  ),
-                ),
-              )
-            else ...[
-              TindaGroupedList(
-                itemCount: pagedPayables.length,
-                itemBuilder: (_, idx) => _buildSupplierPayableCard(
-                  context,
-                  db,
-                  tr,
-                  pagedPayables[idx],
-                  isLight,
-                  borderColor,
-                ),
-              ),
-              if (payableTotalPages > 1) ...[
-                const SizedBox(height: 12),
-                TindaPaginationBar(
-                  currentPage: safePayablePage,
-                  totalPages: payableTotalPages,
-                  totalItems: payablesList.length,
-                  isTaglish: tr.isTaglish,
-                  onPrevious: safePayablePage > 0
-                      ? () => setState(() => _payablePage = safePayablePage - 1)
-                      : null,
-                  onNext: safePayablePage < payableTotalPages - 1
-                      ? () => setState(() => _payablePage = safePayablePage + 1)
-                      : null,
-                ),
-              ],
-            ],
-            ],
           ),
-        ),
-      );
+        );
       },
     );
   }

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:forui/forui.dart';
 import 'package:tindagrid/core/theme/responsive_layout.dart';
 import 'package:tindagrid/main.dart';
 
@@ -22,8 +21,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 1. Verify Forui FBottomNavigationBar is used in mobile portrait
-      expect(find.byType(FBottomNavigationBar), findsOneWidget);
+      // 1. Verify Material 3 NavigationBar is used in mobile portrait
+      expect(find.byType(NavigationBar), findsOneWidget);
       expect(find.byType(NavigationRail), findsNothing);
 
       // 2. Verify Quick Tingi & All Items tabs are visible
@@ -58,7 +57,7 @@ void main() {
 
       // 1. In landscape, NavigationRail is used to preserve vertical screen height
       expect(find.byType(NavigationRail), findsOneWidget);
-      expect(find.byType(FBottomNavigationBar), findsNothing);
+      expect(find.byType(NavigationBar), findsNothing);
 
       // 2. In landscape, Live Ticket panel is immediately visible in right column
       expect(find.textContaining('Live Ticket'), findsOneWidget);
@@ -83,7 +82,7 @@ void main() {
       expect(find.text('Credit'), findsOneWidget);
 
       // Dismiss modal
-      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.tap(find.byIcon(Icons.close_rounded).last);
       await tester.pumpAndSettle();
     });
 

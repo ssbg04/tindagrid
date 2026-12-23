@@ -3,14 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:forui/forui.dart';
 import 'core/auth/security_provider.dart';
 import 'core/constants/app_colors.dart';
 import 'core/database/app_database.dart';
 import 'core/localization/language_provider.dart';
 import 'core/sync/sync_provider.dart';
 import 'core/theme/app_theme.dart';
-import 'core/theme/forui_theme.dart';
 import 'core/theme/frost_surface.dart';
 import 'core/theme/responsive_layout.dart';
 import 'core/theme/theme_provider.dart';
@@ -53,26 +51,13 @@ class TindaGridApp extends ConsumerWidget {
     return MaterialApp(
       title: 'TindaGrid',
       debugShowCheckedModeBanner: false,
-      localizationsDelegates: FLocalizations.localizationsDelegates,
-      supportedLocales: FLocalizations.supportedLocales,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: themeMode,
       builder: (context, child) {
-        final brightness = Theme.of(context).brightness;
-        final isDesktop = ResponsiveLayout.isDesktop(context);
-        final foruiTheme = TindaForuiTheme.resolve(
-          brightness: brightness,
-          isDesktop: isDesktop,
-        );
-        return FTheme(
-          data: foruiTheme,
-          child: FToaster(
-            child: _AppSecurityGate(
-              child: _GlobalUnfocusWrapper(
-                child: child ?? const SizedBox.shrink(),
-              ),
-            ),
+        return _AppSecurityGate(
+          child: _GlobalUnfocusWrapper(
+            child: child ?? const SizedBox.shrink(),
           ),
         );
       },
@@ -119,6 +104,14 @@ class _AppSecurityGateState extends ConsumerState<_AppSecurityGate>
       if (!mounted) return;
       ref.read(securityProvider.notifier).lockNow();
     });
+  }
+
+  @override
+  void didHaveMemoryPressure() {
+    // Release decoded bitmap cache immediately when Android OS reports low memory
+    PaintingBinding.instance.imageCache
+      ..clear()
+      ..clearLiveImages();
   }
 
   @override
@@ -316,15 +309,15 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
   // Keep POS mounted so cashier cart never resets; mount other tabs lazily to save RAM.
   static const Widget _posScreen = PosDashboardScreen(isEmbeddedInNav: true);
 
-  late final Stream<List<Product>> _productsBadgeStream;
-  late final Stream<List<Debt>> _debtsBadgeStream;
+  late final Stream<bool> _hasLowStockStream;
+  late final Stream<bool> _hasOverdueDebtStream;
 
   @override
   void initState() {
     super.initState();
     final db = ref.read(databaseProvider);
-    _productsBadgeStream = db.watchAllProducts();
-    _debtsBadgeStream = db.watchActiveDebts();
+    _hasLowStockStream = db.watchHasLowStock();
+    _hasOverdueDebtStream = db.watchHasOverdueDebt();
   }
 
   void _selectTab(int index) {
@@ -421,7 +414,7 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Icon(
-                                FLucideIcons.store,
+                                Icons.storefront_rounded,
                                 color: isLight ? AppColors.primary : AppColors.primaryDark,
                                 size: 20,
                               ),
@@ -447,7 +440,7 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Icon(
-                                FLucideIcons.store,
+                                Icons.storefront_rounded,
                                 color: isLight ? AppColors.primary : AppColors.primaryDark,
                                 size: 20,
                               ),
@@ -463,7 +456,7 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Icon(
-                                    FLucideIcons.store,
+                                    Icons.storefront_rounded,
                                     color: isLight ? AppColors.primary : AppColors.primaryDark,
                                     size: 22,
                                   ),
@@ -482,45 +475,45 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
                 ),
                 destinations: [
                   NavigationRailDestination(
-                    icon: const Icon(FLucideIcons.calculator, size: 20),
+                    icon: const Icon(Icons.point_of_sale_outlined, size: 20),
                     selectedIcon: Icon(
-                      FLucideIcons.calculator,
+                      Icons.point_of_sale_rounded,
                       size: 20,
                       color: isLight ? AppColors.primary : AppColors.primaryDark,
                     ),
                     label: Text(tr.navPos, style: railLabelStyle),
                   ),
                   NavigationRailDestination(
-                    icon: const Icon(FLucideIcons.package, size: 20),
+                    icon: const Icon(Icons.inventory_2_outlined, size: 20),
                     selectedIcon: Icon(
-                      FLucideIcons.package,
+                      Icons.inventory_2_rounded,
                       size: 20,
                       color: isLight ? AppColors.primary : AppColors.primaryDark,
                     ),
                     label: Text(tr.navInventory, style: railLabelStyle),
                   ),
                   NavigationRailDestination(
-                    icon: const Icon(FLucideIcons.bookOpen, size: 20),
+                    icon: const Icon(Icons.menu_book_outlined, size: 20),
                     selectedIcon: Icon(
-                      FLucideIcons.bookOpen,
+                      Icons.menu_book_rounded,
                       size: 20,
                       color: isLight ? AppColors.primary : AppColors.primaryDark,
                     ),
                     label: Text(tr.navDebts, style: railLabelStyle),
                   ),
                   NavigationRailDestination(
-                    icon: const Icon(FLucideIcons.wallet, size: 20),
+                    icon: const Icon(Icons.account_balance_wallet_outlined, size: 20),
                     selectedIcon: Icon(
-                      FLucideIcons.wallet,
+                      Icons.account_balance_wallet_rounded,
                       size: 20,
                       color: isLight ? AppColors.primary : AppColors.primaryDark,
                     ),
                     label: Text(tr.navGcash, style: railLabelStyle),
                   ),
                   NavigationRailDestination(
-                    icon: const Icon(FLucideIcons.settings, size: 20),
+                    icon: const Icon(Icons.settings_outlined, size: 20),
                     selectedIcon: Icon(
-                      FLucideIcons.settings,
+                      Icons.settings_rounded,
                       size: 20,
                       color: isLight ? AppColors.primary : AppColors.primaryDark,
                     ),
@@ -538,6 +531,7 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
     }
 
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 100;
+    final accentColor = isLight ? AppColors.primary : AppColors.primaryDark;
 
     return Scaffold(
       body: RepaintBoundary(child: _buildBody()),
@@ -546,67 +540,111 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
           : RepaintBoundary(
               child: FrostSurface(
                 border: Border(top: BorderSide(color: borderColor, width: 1.0)),
-                child: FBottomNavigationBar(
-                  index: _currentIndex,
-                  onChange: _selectTab,
-                  style: .delta(
-                    decoration: .value(const BoxDecoration(color: Colors.transparent)),
-                  ),
-                  children: [
-                    FBottomNavigationBarItem(
-                      icon: const Icon(FLucideIcons.calculator, size: 20),
-                      label: Text(tr.navPos),
+                child: NavigationBar(
+                  height: 64,
+                  elevation: 0,
+                  backgroundColor: Colors.transparent,
+                  surfaceTintColor: Colors.transparent,
+                  indicatorColor: isLight
+                      ? AppColors.primaryLight
+                      : AppColors.primaryDark.withAlpha(42),
+                  selectedIndex: _currentIndex,
+                  onDestinationSelected: _selectTab,
+                  labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+                  destinations: [
+                    NavigationDestination(
+                      icon: const Icon(Icons.point_of_sale_outlined, size: 21),
+                      selectedIcon: Icon(Icons.point_of_sale_rounded, size: 21, color: accentColor),
+                      label: tr.navPos,
                     ),
-                    FBottomNavigationBarItem(
-                      icon: StreamBuilder<List<Product>>(
-                        stream: _productsBadgeStream,
+                    NavigationDestination(
+                      icon: StreamBuilder<bool>(
+                        stream: _hasLowStockStream,
+                        initialData: false,
                         builder: (_, snap) {
-                          final hasLowStock = (snap.data ?? const <Product>[])
-                              .any((p) => p.currentStock <= 5);
                           return _NavBadgeIcon(
-                            icon: FLucideIcons.package,
-                            showDot: hasLowStock,
+                            icon: Icons.inventory_2_outlined,
+                            showDot: snap.data ?? false,
                             dotColor: AppColors.warning,
                           );
                         },
                       ),
-                      label: Text(tr.navInventory),
-                    ),
-                    FBottomNavigationBarItem(
-                      icon: StreamBuilder<List<Debt>>(
-                        stream: _debtsBadgeStream,
+                      selectedIcon: StreamBuilder<bool>(
+                        stream: _hasLowStockStream,
+                        initialData: false,
                         builder: (_, snap) {
-                          final now = DateTime.now();
-                          final hasOverdueDebt = (snap.data ?? const <Debt>[]).any(
-                            (d) => d.dueDate != null && d.dueDate!.isBefore(now),
-                          );
                           return _NavBadgeIcon(
-                            icon: FLucideIcons.bookOpen,
-                            showDot: hasOverdueDebt,
+                            icon: Icons.inventory_2_rounded,
+                            color: accentColor,
+                            showDot: snap.data ?? false,
+                            dotColor: AppColors.warning,
+                          );
+                        },
+                      ),
+                      label: tr.navInventory,
+                    ),
+                    NavigationDestination(
+                      icon: StreamBuilder<bool>(
+                        stream: _hasOverdueDebtStream,
+                        initialData: false,
+                        builder: (_, snap) {
+                          return _NavBadgeIcon(
+                            icon: Icons.menu_book_outlined,
+                            showDot: snap.data ?? false,
                             dotColor: AppColors.alert,
                           );
                         },
                       ),
-                      label: Text(tr.navDebts),
+                      selectedIcon: StreamBuilder<bool>(
+                        stream: _hasOverdueDebtStream,
+                        initialData: false,
+                        builder: (_, snap) {
+                          return _NavBadgeIcon(
+                            icon: Icons.menu_book_rounded,
+                            color: accentColor,
+                            showDot: snap.data ?? false,
+                            dotColor: AppColors.alert,
+                          );
+                        },
+                      ),
+                      label: tr.navDebts,
                     ),
-                    FBottomNavigationBarItem(
-                      icon: const Icon(FLucideIcons.wallet, size: 20),
-                      label: Text(tr.navGcash),
+                    NavigationDestination(
+                      icon: const Icon(Icons.account_balance_wallet_outlined, size: 21),
+                      selectedIcon: Icon(
+                        Icons.account_balance_wallet_rounded,
+                        size: 21,
+                        color: accentColor,
+                      ),
+                      label: tr.navGcash,
                     ),
-                    FBottomNavigationBarItem(
+                    NavigationDestination(
                       icon: Consumer(
                         builder: (_, badgeRef, _) {
                           final hasPendingSync = badgeRef.watch(
                             syncProvider.select((s) => s.pendingCount > 0),
                           );
                           return _NavBadgeIcon(
-                            icon: FLucideIcons.settings,
+                            icon: Icons.settings_outlined,
                             showDot: hasPendingSync,
                             dotColor: AppColors.warning,
                           );
                         },
                       ),
-                      label: Text(tr.navSettings),
+                      selectedIcon: Consumer(
+                        builder: (_, badgeRef, _) {
+                          final hasPendingSync = badgeRef.watch(
+                            syncProvider.select((s) => s.pendingCount > 0),
+                          );
+                          return _NavBadgeIcon(
+                            icon: Icons.settings_rounded,
+                            color: accentColor,
+                            showDot: hasPendingSync,
+                            dotColor: AppColors.warning,
+                          );
+                        },
+                      ),
+                      label: tr.navSettings,
                     ),
                   ],
                 ),
@@ -618,22 +656,24 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
 
 class _NavBadgeIcon extends StatelessWidget {
   final IconData icon;
+  final Color? color;
   final bool showDot;
   final Color dotColor;
 
   const _NavBadgeIcon({
     required this.icon,
+    this.color,
     required this.showDot,
     required this.dotColor,
   });
 
   @override
   Widget build(BuildContext context) {
-    if (!showDot) return Icon(icon, size: 21);
+    if (!showDot) return Icon(icon, size: 21, color: color);
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        Icon(icon, size: 21),
+        Icon(icon, size: 21, color: color),
         Positioned(
           top: -2,
           right: -4,

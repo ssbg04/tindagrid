@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:forui/forui.dart';
 
 import '../../core/auth/security_provider.dart';
 import '../../core/constants/app_colors.dart';
@@ -128,7 +127,7 @@ class _PinLockScreenState extends ConsumerState<PinLockScreen> {
                   if (isDialog)
                     IconButton(
                       visualDensity: VisualDensity.compact,
-                      icon: const Icon(FLucideIcons.x, size: 18),
+                      icon: const Icon(Icons.close_rounded, size: 18),
                       onPressed: () => Navigator.pop(ctx),
                     ),
                 ],
@@ -385,7 +384,7 @@ class _PinLockScreenState extends ConsumerState<PinLockScreen> {
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: borderColor),
                       ),
-                      child: Icon(FLucideIcons.lock, color: accentColor, size: 26),
+                      child: Icon(Icons.lock_outline_rounded, color: accentColor, size: 26),
                     ),
                     const SizedBox(height: 14),
                     Text(

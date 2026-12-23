@@ -122,6 +122,29 @@ class AppDatabase extends _$AppDatabase {
         .watch();
   }
 
+  /// Lightweight boolean stream for bottom-nav low-stock dot (LIMIT 1 instead of loading all products).
+  Stream<bool> watchHasLowStock({double threshold = 5.0}) {
+    return (select(products)
+          ..where((p) =>
+              p.isDeleted.equals(false) &
+              p.currentStock.isSmallerOrEqualValue(threshold))
+          ..limit(1))
+        .watch()
+        .map((rows) => rows.isNotEmpty);
+  }
+
+  /// Lightweight boolean stream for bottom-nav overdue-debt dot (LIMIT 1 instead of loading all debts).
+  Stream<bool> watchHasOverdueDebt() {
+    return (select(debts)
+          ..where((d) =>
+              d.status.isNotIn(['PAID']) &
+              d.dueDate.isNotNull() &
+              d.dueDate.isSmallerThanValue(DateTime.now()))
+          ..limit(1))
+        .watch()
+        .map((rows) => rows.isNotEmpty);
+  }
+
   /// Search product by barcode (exact match for handheld scanner)
   Future<Product?> getProductByBarcode(String barcode) {
     return (select(products)
@@ -452,7 +475,10 @@ class AppDatabase extends _$AppDatabase {
 
   /// Watch all customer debts (active + paid history)
   Stream<List<Debt>> watchAllDebts() {
-    return (select(debts)..orderBy([(d) => OrderingTerm.desc(d.borrowedDate)])).watch();
+    return (select(debts)
+          ..orderBy([(d) => OrderingTerm.desc(d.borrowedDate)])
+          ..limit(200))
+        .watch();
   }
 
   /// Create a new Pautang entry with items
@@ -605,7 +631,10 @@ class AppDatabase extends _$AppDatabase {
 
   /// Watch all bodega/supplier payables (both active and paid history)
   Stream<List<Payable>> watchAllPayables() {
-    return (select(payables)..orderBy([(p) => OrderingTerm.asc(p.dueDate)])).watch();
+    return (select(payables)
+          ..orderBy([(p) => OrderingTerm.asc(p.dueDate)])
+          ..limit(200))
+        .watch();
   }
 
   /// Watch pending bodega/supplier payables
@@ -843,7 +872,10 @@ class AppDatabase extends _$AppDatabase {
 
   /// Watch GCash transaction history
   Stream<List<GcashTransaction>> watchGcashTransactions() {
-    return (select(gcashLedger)..orderBy([(g) => OrderingTerm.desc(g.timestamp)])).watch();
+    return (select(gcashLedger)
+          ..orderBy([(g) => OrderingTerm.desc(g.timestamp)])
+          ..limit(200))
+        .watch();
   }
 
   /// Void/delete an E-Wallet ledger entry (auto-recalculates float & cash drawer)

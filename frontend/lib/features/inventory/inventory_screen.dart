@@ -3,7 +3,6 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:forui/forui.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/catalog/catalog_client.dart';
 import '../../core/constants/app_colors.dart';
@@ -190,7 +189,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                   if (isDialog)
                     IconButton(
                       visualDensity: VisualDensity.compact,
-                      icon: const Icon(FLucideIcons.x, size: 18),
+                      icon: const Icon(Icons.close_rounded, size: 18),
                       onPressed: () => Navigator.of(ctx).pop(),
                     ),
                 ],
@@ -380,7 +379,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(FLucideIcons.pencil, size: 18),
+                  icon: const Icon(Icons.edit_outlined, size: 18),
                   tooltip: 'Edit',
                   onPressed: () {
                     Navigator.of(ctx).pop();
@@ -389,7 +388,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                 ),
                 IconButton(
                   icon: Icon(
-                    FLucideIcons.trash2,
+                    Icons.delete_outline_rounded,
                     size: 18,
                     color: Theme.of(ctx).brightness == Brightness.light
                         ? AppColors.alert
@@ -437,7 +436,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                 ),
                 if (isDialog)
                   IconButton(
-                    icon: const Icon(FLucideIcons.x, size: 18),
+                    icon: const Icon(Icons.close_rounded, size: 18),
                     onPressed: () => Navigator.of(ctx).pop(),
                   ),
               ],
@@ -563,12 +562,12 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
         actions: [
           IconButton(
             tooltip: tr.isTaglish ? 'I-scan ang Barcode' : 'Scan Barcode',
-            icon: Icon(FLucideIcons.scanBarcode, color: accentColor, size: 20),
+            icon: Icon(Icons.qr_code_scanner_rounded, color: accentColor, size: 20),
             onPressed: () => _scanAndAddOrRestock(tr),
           ),
           IconButton(
             tooltip: tr.addProduct,
-            icon: Icon(FLucideIcons.circlePlus, color: accentColor, size: 21),
+            icon: Icon(Icons.add_circle_outline_rounded, color: accentColor, size: 21),
             onPressed: () => _showProductFormDialog(tr: tr),
           ),
           const SizedBox(width: 8),
@@ -662,16 +661,16 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
           final searchField = TextField(
             controller: _searchController,
             decoration: InputDecoration(
-              prefixIcon: Icon(FLucideIcons.search, color: accentColor, size: 19),
+              prefixIcon: Icon(Icons.search_rounded, color: accentColor, size: 19),
               hintText: tr.searchPlaceholder,
               suffixIcon: _searchQuery.isNotEmpty
                   ? IconButton(
-                      icon: const Icon(FLucideIcons.x, size: 17),
+                      icon: const Icon(Icons.close_rounded, size: 17),
                       onPressed: () => _searchController.clear(),
                     )
                   : IconButton(
                       icon: Icon(
-                        FLucideIcons.scanBarcode,
+                        Icons.qr_code_scanner_rounded,
                         color: accentColor,
                         size: 19,
                       ),
@@ -748,7 +747,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                           context,
                           title: tr.totalProducts,
                           value: '${allProducts.length}',
-                          icon: FLucideIcons.package,
+                          icon: Icons.inventory_2_outlined,
                           color: accentColor,
                           onTap: () => setState(() {
                             _activeFilter = 'ALL';
@@ -762,7 +761,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                           context,
                           title: tr.lowStockWarning,
                           value: '$lowStockCount',
-                          icon: FLucideIcons.triangleAlert,
+                          icon: Icons.warning_amber_rounded,
                           color: isLight ? AppColors.alert : AppColors.alertDark,
                           onTap: () => setState(() {
                             _activeFilter = _activeFilter == 'LOW_STOCK' ? 'ALL' : 'LOW_STOCK';
@@ -776,7 +775,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                           context,
                           title: tr.isTaglish ? 'Halaga ng Stock' : 'Stock Value',
                           value: '₱${totalStockValue.toStringAsFixed(0)}',
-                          icon: FLucideIcons.wallet,
+                          icon: Icons.account_balance_wallet_outlined,
                           color: isLight ? AppColors.success : AppColors.successDark,
                         ),
                       ),
@@ -871,7 +870,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                           child: Column(
                             children: [
                               Icon(
-                                FLucideIcons.package,
+                                Icons.inventory_2_outlined,
                                 size: 40,
                                 color: Colors.grey.shade400,
                               ),
@@ -895,12 +894,12 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                 children: [
                                   ElevatedButton.icon(
                                     onPressed: () => _scanAndAddOrRestock(tr),
-                                    icon: const Icon(FLucideIcons.scanBarcode, size: 17),
+                                    icon: const Icon(Icons.qr_code_scanner_rounded, size: 17),
                                     label: Text(tr.isTaglish ? 'I-scan' : 'Scan Barcode'),
                                   ),
                                   OutlinedButton.icon(
                                     onPressed: () => _showProductFormDialog(tr: tr),
-                                    icon: const Icon(FLucideIcons.plus, size: 17),
+                                    icon: const Icon(Icons.add_rounded, size: 17),
                                     label: Text(tr.addProduct),
                                   ),
                                 ],
@@ -963,7 +962,9 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                                   ? AppColors.primaryLight
                                                   : AppColors.surfaceMutedDark),
                                           child: Icon(
-                                            p.isTingi ? FLucideIcons.package : FLucideIcons.shoppingBag,
+                                            p.isTingi
+                                                ? Icons.inventory_2_outlined
+                                                : Icons.shopping_bag_outlined,
                                             color: isLow
                                                 ? (isLight ? AppColors.alert : AppColors.alertDark)
                                                 : accentColor,

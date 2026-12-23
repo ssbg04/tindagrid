@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:forui/forui.dart';
 import '../../core/catalog/catalog_client.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/database/app_database.dart';
@@ -798,7 +797,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
               : Padding(
                   padding: const EdgeInsets.only(left: 6),
                   child: Icon(
-                    FLucideIcons.store,
+                    Icons.storefront_rounded,
                     color: isLight ? AppColors.primary : AppColors.primaryDark,
                     size: 21,
                   ),
@@ -844,7 +843,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(FLucideIcons.sparkles, color: Colors.purple, size: 14),
+                    const Icon(Icons.auto_awesome_rounded, color: Colors.purple, size: 14),
                     if (screenWidth >= 440) ...[
                       const SizedBox(width: 4),
                       Text(
@@ -977,7 +976,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                       ? (tr.isTaglish ? 'Ipakita ang tubo' : 'Show profit')
                       : (tr.isTaglish ? 'Itago ang tubo' : 'Hide profit'),
                   icon: Icon(
-                    _hideProfit ? FLucideIcons.eyeOff : FLucideIcons.eye,
+                    _hideProfit ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                     size: 17,
                     color: isLight ? Colors.grey.shade600 : AppColors.textSecondaryDark,
                   ),
@@ -1270,7 +1269,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(
-                          FLucideIcons.layoutGrid,
+                          Icons.grid_view_rounded,
                           size: 14,
                           color: _catalogTabIndex == 0 ? activeAccent : subTextColor,
                         ),
@@ -1309,7 +1308,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(
-                          FLucideIcons.package,
+                          Icons.inventory_2_outlined,
                           size: 14,
                           color: _catalogTabIndex == 1 ? activeAccent : subTextColor,
                         ),
@@ -1348,7 +1347,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(
-                          FLucideIcons.flame,
+                          Icons.local_fire_department_outlined,
                           size: 14,
                           color: _catalogTabIndex == 2 ? activeAccent : subTextColor,
                         ),
@@ -1997,27 +1996,27 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
         hintText: tr.isTaglish
             ? 'Maghanap, i-scan, o mag-type ng 2-digit PLU (hal. 01)...'
             : 'Search items, scan barcode, or type 2-digit PLU (e.g. 01)...',
-        prefixIcon: const Icon(FLucideIcons.search, size: 19),
+        prefixIcon: const Icon(Icons.search_rounded, size: 19),
         suffixIcon: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (hasText)
               IconButton(
-                icon: const Icon(FLucideIcons.x, size: 17),
+                icon: const Icon(Icons.close_rounded, size: 17),
                 onPressed: () => _searchController.clear(),
               ),
             IconButton(
-              icon: Icon(FLucideIcons.shoppingCart, color: iconAccent, size: 19),
+              icon: Icon(Icons.add_shopping_cart_rounded, color: iconAccent, size: 19),
               tooltip: tr.isTaglish ? 'Custom na Presyo (+ ₱)' : 'Quick Misc Price (+ ₱)',
               onPressed: () => _showQuickMiscItemDialog(tr),
             ),
             IconButton(
-              icon: Icon(FLucideIcons.scanBarcode, color: iconAccent, size: 20),
+              icon: Icon(Icons.qr_code_scanner_rounded, color: iconAccent, size: 20),
               tooltip: 'Camera / Webcam Scanner',
               onPressed: () => _openScanner(tr),
             ),
             IconButton(
-              icon: Icon(FLucideIcons.smartphone, color: iconAccent, size: 19),
+              icon: Icon(Icons.smartphone_rounded, color: iconAccent, size: 19),
               tooltip: tr.isTaglish ? 'I-pair ang Smartphone' : 'Pair Smartphone Scanner',
               onPressed: () => _openCompanionScanner(tr),
             ),
@@ -2149,7 +2148,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                 return ListTile(
                   dense: true,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
-                  leading: Icon(FLucideIcons.package, color: accentColor, size: 19),
+                  leading: Icon(Icons.inventory_2_outlined, color: accentColor, size: 19),
                   title: Text(
                     p.name,
                     style: AppTheme.body(fontWeight: FontWeight.w600, fontSize: 13),
@@ -2171,7 +2170,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                       const SizedBox(width: 8),
                       IconButton(
                         icon: Icon(
-                          FLucideIcons.circlePlus,
+                          Icons.add_circle_outline_rounded,
                           color: accentColor,
                           size: 19,
                         ),

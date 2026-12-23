@@ -422,11 +422,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "6.0.0"
-  flutter_localizations:
-    dependency: transitive
-    description: flutter
-    source: sdk
-    version: "0.0.0"
   flutter_plugin_android_lifecycle:
     dependency: transitive
     description:
@@ -501,22 +496,6 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
-  forui:
-    dependency: "direct main"
-    description:
-      name: forui
-      sha256: bf2a76293044ec8fbe8869032a67e79b6dfb12a471c9c3ecacb45626e69744d2
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.25.0"
-  forui_assets:
-    dependency: transitive
-    description:
-      name: forui_assets
-      sha256: "43b219f28399786b8ac51c01048f583b3155c0e39ac163845b1e73c959240139"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.25.0"
   geolocator:
     dependency: "direct main"
     description:
@@ -837,14 +816,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.1"
-  llama_flutter_android:
-    dependency: "direct main"
-    description:
-      name: llama_flutter_android
-      sha256: "7f31b242a8a19ad2ee3a7cbf1ed4ac3bb17c19d4e360d19ae1ea24bdd86f5b05"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.2.6"
   local_auth:
     dependency: "direct main"
     description:
@@ -1258,14 +1229,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.4.1"
-  sugar:
-    dependency: transitive
-    description:
-      name: sugar
-      sha256: a0a97f1d3552a3ef4cbec7c6e62c7b52c151cd5c11e984e8311700a918f73dc5
-      url: "https://pub.dev"
-    source: hosted
-    version: "4.0.0"
   synchronized:
     dependency: transitive
     description:

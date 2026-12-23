@@ -56,8 +56,6 @@ dependencies:
   url_launcher: ^6.3.3
   image_picker: ^1.1.2
   google_sign_in: ^6.3.0
-  llama_flutter_android: ^0.2.6
-  forui: ^0.25.0
   geolocator: ^14.0.1
 
 

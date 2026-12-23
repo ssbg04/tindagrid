@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:drift/drift.dart' as drift;
-import 'package:forui/forui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
 
@@ -130,17 +129,17 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
         actions: [
           IconButton(
             tooltip: tr.isTaglish ? 'Kopyahin EOD Report' : 'Copy End-of-Day Report',
-            icon: const Icon(FLucideIcons.receiptText, size: 20),
+            icon: const Icon(Icons.receipt_long_outlined, size: 20),
             onPressed: () => _copyEndOfDayReport(context, db, tr),
           ),
           IconButton(
             tooltip: tr.isTaglish ? 'I-adjust ang Float' : 'Rebalance Float',
-            icon: const Icon(FLucideIcons.slidersHorizontal, size: 20),
+            icon: const Icon(Icons.tune_rounded, size: 20),
             onPressed: () => _showAdjustFloatDialog(context, db, tr),
           ),
           IconButton(
             tooltip: tr.isTaglish ? 'I-print ang Rate Card (PDF)' : 'Print Rate Card (PDF)',
-            icon: const Icon(FLucideIcons.printer, size: 20),
+            icon: const Icon(Icons.print_outlined, size: 20),
             onPressed: () => _showPrintRateCardDialog(context, db, tr),
           ),
         ],
@@ -200,24 +199,30 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                         Row(
                           children: [
                             Expanded(
-                              child: FButton(
-                                size: .sm,
-                                style: .delta(
-                                  contentStyle: .delta(
-                                    padding: .value(
-                                      const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-                                    ),
+                              child: ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor:
+                                      isLight ? AppColors.primary : AppColors.primaryDark,
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  minimumSize: const Size(0, 40),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 10,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
                                   ),
                                 ),
-                                prefix: const Icon(Icons.arrow_upward_rounded, size: 14),
-                                onPress: () => _showTransactionModal(
+                                icon: const Icon(Icons.arrow_upward_rounded, size: 14),
+                                onPressed: () => _showTransactionModal(
                                   context,
                                   db,
                                   tr,
                                   isCashIn: true,
                                   currentBalance: balance,
                                 ),
-                                child: const Text(
+                                label: const Text(
                                   'Cash-In',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -226,25 +231,26 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                             ),
                             const SizedBox(width: 6),
                             Expanded(
-                              child: FButton(
-                                variant: .secondary,
-                                size: .sm,
-                                style: .delta(
-                                  contentStyle: .delta(
-                                    padding: .value(
-                                      const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-                                    ),
+                              child: FilledButton.tonalIcon(
+                                style: FilledButton.styleFrom(
+                                  minimumSize: const Size(0, 40),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 10,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
                                   ),
                                 ),
-                                prefix: const Icon(Icons.arrow_downward_rounded, size: 14),
-                                onPress: () => _showTransactionModal(
+                                icon: const Icon(Icons.arrow_downward_rounded, size: 14),
+                                onPressed: () => _showTransactionModal(
                                   context,
                                   db,
                                   tr,
                                   isCashIn: false,
                                   currentBalance: balance,
                                 ),
-                                child: const Text(
+                                label: const Text(
                                   'Cash-Out',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -253,24 +259,26 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                             ),
                             const SizedBox(width: 6),
                             Expanded(
-                              child: FButton(
-                                variant: .outline,
-                                size: .sm,
-                                style: .delta(
-                                  contentStyle: .delta(
-                                    padding: .value(
-                                      const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-                                    ),
+                              child: OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(0, 40),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 10,
+                                  ),
+                                  side: BorderSide(color: borderColor),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
                                   ),
                                 ),
-                                prefix: const Icon(Icons.sim_card_outlined, size: 14),
-                                onPress: () => _showEloadModal(
+                                icon: const Icon(Icons.sim_card_outlined, size: 14),
+                                onPressed: () => _showEloadModal(
                                   context,
                                   db,
                                   tr,
                                   currentBalance: balance,
                                 ),
-                                child: const Text(
+                                label: const Text(
                                   'E-Load',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -382,31 +390,29 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  FCard(
-                    clipBehavior: Clip.antiAlias,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '${tr.isTaglish ? 'Ngayon' : 'Today'}: In ₱${todayCashIn.toStringAsFixed(0)} • Out ₱${todayCashOut.toStringAsFixed(0)}',
-                              style: AppTheme.body(fontSize: 11.5, fontWeight: FontWeight.w600)
-                                  .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                  Container(
+                    decoration: SoftDecorations.card(context, radius: 14),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${tr.isTaglish ? 'Ngayon' : 'Today'}: In ₱${todayCashIn.toStringAsFixed(0)} • Out ₱${todayCashOut.toStringAsFixed(0)}',
+                            style: AppTheme.body(fontSize: 11.5, fontWeight: FontWeight.w600)
+                                .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          const SizedBox(width: 8),
-                          Text(
-                            '+₱${todayFees.toStringAsFixed(2)} ${tr.isTaglish ? 'Tubo' : 'Fees'}',
-                            style: AppTheme.heading(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.success,
-                            ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
-                          ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '+₱${todayFees.toStringAsFixed(2)} ${tr.isTaglish ? 'Tubo' : 'Fees'}',
+                          style: AppTheme.heading(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.success,
+                          ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -487,62 +493,85 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                         ],
                       ),
                     )
-                  : SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                      child: Column(
-                        children: [
-                          TindaGroupedList(
+                  : CustomScrollView(
+                      slivers: [
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                          sliver: SliverList.builder(
                             itemCount: pagedTransactions.length,
                             itemBuilder: (context, index) {
-                                  final tx = pagedTransactions[index];
-                                  final isCashOut = tx.transactionType == 'CASH_OUT';
-                                  final isEload = tx.transactionType == 'ELOAD';
-                                  final isStorePayment = tx.transactionType == 'STORE_PAYMENT';
-                                  final isFloatAdj = tx.transactionType == 'FLOAT_ADJUSTMENT';
-                                  final isCashAdj = tx.transactionType == 'CASH_ADJUSTMENT';
-                                  final provider = _extractProvider(tx.notes);
-                                  final providerCol = _providerColor(provider);
+                              final tx = pagedTransactions[index];
+                              final isFirst = index == 0;
+                              final isLast = index == pagedTransactions.length - 1;
+                              final isCashOut = tx.transactionType == 'CASH_OUT';
+                              final isEload = tx.transactionType == 'ELOAD';
+                              final isStorePayment = tx.transactionType == 'STORE_PAYMENT';
+                              final isFloatAdj = tx.transactionType == 'FLOAT_ADJUSTMENT';
+                              final isCashAdj = tx.transactionType == 'CASH_ADJUSTMENT';
+                              final provider = _extractProvider(tx.notes);
+                              final providerCol = _providerColor(provider);
 
-                                  Color typeColor =
-                                      isLight ? Colors.blue.shade600 : AppColors.gcashDark;
-                                  String typeLabel = 'Cash-In';
-                                  IconData typeIcon = FLucideIcons.arrowUp;
+                              Color typeColor =
+                                  isLight ? Colors.blue.shade600 : AppColors.gcashDark;
+                              String typeLabel = 'Cash-In';
+                              IconData typeIcon = Icons.arrow_upward_rounded;
 
-                                  if (isCashOut) {
-                                    typeColor = isLight ? AppColors.primary : AppColors.primaryDark;
-                                    typeLabel = 'Cash-Out';
-                                    typeIcon = FLucideIcons.arrowDown;
-                                  } else if (isEload) {
-                                    typeColor = isLight ? AppColors.success : AppColors.successDark;
-                                    typeLabel = 'E-Load';
-                                    typeIcon = Icons.sim_card_outlined;
-                                  } else if (isStorePayment) {
-                                    typeColor = isLight
-                                        ? Colors.purple.shade600
-                                        : Colors.purple.shade300;
-                                    typeLabel = 'Store Sale';
-                                    typeIcon = FLucideIcons.shoppingBag;
-                                  } else if (isFloatAdj) {
-                                    typeColor = isLight
-                                        ? Colors.teal.shade600
-                                        : AppColors.successDark;
-                                    typeLabel = tx.amount >= 0 ? 'E-Wallet Top-up' : 'E-Wallet Withdraw';
-                                    typeIcon = FLucideIcons.wallet;
-                                  } else if (isCashAdj) {
-                                    typeColor = isLight
-                                        ? Colors.amber.shade800
-                                        : const Color(0xFFFBBF24);
-                                    typeLabel = tx.amount >= 0 ? 'Cash Top-up' : 'Cash Withdraw';
-                                    typeIcon = FLucideIcons.banknote;
-                                  }
+                              if (isCashOut) {
+                                typeColor = isLight ? AppColors.primary : AppColors.primaryDark;
+                                typeLabel = 'Cash-Out';
+                                typeIcon = Icons.arrow_downward_rounded;
+                              } else if (isEload) {
+                                typeColor = isLight ? AppColors.success : AppColors.successDark;
+                                typeLabel = 'E-Load';
+                                typeIcon = Icons.sim_card_outlined;
+                              } else if (isStorePayment) {
+                                typeColor = isLight
+                                    ? Colors.purple.shade600
+                                    : Colors.purple.shade300;
+                                typeLabel = 'Store Sale';
+                                typeIcon = Icons.shopping_bag_outlined;
+                              } else if (isFloatAdj) {
+                                typeColor = isLight
+                                    ? Colors.teal.shade600
+                                    : AppColors.successDark;
+                                typeLabel = tx.amount >= 0 ? 'E-Wallet Top-up' : 'E-Wallet Withdraw';
+                                typeIcon = Icons.account_balance_wallet_outlined;
+                              } else if (isCashAdj) {
+                                typeColor = isLight
+                                    ? Colors.amber.shade800
+                                    : const Color(0xFFFBBF24);
+                                typeLabel = tx.amount >= 0 ? 'Cash Top-up' : 'Cash Withdraw';
+                                typeIcon = Icons.payments_outlined;
+                              }
 
-                                  final ts = tx.timestamp;
-                                  final timeLabel =
-                                      '${ts.month}/${ts.day} ${ts.hour.toString().padLeft(2, '0')}:${ts.minute.toString().padLeft(2, '0')}';
+                              final ts = tx.timestamp;
+                              final timeLabel =
+                                  '${ts.month}/${ts.day} ${ts.hour.toString().padLeft(2, '0')}:${ts.minute.toString().padLeft(2, '0')}';
+                              final rowBg =
+                                  isLight ? AppColors.surfaceLight : AppColors.surfaceDark;
+                              final rowRadius = BorderRadius.vertical(
+                                top: isFirst ? const Radius.circular(14) : Radius.zero,
+                                bottom: isLast ? const Radius.circular(14) : Radius.zero,
+                              );
 
-                                  return Material(
+                              return RepaintBoundary(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: rowBg,
+                                    borderRadius: rowRadius,
+                                    border: Border(
+                                      top: isFirst
+                                          ? BorderSide(color: borderColor, width: 1.0)
+                                          : BorderSide.none,
+                                      left: BorderSide(color: borderColor, width: 1.0),
+                                      right: BorderSide(color: borderColor, width: 1.0),
+                                      bottom: BorderSide(color: borderColor, width: 1.0),
+                                    ),
+                                  ),
+                                  child: Material(
                                     color: Colors.transparent,
                                     child: InkWell(
+                                      borderRadius: rowRadius,
                                       onTap: () => _showLedgerDetailsModal(
                                         context,
                                         db,
@@ -552,144 +581,168 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                         provider: provider,
                                       ),
                                       child: Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                                        child: Row(
-                                      children: [
-                                        CircleAvatar(
-                                          backgroundColor: typeColor.withAlpha(25),
-                                          radius: 20,
-                                          child: Icon(typeIcon, color: typeColor, size: 20),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 12,
                                         ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              Row(
+                                        child: Row(
+                                          children: [
+                                            CircleAvatar(
+                                              backgroundColor: typeColor.withAlpha(25),
+                                              radius: 20,
+                                              child: Icon(typeIcon, color: typeColor, size: 20),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
                                                 children: [
-                                                  Container(
-                                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                    decoration: BoxDecoration(
-                                                      color: typeColor.withAlpha(25),
-                                                      borderRadius: BorderRadius.circular(4),
-                                                    ),
-                                                    child: Text(
-                                                      typeLabel,
-                                                      style: AppTheme.body(
-                                                        fontSize: 10,
-                                                        fontWeight: FontWeight.w700,
-                                                        color: typeColor,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  if (!isFloatAdj && !isCashAdj) ...[
-                                                    const SizedBox(width: 5),
-                                                    Container(
-                                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                      decoration: BoxDecoration(
-                                                        color: providerCol.withAlpha(22),
-                                                        borderRadius: BorderRadius.circular(4),
-                                                      ),
-                                                      child: Text(
-                                                        provider,
-                                                        style: AppTheme.body(
-                                                          fontSize: 10,
-                                                          fontWeight: FontWeight.w700,
-                                                          color: providerCol,
+                                                  Row(
+                                                    children: [
+                                                      Container(
+                                                        padding: const EdgeInsets.symmetric(
+                                                          horizontal: 6,
+                                                          vertical: 2,
+                                                        ),
+                                                        decoration: BoxDecoration(
+                                                          color: typeColor.withAlpha(25),
+                                                          borderRadius: BorderRadius.circular(4),
+                                                        ),
+                                                        child: Text(
+                                                          typeLabel,
+                                                          style: AppTheme.body(
+                                                            fontSize: 10,
+                                                            fontWeight: FontWeight.w700,
+                                                            color: typeColor,
+                                                          ),
                                                         ),
                                                       ),
-                                                    ),
-                                                  ],
-                                                  const SizedBox(width: 6),
-                                                  Text(
-                                                    timeLabel,
-                                                    style: AppTheme.body(
-                                                      fontSize: 10,
-                                                      color: Colors.grey.shade600,
-                                                    ),
+                                                      if (!isFloatAdj && !isCashAdj) ...[
+                                                        const SizedBox(width: 5),
+                                                        Container(
+                                                          padding: const EdgeInsets.symmetric(
+                                                            horizontal: 6,
+                                                            vertical: 2,
+                                                          ),
+                                                          decoration: BoxDecoration(
+                                                            color: providerCol.withAlpha(22),
+                                                            borderRadius: BorderRadius.circular(4),
+                                                          ),
+                                                          child: Text(
+                                                            provider,
+                                                            style: AppTheme.body(
+                                                              fontSize: 10,
+                                                              fontWeight: FontWeight.w700,
+                                                              color: providerCol,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                      const SizedBox(width: 6),
+                                                      Text(
+                                                        timeLabel,
+                                                        style: AppTheme.body(
+                                                          fontSize: 10,
+                                                          color: Colors.grey.shade600,
+                                                        ),
+                                                      ),
+                                                      const Spacer(),
+                                                      Text(
+                                                        '₱ ${tx.amount.toStringAsFixed(2)}',
+                                                        style: AppTheme.heading(
+                                                          fontSize: 16,
+                                                          fontWeight: FontWeight.w800,
+                                                        ),
+                                                      ),
+                                                    ],
                                                   ),
-                                                  const Spacer(),
-                                                  Text(
-                                                    '₱ ${tx.amount.toStringAsFixed(2)}',
-                                                    style: AppTheme.heading(
-                                                      fontSize: 16,
-                                                      fontWeight: FontWeight.w800,
-                                                    ),
+                                                  const SizedBox(height: 4),
+                                                  Row(
+                                                    children: [
+                                                      if (tx.customerName != null &&
+                                                          tx.customerName!.isNotEmpty)
+                                                        Text(
+                                                          '${tx.customerName!} • ',
+                                                          style: AppTheme.body(
+                                                            fontSize: 11,
+                                                            fontWeight: FontWeight.w600,
+                                                          ),
+                                                        ),
+                                                      if (tx.customerPhone != null &&
+                                                          tx.customerPhone!.isNotEmpty)
+                                                        Text(
+                                                          tx.customerPhone!,
+                                                          style: AppTheme.body(
+                                                            fontSize: 11,
+                                                            color: Colors.grey.shade600,
+                                                          ),
+                                                        ),
+                                                      const Spacer(),
+                                                      if (tx.feeCharged > 0)
+                                                        Text(
+                                                          '+₱${tx.feeCharged.toStringAsFixed(2)} Fee',
+                                                          style: AppTheme.heading(
+                                                            fontSize: 12,
+                                                            fontWeight: FontWeight.w700,
+                                                            color: isLight
+                                                                ? AppColors.primary
+                                                                : AppColors.primaryDark,
+                                                          ),
+                                                        ),
+                                                    ],
                                                   ),
-                                                ],
-                                              ),
-                                              const SizedBox(height: 4),
-                                              Row(
-                                                children: [
-                                                  if (tx.customerName != null && tx.customerName!.isNotEmpty)
+                                                  if (tx.referenceNumber != null &&
+                                                      tx.referenceNumber!.isNotEmpty) ...[
+                                                    const SizedBox(height: 2),
                                                     Text(
-                                                      '${tx.customerName!} • ',
-                                                      style: AppTheme.body(
-                                                        fontSize: 11,
+                                                      'Ref: ${tx.referenceNumber!}',
+                                                      style: AppTheme.mono(
+                                                        fontSize: 10,
+                                                        color: isLight
+                                                            ? Colors.blue.shade900
+                                                            : Colors.blue.shade300,
                                                         fontWeight: FontWeight.w600,
                                                       ),
                                                     ),
-                                                  if (tx.customerPhone != null && tx.customerPhone!.isNotEmpty)
-                                                    Text(
-                                                      tx.customerPhone!,
-                                                      style: AppTheme.body(
-                                                        fontSize: 11,
-                                                        color: Colors.grey.shade600,
-                                                      ),
-                                                    ),
-                                                  const Spacer(),
-                                                  if (tx.feeCharged > 0)
-                                                    Text(
-                                                      '+₱${tx.feeCharged.toStringAsFixed(2)} Fee',
-                                                      style: AppTheme.heading(
-                                                        fontSize: 12,
-                                                        fontWeight: FontWeight.w700,
-                                                        color: isLight ? AppColors.primary : AppColors.primaryDark,
-                                                      ),
-                                                    ),
+                                                  ],
                                                 ],
                                               ),
-                                              if (tx.referenceNumber != null &&
-                                                  tx.referenceNumber!.isNotEmpty) ...[
-                                                const SizedBox(height: 2),
-                                                Text(
-                                                  'Ref: ${tx.referenceNumber!}',
-                                                  style: AppTheme.mono(
-                                                    fontSize: 10,
-                                                    color: isLight
-                                                        ? Colors.blue.shade900
-                                                        : Colors.blue.shade300,
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                                ),
-                                              ],
-                                            ],
-                                          ),
+                                            ),
+                                          ],
                                         ),
-                                      ],
-                                    ),
                                       ),
                                     ),
-                                  );
-                                },
-                              ),
-                          if (totalPages > 1) ...[
-                            const SizedBox(height: 12),
-                            TindaPaginationBar(
-                              currentPage: safePage,
-                              totalPages: totalPages,
-                              totalItems: transactions.length,
-                              isTaglish: tr.isTaglish,
-                              onPrevious: safePage > 0
-                                  ? () => setState(() => _ledgerPage = safePage - 1)
-                                  : null,
-                              onNext: safePage < totalPages - 1
-                                  ? () => setState(() => _ledgerPage = safePage + 1)
-                                  : null,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              16,
+                              totalPages > 1 ? 12 : 0,
+                              16,
+                              16,
                             ),
-                          ],
-                        ],
-                      ),
+                            child: totalPages > 1
+                                ? TindaPaginationBar(
+                                    currentPage: safePage,
+                                    totalPages: totalPages,
+                                    totalItems: transactions.length,
+                                    isTaglish: tr.isTaglish,
+                                    onPrevious: safePage > 0
+                                        ? () => setState(() => _ledgerPage = safePage - 1)
+                                        : null,
+                                    onNext: safePage < totalPages - 1
+                                        ? () => setState(() => _ledgerPage = safePage + 1)
+                                        : null,
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                        ),
+                      ],
                     ),
             ),
           ],
@@ -742,7 +795,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                 ),
                 TextButton.icon(
                   onPressed: () => _showEditBracketModal(context, db, tr),
-                  icon: const Icon(FLucideIcons.plus, size: 17),
+                  icon: const Icon(Icons.add_rounded, size: 17),
                   label: Text(
                     tr.isTaglish ? 'Magdagdag ng Bracket' : 'Add Bracket',
                     style: AppTheme.heading(fontWeight: FontWeight.w700),
@@ -811,12 +864,12 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                           ),
                           const SizedBox(width: 6),
                           IconButton(
-                            icon: const Icon(FLucideIcons.pencil, size: 16),
+                            icon: const Icon(Icons.edit_outlined, size: 16),
                             onPressed: () => _showEditBracketModal(context, db, tr, bracket: b),
                           ),
                           IconButton(
                             icon: Icon(
-                              FLucideIcons.trash2,
+                              Icons.delete_outline_rounded,
                               size: 16,
                               color: isLight ? AppColors.alert : AppColors.alertDark,
                             ),
@@ -1076,7 +1129,12 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
               style: AppTheme.body(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.success),
             ),
           const SizedBox(height: 10),
-          const FDivider(style: .delta(padding: .value(EdgeInsets.zero))),
+          Divider(
+            height: 1,
+            color: Theme.of(ctx).brightness == Brightness.light
+                ? AppColors.borderLight
+                : AppColors.borderDark,
+          ),
           const SizedBox(height: 10),
           Text('Time: $dateStr', style: AppTheme.body(fontSize: 12)),
           if (tx.customerName != null && tx.customerName!.isNotEmpty)
@@ -1089,11 +1147,13 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
           Row(
             children: [
               Expanded(
-                child: FButton(
-                  variant: .outline,
-                  size: .sm,
-                  prefix: const Icon(Icons.copy_rounded, size: 15),
-                  onPress: () async {
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 40),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  icon: const Icon(Icons.copy_rounded, size: 15),
+                  onPressed: () async {
                     final footer = profile.receiptFooter.isNotEmpty ? '\n${profile.receiptFooter}' : '';
                     final refLine = (tx.referenceNumber != null && tx.referenceNumber!.isNotEmpty)
                         ? '\nRef: ${tx.referenceNumber}'
@@ -1111,16 +1171,21 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                       );
                     }
                   },
-                  child: Text(tr.isTaglish ? 'Resibo' : 'Copy Receipt'),
+                  label: Text(tr.isTaglish ? 'Resibo' : 'Copy Receipt'),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: FButton(
-                  variant: .destructive,
-                  size: .sm,
-                  prefix: const Icon(Icons.delete_outline_rounded, size: 15),
-                  onPress: () async {
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.alert,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    minimumSize: const Size(0, 40),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 15),
+                  onPressed: () async {
                     final confirm = await showDialog<bool>(
                       context: ctx,
                       builder: (dCtx) => AlertDialog(
@@ -1164,7 +1229,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                       );
                     }
                   },
-                  child: Text(tr.isTaglish ? 'I-void' : 'Void'),
+                  label: Text(tr.isTaglish ? 'I-void' : 'Void'),
                 ),
               ),
             ],
@@ -1271,27 +1336,33 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                 }).toList(),
               ),
               const SizedBox(height: 12),
-              FCard(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        tr.isTaglish ? 'Singilin sa Customer:' : 'Collect Cash:',
-                        style: AppTheme.body(fontSize: 12.5, fontWeight: FontWeight.w700),
-                      ),
-                      Text(
-                        '₱ ${totalCollect.toStringAsFixed(2)}',
-                        style: AppTheme.heading(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary),
-                      ),
-                    ],
-                  ),
+              Container(
+                decoration: SoftDecorations.card(sheetCtx, radius: 14),
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      tr.isTaglish ? 'Singilin sa Customer:' : 'Collect Cash:',
+                      style: AppTheme.body(fontSize: 12.5, fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      '₱ ${totalCollect.toStringAsFixed(2)}',
+                      style: AppTheme.heading(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 14),
-              FButton(
-                onPress: () async {
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  minimumSize: const Size.fromHeight(46),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: () async {
                   if (amt <= 0) return;
                   await db.recordGcash(
                     transactionType: 'ELOAD',
@@ -1382,8 +1453,15 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
               ),
             ),
             const SizedBox(height: 16),
-            FButton(
-              onPress: () async {
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                minimumSize: const Size.fromHeight(46),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: () async {
                 final amt = double.tryParse(amountCtrl.text.trim()) ?? 0.0;
                 if (amt <= 0) return;
                 final signedAmt = isTopUp ? amt : -amt;
@@ -1925,21 +2003,29 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
             Row(
               children: [
                 Expanded(
-                  child: FButton(
-                    size: .sm,
-                    prefix: const Icon(Icons.camera_alt_rounded, size: 15),
-                    onPress: () => pickAndScan(dlgCtx, ImageSource.camera),
-                    child: const Text('Camera OCR'),
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      minimumSize: const Size(0, 40),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    icon: const Icon(Icons.camera_alt_rounded, size: 15),
+                    onPressed: () => pickAndScan(dlgCtx, ImageSource.camera),
+                    label: const Text('Camera OCR'),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: FButton(
-                    variant: .outline,
-                    size: .sm,
-                    prefix: const Icon(Icons.photo_library_outlined, size: 15),
-                    onPress: () => pickAndScan(dlgCtx, ImageSource.gallery),
-                    child: const Text('Screenshot'),
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 40),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    icon: const Icon(Icons.photo_library_outlined, size: 15),
+                    onPressed: () => pickAndScan(dlgCtx, ImageSource.gallery),
+                    label: const Text('Screenshot'),
                   ),
                 ),
               ],
@@ -1961,8 +2047,15 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
             ),
           ),
           const SizedBox(height: 14),
-          FButton(
-            onPress: () {
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              minimumSize: const Size.fromHeight(46),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            onPressed: () {
               final result = GcashReceiptOcrService.parseRawText(pasteCtrl.text);
               Navigator.pop(dlgCtx);
               onExtracted(result.referenceNumber, result.amount);

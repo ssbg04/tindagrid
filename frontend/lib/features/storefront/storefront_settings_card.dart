@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:forui/forui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -91,7 +90,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
     final liveColor = isLight ? AppColors.success : AppColors.successDark;
     final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
 
-    return FCard(
+    return TindaCard(
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.all(16),

@@ -1,11 +1,51 @@
 import 'package:flutter/material.dart';
-import 'package:forui/forui.dart';
 
 import '../constants/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../theme/frost_surface.dart';
 
-/// Compact Bento KPI tile built on Forui's [FCard] with tabular numerals.
+/// Lightweight flat hairline card container using pure Material primitives.
+class TindaCard extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+  final Clip clipBehavior;
+
+  const TindaCard({
+    super.key,
+    required this.child,
+    this.padding,
+    this.clipBehavior = Clip.none,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final bgColor = isLight ? AppColors.surfaceLight : AppColors.surfaceDark;
+    final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
+
+    Widget content = padding != null ? Padding(padding: padding!, child: child) : child;
+    if (clipBehavior != Clip.none) {
+      content = ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: clipBehavior,
+        child: content,
+      );
+    }
+
+    return RepaintBoundary(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: borderColor, width: 1.0),
+        ),
+        child: content,
+      ),
+    );
+  }
+}
+
+/// Compact Bento KPI tile with tabular numerals.
 class TindaStatCard extends StatelessWidget {
   final String title;
   final String value;
@@ -131,7 +171,7 @@ class TindaGroupedList extends StatelessWidget {
   }
 }
 
-/// Shared minimalist pagination bar using Forui [FButton] outline controls.
+/// Shared minimalist pagination bar using compact Material outline controls.
 class TindaPaginationBar extends StatelessWidget {
   final int currentPage;
   final int totalPages;
@@ -154,17 +194,24 @@ class TindaPaginationBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final isLight = Theme.of(context).brightness == Brightness.light;
     final subColor = isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
+    final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
+    final buttonStyle = OutlinedButton.styleFrom(
+      minimumSize: const Size(0, 34),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      side: BorderSide(color: borderColor, width: 1.0),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      visualDensity: VisualDensity.compact,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        FButton(
-          variant: .outline,
-          size: .sm,
-          mainAxisSize: .min,
-          prefix: const Icon(Icons.chevron_left_rounded, size: 16),
-          onPress: onPrevious,
-          child: Text(isTaglish ? 'Nakaraan' : 'Prev'),
+        OutlinedButton.icon(
+          style: buttonStyle,
+          onPressed: onPrevious,
+          icon: const Icon(Icons.chevron_left_rounded, size: 16),
+          label: Text(isTaglish ? 'Nakaraan' : 'Prev'),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -177,13 +224,17 @@ class TindaPaginationBar extends StatelessWidget {
             ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
           ),
         ),
-        FButton(
-          variant: .outline,
-          size: .sm,
-          mainAxisSize: .min,
-          suffix: const Icon(Icons.chevron_right_rounded, size: 16),
-          onPress: onNext,
-          child: Text(isTaglish ? 'Susunod' : 'Next'),
+        OutlinedButton(
+          style: buttonStyle,
+          onPressed: onNext,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(isTaglish ? 'Susunod' : 'Next'),
+              const SizedBox(width: 4),
+              const Icon(Icons.chevron_right_rounded, size: 16),
+            ],
+          ),
         ),
       ],
     );
