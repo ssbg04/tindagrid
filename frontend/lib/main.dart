@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/auth/security_provider.dart';
@@ -14,6 +13,7 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/frost_surface.dart';
 import 'core/theme/responsive_layout.dart';
 import 'core/theme/theme_provider.dart';
+import 'core/utils/feedback_helper.dart';
 import 'core/utils/web_storage_helper.dart';
 import 'features/debts/debts_screen.dart';
 import 'features/gcash/gcash_screen.dart';
@@ -21,6 +21,7 @@ import 'features/inventory/inventory_screen.dart';
 import 'features/pos/pos_screen.dart';
 import 'features/settings/pin_lock_screen.dart';
 import 'features/settings/settings_screen.dart';
+import 'features/settings/store_profile_provider.dart';
 
 export 'features/pos/cart_item.dart';
 export 'features/pos/pos_screen.dart';
@@ -326,6 +327,8 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
   @override
   void initState() {
     super.initState();
+    // Eagerly hydrate saved sound/haptics toggles on cold start before Settings is opened.
+    ref.read(storeProfileProvider);
     final db = ref.read(databaseProvider);
     _hasLowStockStream = db.watchHasLowStock();
     _hasOverdueDebtStream = db.watchHasOverdueDebt();
@@ -333,7 +336,7 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
 
   void _selectTab(int index) {
     if (index == _currentIndex) return;
-    HapticFeedback.selectionClick();
+    FeedbackHelper.triggerSelectionClick();
     setState(() => _currentIndex = index);
   }
 

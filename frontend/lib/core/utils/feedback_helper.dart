@@ -83,6 +83,14 @@ class FeedbackHelper {
     return buffer.buffer.asUint8List();
   }
 
+  /// Lightweight selection click for navigation tabs (respects Haptic Vibration setting).
+  static void triggerSelectionClick() {
+    if (!hapticsEnabled) return;
+    try {
+      HapticFeedback.selectionClick();
+    } catch (_) {}
+  }
+
   /// Trigger crisp scanner success: High beep (1750 Hz) + 50ms light haptic pulse
   static Future<void> triggerSuccessFeedback() async {
     // 1. Haptics
