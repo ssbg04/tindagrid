@@ -89,6 +89,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
     final accentColor = isLight ? AppColors.primary : AppColors.primaryDark;
     final liveColor = isLight ? AppColors.success : AppColors.successDark;
     final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
+    final subColor = isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
 
     return TindaCard(
       clipBehavior: Clip.antiAlias,
@@ -113,10 +114,10 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                 decoration: BoxDecoration(
                   color: state.isPublic
                       ? liveColor.withValues(alpha: 0.16)
-                      : Colors.grey.withValues(alpha: 0.2),
+                      : (isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: state.isPublic ? liveColor : Colors.grey,
+                    color: state.isPublic ? liveColor : borderColor,
                     width: 0.8,
                   ),
                 ),
@@ -125,7 +126,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                   children: [
                     CircleAvatar(
                       radius: 4,
-                      backgroundColor: state.isPublic ? liveColor : Colors.grey,
+                      backgroundColor: state.isPublic ? liveColor : subColor,
                     ),
                     const SizedBox(width: 6),
                     Text(
@@ -135,7 +136,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                       style: AppTheme.body(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: state.isPublic ? liveColor : Colors.grey.shade500,
+                        color: state.isPublic ? liveColor : subColor,
                       ),
                     ),
                   ],
@@ -218,7 +219,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                               foregroundColor: Colors.white,
                               side: BorderSide.none,
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                             ),
                             onPressed: state.isLoading
                                 ? null
@@ -236,7 +237,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                               foregroundColor: Colors.white,
                               side: BorderSide.none,
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                             ),
                             onPressed: state.isLoading
                                 ? null
@@ -299,7 +300,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                                       padding: const EdgeInsets.all(12),
                                       decoration: BoxDecoration(
                                         color: Colors.white,
-                                        borderRadius: BorderRadius.circular(14),
+                                        borderRadius: BorderRadius.circular(12),
                                       ),
                                       child: QrImageView(
                                         data: state.publicUrl,
@@ -314,7 +315,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                                       style: AppTheme.body(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
-                                        color: AppColors.primary,
+                                        color: accentColor,
                                       ),
                                     ),
                                   ],
@@ -423,7 +424,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     side: BorderSide(color: borderColor),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                   onPressed: () {
                     _showEditProfileDialog(context);
@@ -440,7 +441,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                   onPressed: () => _shareStoreLink(state.publicUrl, state.name),
                   icon: const Icon(Icons.share_rounded, size: 16),
@@ -459,6 +460,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
   }
 
   Widget _buildPhotoPlaceholder(bool isLight, dynamic tr) {
+    final subColor = isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
     return Padding(
       padding: const EdgeInsets.only(bottom: 36),
       child: Center(
@@ -468,14 +470,14 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
             Icon(
               Icons.add_photo_alternate_outlined,
               size: 32,
-              color: isLight ? Colors.grey.shade400 : Colors.grey.shade600,
+              color: subColor.withValues(alpha: 0.7),
             ),
             const SizedBox(height: 4),
             Text(
               tr.isTaglish ? 'Wala pang litrato ang iyong storefront' : 'No storefront photo uploaded yet',
               style: AppTheme.body(
                 fontSize: 12,
-                color: isLight ? Colors.grey.shade600 : Colors.grey.shade400,
+                color: subColor,
               ),
             ),
           ],
@@ -496,7 +498,9 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
           final st = modalRef.watch(storefrontProvider);
           final photos = st.uploadedPhotos;
           final isLight = Theme.of(ctx).brightness == Brightness.light;
+          final accentColor = isLight ? AppColors.primary : AppColors.primaryDark;
           final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
+          final subColor = isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
 
           return Column(
             mainAxisSize: MainAxisSize.min,
@@ -523,10 +527,6 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                 children: [
                   Expanded(
                     child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                      ),
                       onPressed: st.isLoading
                           ? null
                           : () async {
@@ -572,7 +572,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                         ? 'Wala pang naka-upload na litrato sa R2.'
                         : 'No uploaded R2 photos found yet.',
                     textAlign: TextAlign.center,
-                    style: AppTheme.body(fontSize: 12, color: Colors.grey.shade600),
+                    style: AppTheme.body(fontSize: 12, color: subColor),
                   ),
                 )
               else
@@ -593,7 +593,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: isActive ? AppColors.primary : borderColor,
+                          color: isActive ? accentColor : borderColor,
                           width: isActive ? 2 : 1,
                         ),
                       ),
@@ -638,15 +638,15 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                   decoration: BoxDecoration(
-                                    color: AppColors.primary,
-                                    borderRadius: BorderRadius.circular(6),
+                                    color: accentColor,
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Text(
                                     tr.isTaglish ? 'Aktibo' : 'Active',
                                     style: AppTheme.body(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w700,
-                                      color: Colors.white,
+                                      color: isLight ? Colors.white : AppColors.backgroundDark,
                                     ),
                                   ),
                                 ),
@@ -725,7 +725,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                                   padding: const EdgeInsets.symmetric(vertical: 3),
                                   decoration: BoxDecoration(
                                     color: Colors.black54,
-                                    borderRadius: BorderRadius.circular(6),
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Text(
                                     tr.isTaglish ? 'Pindutin para gamitin' : 'Tap to reuse',
@@ -769,7 +769,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                 height: 4,
                 margin: const EdgeInsets.only(top: 10, bottom: 6),
                 decoration: BoxDecoration(
-                  color: isLight ? AppColors.borderLight : const Color(0xFF3F3F46),
+                  color: isLight ? AppColors.borderLight : AppColors.borderDark,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -875,6 +875,8 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
             builder: (ctx, modalRef, _) {
               final st = modalRef.watch(storefrontProvider);
               final hasGps = st.latitude != null && st.longitude != null;
+              final isLight = Theme.of(ctx).brightness == Brightness.light;
+              final accentColor = isLight ? AppColors.primary : AppColors.primaryDark;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -883,7 +885,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                       padding: const EdgeInsets.only(bottom: 6),
                       child: Text(
                         'GPS: ${st.latitude!.toStringAsFixed(5)}, ${st.longitude!.toStringAsFixed(5)}',
-                        style: AppTheme.mono(fontSize: 11, color: AppColors.primary),
+                        style: AppTheme.mono(fontSize: 11, color: accentColor),
                       ),
                     ),
                   OutlinedButton.icon(
@@ -907,7 +909,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                               scaffold.showSnackBar(
                                 SnackBar(
                                   content: Text(e.toString().replaceFirst('Exception: ', '')),
-                                  backgroundColor: Colors.red.shade700,
+                                  backgroundColor: AppColors.alert,
                                 ),
                               );
                             }
@@ -930,8 +932,6 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
           const SizedBox(height: 14),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
               minimumSize: const Size.fromHeight(46),
             ),
             onPressed: () async {
@@ -954,7 +954,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                               : 'Store Profile saved locally & synced!')
                           : (errMsg ?? 'Saved locally; cloud sync failed.'),
                     ),
-                    backgroundColor: ok ? AppColors.primary : Colors.amber.shade800,
+                    backgroundColor: ok ? AppColors.primary : AppColors.warning,
                   ),
                 );
               }

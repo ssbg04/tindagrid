@@ -309,7 +309,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
       width: scanAreaSize,
       height: scanAreaSize,
     );
-    final activeBorderColor = _flashSuccess ? Colors.greenAccent : AppColors.primary;
+    final activeBorderColor = _flashSuccess ? AppColors.successDark : AppColors.primaryDark;
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -344,7 +344,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
               ),
             ),
 
-            // 3. Animated Laser Scanline
+            // 3. Animated Flat Solid Scanline
             Center(
               child: SizedBox(
                 width: scanAreaSize - 16,
@@ -355,24 +355,9 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                     return Align(
                       alignment: Alignment(0, (_scanAnimationController.value * 2) - 1),
                       child: Container(
-                        height: 2.5,
+                        height: 2.0,
                         width: double.infinity,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              activeBorderColor.withValues(alpha: 0.1),
-                              activeBorderColor,
-                              activeBorderColor.withValues(alpha: 0.1),
-                            ],
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: activeBorderColor.withValues(alpha: 0.8),
-                              blurRadius: 8,
-                              spreadRadius: 1,
-                            ),
-                          ],
-                        ),
+                        color: activeBorderColor,
                       ),
                     );
                   },
@@ -387,21 +372,25 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    CircleAvatar(
-                      backgroundColor: Colors.black.withValues(alpha: 0.55),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceDark,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.borderDark, width: 1.0),
+                      ),
                       child: IconButton(
-                        icon: const Icon(Icons.close_rounded, color: Colors.white),
+                        icon: const Icon(Icons.close_rounded, color: AppColors.textPrimaryDark, size: 20),
                         onPressed: () => Navigator.of(context).pop(),
                       ),
                     ),
 
                     // Title / Mode Pill
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.55),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: Colors.white24, width: 0.8),
+                        color: AppColors.surfaceDark,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.borderDark, width: 1.0),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -411,8 +400,8 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                                 ? Icons.phonelink_ring_rounded
                                 : Icons.barcode_reader,
                             color: _pairedSessionId != null
-                                ? Colors.greenAccent
-                                : AppColors.primary,
+                                ? AppColors.successDark
+                                : AppColors.primaryDark,
                             size: 16,
                           ),
                           const SizedBox(width: 6),
@@ -421,7 +410,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                                 ? 'Web POS: $_pairedCode'
                                 : (_continuousMode ? 'Rapid Scan' : 'Scan Barcode'),
                             style: AppTheme.heading(
-                              color: Colors.white,
+                              color: AppColors.textPrimaryDark,
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                             ),
@@ -434,21 +423,28 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                     Row(
                       children: [
                         InkWell(
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius: BorderRadius.circular(12),
                           onTap: _cycleZoomPreset,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                             decoration: BoxDecoration(
                               color: _zoomPresetIndex > 0
-                                  ? AppColors.primary
-                                  : Colors.black.withValues(alpha: 0.55),
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(color: Colors.white24, width: 0.8),
+                                  ? AppColors.primaryDark
+                                  : AppColors.surfaceDark,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: _zoomPresetIndex > 0
+                                    ? AppColors.primaryDark
+                                    : AppColors.borderDark,
+                                width: 1.0,
+                              ),
                             ),
                             child: Text(
                               _zoomLabel,
                               style: AppTheme.heading(
-                                color: Colors.white,
+                                color: _zoomPresetIndex > 0
+                                    ? AppColors.backgroundDark
+                                    : AppColors.textPrimaryDark,
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -456,16 +452,23 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                           ),
                         ),
                         const SizedBox(width: 6),
-                        CircleAvatar(
-                          backgroundColor: _isTorchOn
-                              ? AppColors.primary
-                              : Colors.black.withValues(alpha: 0.55),
+                        Container(
+                          decoration: BoxDecoration(
+                            color: _isTorchOn ? AppColors.primaryDark : AppColors.surfaceDark,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: _isTorchOn ? AppColors.primaryDark : AppColors.borderDark,
+                              width: 1.0,
+                            ),
+                          ),
                           child: IconButton(
                             icon: Icon(
                               _isTorchOn
                                   ? Icons.flash_on_rounded
                                   : Icons.flash_off_rounded,
-                              color: Colors.white,
+                              color: _isTorchOn
+                                  ? AppColors.backgroundDark
+                                  : AppColors.textPrimaryDark,
                               size: 19,
                             ),
                             onPressed: () async {
@@ -475,12 +478,16 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                           ),
                         ),
                         const SizedBox(width: 6),
-                        CircleAvatar(
-                          backgroundColor: Colors.black.withValues(alpha: 0.55),
+                        Container(
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceDark,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.borderDark, width: 1.0),
+                          ),
                           child: IconButton(
                             icon: const Icon(
                               Icons.flip_camera_ios_rounded,
-                              color: Colors.white,
+                              color: AppColors.textPrimaryDark,
                               size: 19,
                             ),
                             onPressed: () => _controller.switchCamera(),
@@ -493,180 +500,228 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
               ),
             ),
 
-            // 5. Bottom Controls: Live Rapid-Scan Feedback, Manual Keypad & Companion Pairing
+            // 5. Bottom Control Bar: Flat Opaque Surface + Hairline Border + 12px Radius Buttons
             Positioned(
-              bottom: 28,
-              left: 16,
-              right: 16,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (_pairedSessionId != null) ...[
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: Colors.green.shade900.withValues(alpha: 0.85),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Colors.greenAccent.withValues(alpha: 0.5)),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.check_circle_rounded, color: Colors.greenAccent, size: 18),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+              bottom: 0,
+              left: 0,
+              right: 0,
+              child: Container(
+                decoration: const BoxDecoration(
+                  color: AppColors.surfaceDark,
+                  border: Border(
+                    top: BorderSide(color: AppColors.borderDark, width: 1.0),
+                  ),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_pairedSessionId != null) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: AppColors.surfaceMutedDark,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AppColors.successDark, width: 1.0),
+                            ),
+                            child: Row(
                               children: [
-                                Text(
-                                  'Paired to Web POS ($_pairedCode) • $_sentCount sent',
-                                  style: AppTheme.heading(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
+                                const Icon(
+                                  Icons.check_circle_rounded,
+                                  color: AppColors.successDark,
+                                  size: 18,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Paired to Web POS ($_pairedCode) • $_sentCount sent',
+                                        style: AppTheme.heading(
+                                          color: AppColors.textPrimaryDark,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      if (_lastSentBarcode != null)
+                                        Text(
+                                          'Last sent: $_lastSentBarcode',
+                                          style: AppTheme.mono(
+                                            color: AppColors.successDark,
+                                            fontSize: 11,
+                                          ),
+                                        ),
+                                    ],
                                   ),
                                 ),
-                                if (_lastSentBarcode != null)
-                                  Text(
-                                    'Last sent: $_lastSentBarcode',
-                                    style: AppTheme.mono(
-                                      color: Colors.greenAccent.shade100,
-                                      fontSize: 11,
+                                TextButton(
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: AppColors.textPrimaryDark,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
                                     ),
                                   ),
+                                  onPressed: () {
+                                    setState(() {
+                                      _pairedSessionId = null;
+                                      _pairedCode = null;
+                                      _sentCount = 0;
+                                      _lastSentBarcode = null;
+                                    });
+                                  },
+                                  child: const Text(
+                                    'Unpair',
+                                    style: TextStyle(fontWeight: FontWeight.w700),
+                                  ),
+                                ),
                               ],
                             ),
                           ),
-                          TextButton(
-                            onPressed: () {
-                              setState(() {
-                                _pairedSessionId = null;
-                                _pairedCode = null;
-                                _sentCount = 0;
-                                _lastSentBarcode = null;
-                              });
-                            },
-                            child: const Text(
-                              'Unpair',
-                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                        ] else ...[
+                          if (_lastScannedLabel != null && _continuousMode) ...[
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: AppColors.surfaceMutedDark,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: AppColors.successDark, width: 1.0),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.check_circle_rounded,
+                                    color: AppColors.successDark,
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      _lastScannedLabel!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTheme.body(
+                                        color: AppColors.textPrimaryDark,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ] else ...[
-                    if (_lastScannedLabel != null && _continuousMode) ...[
-                      Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: Colors.green.shade900.withValues(alpha: 0.88),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: Colors.greenAccent.withValues(alpha: 0.5)),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.check_circle_rounded, color: Colors.greenAccent, size: 18),
-                            const SizedBox(width: 8),
-                            Expanded(
+                          ] else ...[
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
                               child: Text(
-                                _lastScannedLabel!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                                'Auto-zoom active • Aim at barcode or Web POS QR',
+                                textAlign: TextAlign.center,
                                 style: AppTheme.body(
-                                  color: Colors.white,
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textSecondaryDark,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
                             ),
                           ],
-                        ),
-                      ),
-                    ] else ...[
-                      Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.65),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: Colors.white12, width: 0.8),
-                        ),
-                        child: Text(
-                          'Auto-zoom active • Aim at barcode or Web POS QR',
-                          textAlign: TextAlign.center,
-                          style: AppTheme.body(
-                            color: Colors.white,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
 
-                    // Action Row: Type Barcode, Continuous Toggle / Done, Pair Web POS
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        FilledButton.tonalIcon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Colors.black.withValues(alpha: 0.72),
-                            foregroundColor: Colors.white,
-                            side: const BorderSide(color: Colors.white24),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          ),
-                          onPressed: _showManualBarcodeDialog,
-                          icon: const Icon(Icons.dialpad_rounded, size: 16),
-                          label: const Text('Type Code'),
-                        ),
-                        if (widget.onBarcodeScanned != null)
-                          FilledButton.tonalIcon(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: _continuousMode
-                                  ? AppColors.primary
-                                  : Colors.black.withValues(alpha: 0.72),
-                              foregroundColor: Colors.white,
-                              side: BorderSide(
-                                color: _continuousMode ? AppColors.primary : Colors.white24,
+                          // Action Row: Type Barcode, Continuous Toggle / Done, Pair Web POS
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              FilledButton.tonalIcon(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: AppColors.surfaceMutedDark,
+                                  foregroundColor: AppColors.textPrimaryDark,
+                                  elevation: 0,
+                                  side: const BorderSide(color: AppColors.borderDark, width: 1.0),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                ),
+                                onPressed: _showManualBarcodeDialog,
+                                icon: const Icon(Icons.dialpad_rounded, size: 16),
+                                label: const Text('Type Code'),
                               ),
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                            ),
-                            onPressed: () =>
-                                setState(() => _continuousMode = !_continuousMode),
-                            icon: Icon(
-                              _continuousMode ? Icons.bolt_rounded : Icons.looks_one_rounded,
-                              size: 16,
-                            ),
-                            label: Text(_continuousMode ? 'Rapid: ON' : 'Single'),
+                              if (widget.onBarcodeScanned != null)
+                                FilledButton.tonalIcon(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: _continuousMode
+                                        ? AppColors.primaryDark
+                                        : AppColors.surfaceMutedDark,
+                                    foregroundColor: _continuousMode
+                                        ? AppColors.backgroundDark
+                                        : AppColors.textPrimaryDark,
+                                    elevation: 0,
+                                    side: BorderSide(
+                                      color: _continuousMode
+                                          ? AppColors.primaryDark
+                                          : AppColors.borderDark,
+                                      width: 1.0,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                  ),
+                                  onPressed: () =>
+                                      setState(() => _continuousMode = !_continuousMode),
+                                  icon: Icon(
+                                    _continuousMode ? Icons.bolt_rounded : Icons.looks_one_rounded,
+                                    size: 16,
+                                  ),
+                                  label: Text(_continuousMode ? 'Rapid: ON' : 'Single'),
+                                ),
+                              FilledButton.tonalIcon(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: AppColors.surfaceMutedDark,
+                                  foregroundColor: AppColors.textPrimaryDark,
+                                  elevation: 0,
+                                  side: const BorderSide(color: AppColors.borderDark, width: 1.0),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                ),
+                                onPressed: _showManualPairDialog,
+                                icon: const Icon(Icons.phonelink_ring_rounded, size: 16),
+                                label: const Text('Pair Web'),
+                              ),
+                            ],
                           ),
-                        FilledButton.tonalIcon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Colors.black.withValues(alpha: 0.72),
-                            foregroundColor: Colors.white,
-                            side: const BorderSide(color: Colors.white24),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          ),
-                          onPressed: _showManualPairDialog,
-                          icon: const Icon(Icons.phonelink_ring_rounded, size: 16),
-                          label: const Text('Pair Web'),
-                        ),
+
+                          if (_continuousMode && _scannedCount > 0) ...[
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.primaryDark,
+                                  foregroundColor: AppColors.backgroundDark,
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(vertical: 12),
+                                ),
+                                onPressed: () => Navigator.of(context).pop(),
+                                icon: const Icon(Icons.check_rounded, size: 18),
+                                label: Text('Done ($_scannedCount scanned)'),
+                              ),
+                            ),
+                          ],
+                        ],
                       ],
                     ),
-
-                    if (_continuousMode && _scannedCount > 0) ...[
-                      const SizedBox(height: 10),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          onPressed: () => Navigator.of(context).pop(),
-                          icon: const Icon(Icons.check_rounded, size: 18),
-                          label: Text('Done ($_scannedCount scanned)'),
-                        ),
-                      ),
-                    ],
-                  ],
-                ],
+                  ),
+                ),
               ),
             ),
           ],
@@ -698,7 +753,7 @@ class _ViewfinderOverlayPainter extends CustomPainter {
     final backgroundPath = Path()
       ..addRect(Rect.fromLTWH(0, 0, size.width, size.height));
     final cutoutPath = Path()
-      ..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(18)));
+      ..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(12)));
 
     final overlayPath = Path.combine(
       PathOperation.difference,
@@ -713,12 +768,12 @@ class _ViewfinderOverlayPainter extends CustomPainter {
 
     final cornerPaint = Paint()
       ..color = borderColor
-      ..strokeWidth = 3.5
+      ..strokeWidth = 2.0
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
 
-    const cornerLength = 26.0;
-    const cornerRadius = 14.0;
+    const cornerLength = 24.0;
+    const cornerRadius = 12.0;
 
     final topLeft = Path()
       ..moveTo(rect.left, rect.top + cornerLength)

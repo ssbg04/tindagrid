@@ -7,6 +7,7 @@ import '../../core/catalog/catalog_client.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/database/app_database.dart';
 import '../../core/utils/feedback_helper.dart';
+import '../../core/widgets/tinda_ui.dart';
 
 class QuickAddProductDialog extends ConsumerStatefulWidget {
   final String barcode;
@@ -120,11 +121,10 @@ class _QuickAddProductDialogState extends ConsumerState<QuickAddProductDialog> {
     } catch (e) {
       if (mounted) {
         setState(() => _isSaving = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error saving product: $e'),
-            backgroundColor: Colors.red.shade800,
-          ),
+        showTindaToast(
+          context,
+          'Error saving product: $e',
+          type: TindaToastType.error,
         );
       }
     }
@@ -134,16 +134,31 @@ class _QuickAddProductDialogState extends ConsumerState<QuickAddProductDialog> {
   Widget build(BuildContext context) {
     final tr = widget.isTaglish;
     final isAutoFilled = widget.initialMatch?.found == true;
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final surfaceColor = isLight ? AppColors.surfaceLight : AppColors.surfaceDark;
+    final surfaceMuted = isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark;
+    final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
+    final textPrimary = isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark;
+    final textSecondary = isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
+    final primaryBg = isLight ? AppColors.primary : AppColors.primaryDark;
+    final primaryFg = isLight ? Colors.white : const Color(0xFF09090B);
+    final successColor = isLight ? AppColors.success : AppColors.successDark;
+    final alertColor = isLight ? AppColors.alert : AppColors.alertDark;
+    final warningColor = isLight ? AppColors.warning : AppColors.warningDark;
 
     return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      elevation: 12,
-      backgroundColor: Theme.of(context).cardColor,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: borderColor, width: 1.0),
+      ),
+      elevation: 0,
+      backgroundColor: surfaceColor,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
+        constraints: const BoxConstraints(maxWidth: 460),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(18),
           child: Form(
             key: _formKey,
             child: Column(
@@ -152,62 +167,84 @@ class _QuickAddProductDialogState extends ConsumerState<QuickAddProductDialog> {
               children: [
                 // Header
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(12),
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: primaryBg,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        Icons.add_shopping_cart_rounded,
+                        color: primaryFg,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tr ? 'Mabilisang Dagdag-Paninda' : 'Quick-Add Product',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTheme.heading(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: textPrimary,
+                            ),
                           ),
-                          child: const Icon(Icons.add_shopping_cart_rounded, color: AppColors.primary, size: 22),
-                        ),
-                        const SizedBox(width: 12),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              tr ? 'Mabilisang Dagdag-Paninda' : 'Quick-Add Product',
-                              style: AppTheme.heading(fontSize: 17, fontWeight: FontWeight.w700),
-                            ),
-                            Text(
-                              tr ? 'Pre-filled mula sa na-scan na barcode' : 'Auto-filled from scanned barcode',
-                              style: AppTheme.body(fontSize: 12, color: Colors.grey.shade600),
-                            ),
-                          ],
-                        ),
-                      ],
+                          Text(
+                            tr
+                                ? 'Pre-filled mula sa na-scan na barcode'
+                                : 'Auto-filled from scanned barcode',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTheme.body(fontSize: 12, color: textSecondary),
+                          ),
+                        ],
+                      ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close_rounded),
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(Icons.close_rounded, color: textSecondary),
                       onPressed: () => Navigator.of(context).pop(),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
 
                 // Scanned Barcode Banner
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                   decoration: BoxDecoration(
-                    color: Colors.grey.withValues(alpha: 0.08),
+                    color: surfaceMuted,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.grey.shade300, width: 0.8),
+                    border: Border.all(color: borderColor, width: 1.0),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.qr_code_rounded, size: 20, color: AppColors.primary),
-                      const SizedBox(width: 10),
+                      Icon(Icons.qr_code_rounded, size: 18, color: textPrimary),
+                      const SizedBox(width: 8),
                       Text(
                         'Barcode: ',
-                        style: AppTheme.body(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.grey.shade700),
+                        style: AppTheme.body(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: textSecondary,
+                        ),
                       ),
                       Expanded(
                         child: Text(
                           widget.barcode,
-                          style: AppTheme.mono(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.primary),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.mono(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: textPrimary,
+                          ),
                         ),
                       ),
                     ],
@@ -218,23 +255,32 @@ class _QuickAddProductDialogState extends ConsumerState<QuickAddProductDialog> {
                 // Auto-fill Celebratory Banner
                 if (isAutoFilled)
                   Container(
-                    margin: const EdgeInsets.only(bottom: 14),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                     decoration: BoxDecoration(
-                      color: Colors.amber.shade50,
+                      color: isLight ? AppColors.warningLight : surfaceMuted,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.amber.shade300),
+                      border: Border.all(
+                        color: isLight
+                            ? AppColors.warning.withValues(alpha: 0.35)
+                            : warningColor.withValues(alpha: 0.45),
+                        width: 1.0,
+                      ),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.auto_awesome_rounded, color: Colors.amber, size: 20),
-                        const SizedBox(width: 10),
+                        Icon(Icons.auto_awesome_rounded, color: warningColor, size: 18),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             tr
-                                ? '✨ Nahanap sa Philippine Master Catalog! Na-auto-fill ang pangalan at SRP.'
-                                : '✨ Found in Philippine Master Catalog! Name and SRP auto-filled.',
-                            style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.brown.shade900),
+                                ? 'Nahanap sa Philippine Master Catalog! Na-auto-fill ang pangalan at SRP.'
+                                : 'Found in Philippine Master Catalog! Name and SRP auto-filled.',
+                            style: AppTheme.body(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: isLight ? const Color(0xFF78350F) : textPrimary,
+                            ),
                           ),
                         ),
                       ],
@@ -264,7 +310,7 @@ class _QuickAddProductDialogState extends ConsumerState<QuickAddProductDialog> {
                     prefixIcon: const Icon(Icons.category_outlined, size: 20),
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
 
                 // Cost Price and Selling Price Row
                 Row(
@@ -285,7 +331,7 @@ class _QuickAddProductDialogState extends ConsumerState<QuickAddProductDialog> {
                         },
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: TextFormField(
                         controller: _sellingPriceController,
@@ -314,14 +360,13 @@ class _QuickAddProductDialogState extends ConsumerState<QuickAddProductDialog> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
-                      color: _estimatedProfit >= 0
-                          ? AppColors.primary.withValues(alpha: 0.08)
-                          : Colors.red.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(10),
+                      color: surfaceMuted,
+                      borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: _estimatedProfit >= 0
-                            ? AppColors.primary.withValues(alpha: 0.3)
-                            : Colors.red.withValues(alpha: 0.3),
+                            ? successColor.withValues(alpha: 0.4)
+                            : alertColor.withValues(alpha: 0.4),
+                        width: 1.0,
                       ),
                     ),
                     child: Row(
@@ -329,14 +374,18 @@ class _QuickAddProductDialogState extends ConsumerState<QuickAddProductDialog> {
                       children: [
                         Text(
                           tr ? 'Tinatayang Tubo (Kita):' : 'Estimated Profit:',
-                          style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600),
+                          style: AppTheme.body(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: textSecondary,
+                          ),
                         ),
                         Text(
                           '₱${_estimatedProfit.toStringAsFixed(2)} (${_profitMargin.toStringAsFixed(1)}%)',
                           style: AppTheme.heading(
                             fontSize: 13,
                             fontWeight: FontWeight.w800,
-                            color: _estimatedProfit >= 0 ? AppColors.primary : Colors.red,
+                            color: _estimatedProfit >= 0 ? successColor : alertColor,
                           ),
                         ),
                       ],
@@ -358,45 +407,62 @@ class _QuickAddProductDialogState extends ConsumerState<QuickAddProductDialog> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
                     Row(
                       children: [
                         Text(
                           tr ? 'Tingi?' : 'Tingi?',
-                          style: AppTheme.body(fontSize: 13, fontWeight: FontWeight.w600),
+                          style: AppTheme.body(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: textPrimary,
+                          ),
                         ),
                         Switch(
                           value: _isTingi,
-                          activeThumbColor: AppColors.primary,
+                          activeThumbColor: primaryBg,
                           onChanged: (val) => setState(() => _isTingi = val),
                         ),
                       ],
                     ),
                   ],
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
 
                 // Save & Add Button
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    backgroundColor: primaryBg,
+                    foregroundColor: primaryFg,
+                    disabledBackgroundColor: primaryBg.withValues(alpha: 0.5),
+                    disabledForegroundColor: primaryFg.withValues(alpha: 0.7),
+                    elevation: 0,
+                    shadowColor: Colors.transparent,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                   onPressed: _isSaving ? null : _handleSave,
                   icon: _isSaving
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: primaryFg,
+                          ),
                         )
                       : const Icon(Icons.check_circle_outline_rounded, size: 20),
                   label: Text(
                     _isSaving
                         ? (tr ? 'I-nirehistro...' : 'Saving...')
                         : (tr ? 'I-save at Idagdag sa Kart' : 'Save & Add to Cart'),
-                    style: AppTheme.heading(fontSize: 15, fontWeight: FontWeight.w700),
+                    style: AppTheme.heading(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: primaryFg,
+                    ),
                   ),
                 ),
               ],

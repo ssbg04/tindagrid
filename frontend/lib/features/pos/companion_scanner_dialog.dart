@@ -94,13 +94,13 @@ class _CompanionScannerDialogState extends State<CompanionScannerDialog> {
     super.dispose();
   }
 
-  Widget _buildQrBox(double qrSize) {
+  Widget _buildQrBox(double qrSize, Color borderColor) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.borderLight),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: borderColor, width: 1.0),
       ),
       child: QrImageView(
         data: _session!.pairUrl,
@@ -108,19 +108,25 @@ class _CompanionScannerDialogState extends State<CompanionScannerDialog> {
         size: qrSize,
         eyeStyle: const QrEyeStyle(
           eyeShape: QrEyeShape.square,
-          color: Color(0xFF0D9488),
+          color: AppColors.primary,
         ),
         dataModuleStyle: const QrDataModuleStyle(
           dataModuleShape: QrDataModuleShape.circle,
-          color: Color(0xFF1E293B),
+          color: AppColors.textPrimaryLight,
         ),
       ),
     );
   }
 
-  Widget _buildControlsColumn(bool tr, Color subTextColor) {
-    final isLight = Theme.of(context).brightness == Brightness.light;
-    final accentColor = isLight ? AppColors.primary : AppColors.primaryDark;
+  Widget _buildControlsColumn(bool tr, bool isLight) {
+    final surfaceMuted = isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark;
+    final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
+    final textPrimary = isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark;
+    final textSecondary = isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
+    final primaryBg = isLight ? AppColors.primary : AppColors.primaryDark;
+    final primaryFg = isLight ? Colors.white : const Color(0xFF09090B);
+    final successColor = isLight ? AppColors.success : AppColors.successDark;
+    final alertColor = isLight ? AppColors.alert : AppColors.alertDark;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -129,30 +135,24 @@ class _CompanionScannerDialogState extends State<CompanionScannerDialog> {
         if (_session != null) ...[
           Center(
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               decoration: BoxDecoration(
-                color: isLight
-                    ? AppColors.primary.withValues(alpha: 0.08)
-                    : AppColors.surfaceMutedDark,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(
-                  color: isLight
-                      ? AppColors.primary.withValues(alpha: 0.25)
-                      : AppColors.borderDark,
-                ),
+                color: surfaceMuted,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: borderColor, width: 1.0),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.key_rounded, size: 15, color: accentColor),
+                  Icon(Icons.key_rounded, size: 15, color: textPrimary),
                   const SizedBox(width: 6),
                   Text(
                     'Code: ${_session!.pairingCode}',
-                    style: AppTheme.heading(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      color: accentColor,
-                      letterSpacing: 1.0,
+                    style: AppTheme.mono(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: textPrimary,
+                      letterSpacing: 0.8,
                     ),
                   ),
                 ],
@@ -166,8 +166,8 @@ class _CompanionScannerDialogState extends State<CompanionScannerDialog> {
               Container(
                 width: 8,
                 height: 8,
-                decoration: const BoxDecoration(
-                  color: Colors.green,
+                decoration: BoxDecoration(
+                  color: successColor,
                   shape: BoxShape.circle,
                 ),
               ),
@@ -180,7 +180,7 @@ class _CompanionScannerDialogState extends State<CompanionScannerDialog> {
                   textAlign: TextAlign.center,
                   style: AppTheme.body(
                     fontSize: 12,
-                    color: subTextColor,
+                    color: textSecondary,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -193,12 +193,12 @@ class _CompanionScannerDialogState extends State<CompanionScannerDialog> {
                 ? 'Hindi makagawa ng pairing session. Suriin ang koneksyon.'
                 : 'Could not create pairing session. Check your connection.',
             textAlign: TextAlign.center,
-            style: AppTheme.body(fontSize: 12, color: AppColors.alert),
+            style: AppTheme.body(fontSize: 12, color: alertColor),
           ),
         ],
 
-        const SizedBox(height: 14),
-        const Divider(height: 1),
+        const SizedBox(height: 12),
+        Divider(height: 1, thickness: 1, color: borderColor),
         const SizedBox(height: 12),
 
         // Test Barcode Push
@@ -207,19 +207,48 @@ class _CompanionScannerDialogState extends State<CompanionScannerDialog> {
             Expanded(
               child: TextField(
                 controller: _testBarcodeController,
+                style: AppTheme.body(fontSize: 13, color: textPrimary),
                 decoration: InputDecoration(
                   hintText: tr ? 'I-test ang barcode...' : 'Test barcode push...',
+                  hintStyle: AppTheme.body(fontSize: 13, color: textSecondary),
                   isDense: true,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: borderColor, width: 1.0),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: primaryBg, width: 1.2),
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 onSubmitted: (_) => _pushTestBarcode(),
               ),
             ),
             const SizedBox(width: 8),
-            FilledButton.tonal(
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: primaryBg,
+                foregroundColor: primaryFg,
+                elevation: 0,
+                shadowColor: Colors.transparent,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
               onPressed: _pushTestBarcode,
-              child: Text(tr ? 'I-push' : 'Send'),
+              child: Text(
+                tr ? 'I-push' : 'Send',
+                style: AppTheme.body(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: primaryFg,
+                ),
+              ),
             ),
           ],
         ),
@@ -228,22 +257,27 @@ class _CompanionScannerDialogState extends State<CompanionScannerDialog> {
           const SizedBox(height: 12),
           Text(
             tr ? 'Kamakailang Scans (${_scans.length}):' : 'Recent Scans (${_scans.length}):',
-            style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w700),
+            style: AppTheme.body(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: textPrimary,
+            ),
           ),
           const SizedBox(height: 6),
           ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 88),
+            constraints: const BoxConstraints(maxHeight: 96),
             child: ListView.builder(
               shrinkWrap: true,
               itemCount: _scans.length > 3 ? 3 : _scans.length,
               itemBuilder: (context, i) {
                 final s = _scans[i];
                 return Container(
-                  margin: const EdgeInsets.only(bottom: 4),
+                  margin: const EdgeInsets.only(bottom: 6),
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: Colors.grey.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(8),
+                    color: surfaceMuted,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: borderColor, width: 1.0),
                   ),
                   child: Row(
                     children: [
@@ -252,16 +286,20 @@ class _CompanionScannerDialogState extends State<CompanionScannerDialog> {
                           s.barcode,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTheme.mono(fontSize: 12, fontWeight: FontWeight.w600),
+                          style: AppTheme.mono(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: textPrimary,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Text(
                         tr ? 'Pumasok' : 'Added',
-                        style: TextStyle(
-                          color: Colors.green.shade700,
+                        style: AppTheme.body(
+                          color: successColor,
                           fontSize: 11,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ],
@@ -280,7 +318,11 @@ class _CompanionScannerDialogState extends State<CompanionScannerDialog> {
     final tr = widget.isTaglish;
     final media = MediaQuery.of(context);
     final isLight = Theme.of(context).brightness == Brightness.light;
-    final subTextColor = isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
+    final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
+    final textPrimary = isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark;
+    final textSecondary = isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
+    final primaryBg = isLight ? AppColors.primary : AppColors.primaryDark;
+    final primaryFg = isLight ? Colors.white : const Color(0xFF09090B);
     final isLandscapeCompact =
         media.orientation == Orientation.landscape && media.size.width >= 560;
     final maxDialogWidth = isLandscapeCompact ? 620.0 : 420.0;
@@ -291,6 +333,7 @@ class _CompanionScannerDialogState extends State<CompanionScannerDialog> {
 
     return Dialog(
       backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
       elevation: 0,
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       child: ConstrainedBox(
@@ -299,14 +342,15 @@ class _CompanionScannerDialogState extends State<CompanionScannerDialog> {
           maxHeight: maxDialogHeight > 220 ? maxDialogHeight : 220,
         ),
         child: FrostSurface(
-          borderRadius: BorderRadius.circular(22),
-          padding: const EdgeInsets.all(18),
+          borderRadius: BorderRadius.circular(12),
+          padding: const EdgeInsets.all(16),
           child: _isLoading
               ? SizedBox(
-                  height: 200,
+                  height: 180,
                   child: Center(
                     child: CircularProgressIndicator(
-                      color: isLight ? AppColors.primary : AppColors.primaryDark,
+                      strokeWidth: 2.2,
+                      color: primaryBg,
                     ),
                   ),
                 )
@@ -321,15 +365,13 @@ class _CompanionScannerDialogState extends State<CompanionScannerDialog> {
                           Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: isLight
-                                  ? AppColors.primary.withValues(alpha: 0.12)
-                                  : AppColors.surfaceMutedDark,
+                              color: primaryBg,
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Icon(
                               Icons.phonelink_ring_rounded,
-                              color: isLight ? AppColors.primary : AppColors.primaryDark,
-                              size: 22,
+                              color: primaryFg,
+                              size: 20,
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -344,6 +386,7 @@ class _CompanionScannerDialogState extends State<CompanionScannerDialog> {
                                   style: AppTheme.heading(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
+                                    color: textPrimary,
                                   ),
                                 ),
                                 Text(
@@ -354,7 +397,7 @@ class _CompanionScannerDialogState extends State<CompanionScannerDialog> {
                                   overflow: TextOverflow.ellipsis,
                                   style: AppTheme.body(
                                     fontSize: 12,
-                                    color: subTextColor,
+                                    color: textSecondary,
                                   ),
                                 ),
                               ],
@@ -362,28 +405,28 @@ class _CompanionScannerDialogState extends State<CompanionScannerDialog> {
                           ),
                           IconButton(
                             visualDensity: VisualDensity.compact,
-                            icon: const Icon(Icons.close_rounded),
+                            icon: Icon(Icons.close_rounded, color: textSecondary),
                             onPressed: () => Navigator.of(context).pop(),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 14),
 
                       if (isLandscapeCompact && _session != null)
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            _buildQrBox(qrSize),
-                            const SizedBox(width: 18),
-                            Expanded(child: _buildControlsColumn(tr, subTextColor)),
+                            _buildQrBox(qrSize, borderColor),
+                            const SizedBox(width: 16),
+                            Expanded(child: _buildControlsColumn(tr, isLight)),
                           ],
                         )
                       else ...[
                         if (_session != null) ...[
-                          Center(child: _buildQrBox(qrSize)),
-                          const SizedBox(height: 14),
+                          Center(child: _buildQrBox(qrSize, borderColor)),
+                          const SizedBox(height: 12),
                         ],
-                        _buildControlsColumn(tr, subTextColor),
+                        _buildControlsColumn(tr, isLight),
                       ],
                     ],
                   ),

@@ -141,12 +141,20 @@ class _AssistantDrawerState extends ConsumerState<AssistantDrawer> {
     final tr = ref.watch(stringsProvider);
     final isLight = Theme.of(context).brightness == Brightness.light;
     final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
+    final surfaceColor = isLight ? AppColors.surfaceLight : AppColors.surfaceDark;
+    final surfaceMuted = isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark;
+    final accentColor = isLight ? AppColors.primary : AppColors.primaryDark;
+    final accentForeground = isLight ? Colors.white : AppColors.backgroundDark;
+    final textPrimary = isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark;
+    final textSecondary = isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
+    final successColor = isLight ? AppColors.success : AppColors.successDark;
+    final successBg = isLight ? AppColors.successLight : AppColors.surfaceMutedDark;
 
     final media = MediaQuery.of(context);
     final isShort = media.size.height < 520;
     final sheetRadius = widget.isModal
-        ? BorderRadius.circular(22)
-        : const BorderRadius.vertical(top: Radius.circular(24));
+        ? BorderRadius.circular(16)
+        : const BorderRadius.vertical(top: Radius.circular(18));
 
     final maxHeight = widget.isModal
         ? media.size.height * (isShort ? 0.90 : 0.82)
@@ -180,161 +188,217 @@ class _AssistantDrawerState extends ConsumerState<AssistantDrawer> {
                     ),
                   ),
                 // Handle Bar & Header
-            Container(
-              padding: const EdgeInsets.fromLTRB(20, 12, 12, 12),
-              decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: borderColor, width: 1.0)),
-              ),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    backgroundColor: (isLight ? AppColors.primary : AppColors.primaryDark)
-                        .withAlpha(28),
-                    radius: 18,
-                    child: Icon(
-                      Icons.auto_awesome_rounded,
-                      color: isLight ? AppColors.primary : AppColors.primaryDark,
-                      size: 20,
-                    ),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 12, 12),
+                  decoration: BoxDecoration(
+                    color: surfaceColor,
+                    border: Border(bottom: BorderSide(color: borderColor, width: 1.0)),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: surfaceMuted,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: borderColor, width: 1.0),
+                        ),
+                        child: Icon(
+                          Icons.auto_awesome_rounded,
+                          color: accentColor,
+                          size: 18,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              'TindaBot AI',
-                              style: AppTheme.heading(fontWeight: FontWeight.w800, fontSize: 16),
-                            ),
-                            const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: Colors.green.withAlpha(30),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                '100% OFFLINE',
-                                style: AppTheme.body(
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.green.shade700,
+                            Row(
+                              children: [
+                                Text(
+                                  'TindaBot AI',
+                                  style: AppTheme.heading(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 16,
+                                    color: textPrimary,
+                                  ),
                                 ),
-                              ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: successBg,
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(
+                                      color: isLight ? successColor.withAlpha(64) : borderColor,
+                                      width: 1.0,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    '100% OFFLINE',
+                                    style: AppTheme.body(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w800,
+                                      color: successColor,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Text(
+                              tr.isTaglish
+                                  ? 'Walang internet kailangan • 0ms Latency'
+                                  : 'No internet needed • 0ms Latency',
+                              style: AppTheme.body(fontSize: 11, color: textSecondary),
                             ),
                           ],
                         ),
+                      ),
+                      IconButton(
+                        icon: Icon(Icons.close_rounded, color: textSecondary),
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Quick Suggestion Chips
+                Container(
+                  height: 50,
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  decoration: BoxDecoration(
+                    color: surfaceColor,
+                    border: Border(bottom: BorderSide(color: borderColor, width: 1.0)),
+                  ),
+                  child: ListView.separated(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _quickChips.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (context, index) {
+                      final chip = _quickChips[index];
+                      return ActionChip(
+                        label: Text(
+                          chip,
+                          style: AppTheme.body(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: textPrimary,
+                          ),
+                        ),
+                        backgroundColor: surfaceMuted,
+                        surfaceTintColor: Colors.transparent,
+                        elevation: 0,
+                        pressElevation: 0,
+                        side: BorderSide(color: borderColor, width: 1.0),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        onPressed: () => _handleSend(chip.replaceAll(RegExp(r'^[^\s]+\s+'), '')),
+                      );
+                    },
+                  ),
+                ),
+
+                // Messages View
+                Expanded(
+                  child: ListView.builder(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.all(16),
+                    itemCount: _messages.length,
+                    itemBuilder: (context, index) {
+                      final msg = _messages[index];
+                      return _buildMessageBubble(context, msg, isLight, borderColor);
+                    },
+                  ),
+                ),
+
+                // Typing Indicator
+                if (_isLoading)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: accentColor,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
                         Text(
-                          tr.isTaglish ? 'Walang internet kailangan • 0ms Latency' : 'No internet needed • 0ms Latency',
-                          style: AppTheme.body(fontSize: 11, color: Colors.grey.shade600),
+                          tr.isTaglish
+                              ? 'Kinakalkula ang sagot mula sa local database...'
+                              : 'Calculating answer from local database...',
+                          style: AppTheme.body(
+                            fontSize: 11,
+                            color: textSecondary,
+                            fontStyle: FontStyle.italic,
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.close_rounded),
-                    onPressed: () => Navigator.pop(context),
+
+                // Text Input Field Bar
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: surfaceColor,
+                    border: Border(top: BorderSide(color: borderColor, width: 1.0)),
                   ),
-                ],
-              ),
-            ),
-
-            // Quick Suggestion Chips
-            Container(
-              height: 48,
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                scrollDirection: Axis.horizontal,
-                itemCount: _quickChips.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  final chip = _quickChips[index];
-                  return ActionChip(
-                    label: Text(
-                      chip,
-                      style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w600),
-                    ),
-                    backgroundColor: isLight ? Colors.grey.shade100 : Colors.grey.shade900,
-                    side: BorderSide(color: borderColor),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                    onPressed: () => _handleSend(chip.replaceAll(RegExp(r'^[^\s]+\s+'), '')),
-                  );
-                },
-              ),
-            ),
-
-            // Messages View
-            Expanded(
-              child: ListView.builder(
-                controller: _scrollController,
-                padding: const EdgeInsets.all(16),
-                itemCount: _messages.length,
-                itemBuilder: (context, index) {
-                  final msg = _messages[index];
-                  return _buildMessageBubble(context, msg, isLight, borderColor);
-                },
-              ),
-            ),
-
-            // Typing Indicator
-            if (_isLoading)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-                child: Row(
-                  children: [
-                    const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      tr.isTaglish ? 'Kinakalkula ang sagot mula sa local database...' : 'Calculating answer from local database...',
-                      style: AppTheme.body(fontSize: 11, color: Colors.grey.shade600, fontStyle: FontStyle.italic),
-                    ),
-                  ],
-                ),
-              ),
-
-            // Text Input Field Bar
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: isLight ? Colors.white : AppColors.surfaceDark,
-                border: Border(top: BorderSide(color: borderColor, width: 1.0)),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _textController,
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: _handleSend,
-                      decoration: InputDecoration(
-                        hintText: tr.isTaglish ? 'Magtanong sa Taglish o Ingles...' : 'Ask in Taglish or English...',
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          borderSide: BorderSide(color: borderColor),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _textController,
+                          textInputAction: TextInputAction.send,
+                          onSubmitted: _handleSend,
+                          cursorColor: accentColor,
+                          style: AppTheme.body(fontSize: 13.5, color: textPrimary),
+                          decoration: InputDecoration(
+                            filled: true,
+                            fillColor: surfaceMuted,
+                            hintText: tr.isTaglish
+                                ? 'Magtanong sa Taglish o Ingles...'
+                                : 'Ask in Taglish or English...',
+                            hintStyle: AppTheme.body(fontSize: 13, color: textSecondary),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(color: borderColor, width: 1.0),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(color: borderColor, width: 1.0),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(color: accentColor, width: 1.2),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      IconButton.filled(
+                        onPressed: () => _handleSend(_textController.text),
+                        icon: const Icon(Icons.send_rounded, size: 19),
+                        style: IconButton.styleFrom(
+                          backgroundColor: accentColor,
+                          foregroundColor: accentForeground,
+                          minimumSize: const Size(44, 44),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  IconButton.filled(
-                    onPressed: () => _handleSend(_textController.text),
-                    icon: const Icon(Icons.send_rounded, size: 20),
-                    style: IconButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+                ),
               ],
             ),
           ),
@@ -344,24 +408,25 @@ class _AssistantDrawerState extends ConsumerState<AssistantDrawer> {
   }
 
   Widget _buildMessageBubble(BuildContext context, ChatMessage msg, bool isLight, Color borderColor) {
+    final textPrimary = isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark;
+    final accentColor = isLight ? AppColors.primary : AppColors.primaryDark;
+    final userBg = isLight ? AppColors.primary : AppColors.primaryDark;
+    final userFg = isLight ? Colors.white : AppColors.backgroundDark;
+    final botBg = isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark;
+
     if (msg.isUser) {
       return Align(
         alignment: Alignment.centerRight,
         child: Container(
           margin: const EdgeInsets.only(bottom: 12, left: 40),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
-            color: AppColors.primary,
-            borderRadius: const BorderRadius.only(
-              topLeft: Radius.circular(16),
-              topRight: Radius.circular(16),
-              bottomLeft: Radius.circular(16),
-              bottomRight: Radius.circular(4),
-            ),
+            color: userBg,
+            borderRadius: BorderRadius.circular(12),
           ),
           child: Text(
             msg.text,
-            style: AppTheme.body(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500),
+            style: AppTheme.body(color: userFg, fontSize: 13, fontWeight: FontWeight.w500),
           ),
         ),
       );
@@ -374,14 +439,9 @@ class _AssistantDrawerState extends ConsumerState<AssistantDrawer> {
         margin: const EdgeInsets.only(bottom: 12, right: 30),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: isLight ? Colors.grey.shade100 : Colors.grey.shade900,
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(16),
-            topRight: Radius.circular(16),
-            bottomRight: Radius.circular(16),
-            bottomLeft: Radius.circular(4),
-          ),
-          border: Border.all(color: borderColor),
+          color: botBg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: borderColor, width: 1.0),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -389,13 +449,17 @@ class _AssistantDrawerState extends ConsumerState<AssistantDrawer> {
             if (resp != null) ...[
               Text(
                 resp.title,
-                style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.primary),
+                style: AppTheme.heading(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                  color: accentColor,
+                ),
               ),
               const SizedBox(height: 6),
             ],
             Text(
               msg.text,
-              style: AppTheme.body(fontSize: 13),
+              style: AppTheme.body(fontSize: 13, color: textPrimary),
             ),
             if (resp != null && resp.bulletPoints.isNotEmpty) ...[
               const SizedBox(height: 8),
@@ -405,11 +469,22 @@ class _AssistantDrawerState extends ConsumerState<AssistantDrawer> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('• ', style: TextStyle(fontWeight: FontWeight.bold)),
+                      Text(
+                        '• ',
+                        style: AppTheme.body(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: textPrimary,
+                        ),
+                      ),
                       Expanded(
                         child: Text(
                           b,
-                          style: AppTheme.body(fontSize: 12, fontWeight: FontWeight.w500),
+                          style: AppTheme.body(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: textPrimary,
+                          ),
                         ),
                       ),
                     ],

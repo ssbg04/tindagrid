@@ -231,7 +231,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       padding: const EdgeInsets.all(3),
                       decoration: BoxDecoration(
                         color: isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark,
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: borderColor, width: 0.8),
                       ),
                       child: Row(
@@ -309,6 +309,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     required Color borderColor,
     required Color subColor,
   }) {
+    final activeBg = isLight ? AppColors.primary : AppColors.primaryDark;
+    final activeFg = isLight ? Colors.white : AppColors.backgroundDark;
+
     Widget modePill({
       required bool active,
       required IconData icon,
@@ -318,13 +321,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       return Expanded(
         child: OutlinedButton(
           style: OutlinedButton.styleFrom(
-            backgroundColor: active ? AppColors.primary : Colors.transparent,
+            backgroundColor: active ? activeBg : Colors.transparent,
             foregroundColor: active
-                ? Colors.white
+                ? activeFg
                 : (isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark),
-            side: BorderSide(color: active ? AppColors.primary : borderColor),
+            side: BorderSide(color: active ? activeBg : borderColor),
             padding: const EdgeInsets.symmetric(vertical: 10),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
           onPressed: onTap,
           child: Row(
@@ -347,13 +350,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       return Expanded(
         child: OutlinedButton(
           style: OutlinedButton.styleFrom(
-            backgroundColor: active ? AppColors.primary : Colors.transparent,
+            backgroundColor: active ? activeBg : Colors.transparent,
             foregroundColor: active
-                ? Colors.white
+                ? activeFg
                 : (isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark),
-            side: BorderSide(color: active ? AppColors.primary : borderColor),
+            side: BorderSide(color: active ? activeBg : borderColor),
             padding: const EdgeInsets.symmetric(vertical: 10),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
           onPressed: onTap,
           child: Text(label, style: AppTheme.body(fontWeight: FontWeight.w700, fontSize: 12.5)),
@@ -483,6 +486,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     required Color borderColor,
     required Color subColor,
   }) {
+    final accentColor = isLight ? AppColors.primary : AppColors.primaryDark;
+    final warningColor = isLight ? AppColors.warning : AppColors.warningDark;
+
     return TindaCard(
       clipBehavior: Clip.antiAlias,
       child: Padding(
@@ -495,7 +501,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.cloud_sync_rounded, color: isLight ? AppColors.primary : AppColors.primaryDark, size: 20),
+                    Icon(Icons.cloud_sync_rounded, color: accentColor, size: 20),
                     const SizedBox(width: 8),
                     Text(
                       tr.cloudBackupTitle,
@@ -507,18 +513,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
                     color: syncState.isOnline
-                        ? (isLight ? AppColors.primaryLight : AppColors.primaryDark.withValues(alpha: 0.22))
-                        : Colors.amber.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(8),
+                        ? (isLight ? AppColors.primaryLight : AppColors.primaryDark.withValues(alpha: 0.16))
+                        : warningColor.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       CircleAvatar(
                         radius: 4,
-                        backgroundColor: syncState.isOnline
-                            ? (isLight ? AppColors.primary : AppColors.primaryDark)
-                            : Colors.amber.shade800,
+                        backgroundColor: syncState.isOnline ? accentColor : warningColor,
                       ),
                       const SizedBox(width: 6),
                       Text(
@@ -528,9 +532,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         style: AppTheme.body(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: syncState.isOnline
-                              ? (isLight ? AppColors.primary : AppColors.primaryDark)
-                              : Colors.amber.shade900,
+                          color: syncState.isOnline ? accentColor : warningColor,
                         ),
                       ),
                     ],
@@ -571,9 +573,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
                           color: syncState.pendingCount > 0
-                              ? Colors.amber.withValues(alpha: 0.2)
-                              : (isLight ? AppColors.primaryLight : AppColors.primaryDark.withValues(alpha: 0.22)),
-                          borderRadius: BorderRadius.circular(6),
+                              ? warningColor.withValues(alpha: 0.16)
+                              : (isLight ? AppColors.primaryLight : AppColors.primaryDark.withValues(alpha: 0.16)),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
                           syncState.pendingCount > 0
@@ -582,9 +584,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           style: AppTheme.body(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: syncState.pendingCount > 0
-                                ? Colors.amber.shade900
-                                : (isLight ? AppColors.primary : AppColors.primaryDark),
+                            color: syncState.pendingCount > 0 ? warningColor : accentColor,
                           ),
                         ),
                       ),
@@ -661,10 +661,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             }
                           },
                     icon: syncState.isSyncing
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 16,
                             height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: isLight ? Colors.white : AppColors.backgroundDark,
+                            ),
                           )
                         : const Icon(Icons.sync_rounded, size: 18),
                     label: Text(
@@ -695,7 +698,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                         ? 'Mag-sign in muna bago mag-restore mula sa cloud.'
                                         : 'Sign in first to restore data from cloud.',
                                   ),
-                                  backgroundColor: Colors.amber.shade800,
+                                  backgroundColor: AppColors.warning,
                                 ),
                               );
                               return;
@@ -705,7 +708,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               builder: (ctx) => AlertDialog(
                                 title: Row(
                                   children: [
-                                    const Icon(Icons.settings_backup_restore_rounded, color: AppColors.primary),
+                                    Icon(Icons.settings_backup_restore_rounded, color: accentColor),
                                     const SizedBox(width: 8),
                                     Text(
                                       'Disaster Recovery',
@@ -725,7 +728,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                     child: Text(tr.isTaglish ? 'Kanselahin' : 'Cancel'),
                                   ),
                                   ElevatedButton(
-                                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
                                     onPressed: () => Navigator.of(ctx).pop(true),
                                     child: Text(
                                       tr.isTaglish ? 'I-restore Ngayon' : 'Restore Now',
@@ -754,7 +756,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 scaffold.showSnackBar(
                                   SnackBar(
                                     content: Text('Disaster Recovery Error: $e'),
-                                    backgroundColor: Colors.red.shade700,
+                                    backgroundColor: AppColors.alert,
                                   ),
                                 );
                               }
@@ -809,7 +811,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 height: 36,
                 decoration: BoxDecoration(
                   color: isLight ? AppColors.primaryLight : AppColors.surfaceMutedDark,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: borderColor),
                 ),
                 child: Icon(Icons.lock_outline_rounded, color: accentColor, size: 17),
@@ -829,7 +831,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
                         color: successColor.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
                         tr.isTaglish ? 'Aktibo' : 'Active',
@@ -878,7 +880,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(12),
                               border: Border.all(color: borderColor),
                             ),
                             child: Column(
@@ -924,7 +926,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         minimumSize: const Size(0, 36),
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                         side: BorderSide(color: borderColor),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         visualDensity: VisualDensity.compact,
                       ),
                       onPressed: () => _exportLocalBackupJson(context, ref, tr),
@@ -936,7 +938,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         minimumSize: const Size(0, 36),
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                         side: BorderSide(color: borderColor),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         visualDensity: VisualDensity.compact,
                       ),
                       onPressed: () => _showImportLocalBackupModal(context, ref, tr),
@@ -985,7 +987,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       minimumSize: const Size(0, 36),
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       side: BorderSide(color: borderColor),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       visualDensity: VisualDensity.compact,
                     ),
                     onPressed: () => _testCloudConnection(context, tr),
@@ -1008,7 +1010,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   height: 36,
                   decoration: BoxDecoration(
                     color: (isLight ? AppColors.alert : AppColors.alertDark).withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
                     Icons.delete_outline_rounded,
@@ -1226,141 +1228,141 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     await showTindaAdaptiveModal<void>(
       context,
-      builder: (ctx, isDialog) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  tr.isTaglish ? 'I-import ang Local Backup (JSON)' : 'Import Local Backup (JSON)',
-                  style: AppTheme.heading(fontSize: 17, fontWeight: FontWeight.w700),
-                ),
-              ),
-              if (isDialog)
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.close_rounded),
-                  onPressed: () => Navigator.pop(ctx),
-                ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            tr.isTaglish
-                ? 'I-paste ang JSON mula sa "Copy JSON" para maibalik ang paninda at utang offline.'
-                : 'Paste JSON exported from "Copy JSON" to restore products and debts offline.',
-            style: AppTheme.body(fontSize: 12, color: Colors.grey.shade600),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: jsonCtrl,
-            maxLines: 6,
-            decoration: const InputDecoration(
-              hintText: '{"exportedAt": "...", "products": [...], "debts": [...]}',
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              OutlinedButton.icon(
-                onPressed: () async {
-                  final clip = await Clipboard.getData('text/plain');
-                  if (clip?.text != null) {
-                    jsonCtrl.text = clip!.text!;
-                  }
-                },
-                icon: const Icon(Icons.paste_rounded, size: 16),
-                label: Text(tr.isTaglish ? 'I-paste' : 'Paste'),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
+      builder: (ctx, isDialog) {
+        final isLight = Theme.of(ctx).brightness == Brightness.light;
+        final subColor = isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    tr.isTaglish ? 'I-import ang Local Backup (JSON)' : 'Import Local Backup (JSON)',
+                    style: AppTheme.heading(fontSize: 17, fontWeight: FontWeight.w700),
                   ),
+                ),
+                if (isDialog)
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              tr.isTaglish
+                  ? 'I-paste ang JSON mula sa "Copy JSON" para maibalik ang paninda at utang offline.'
+                  : 'Paste JSON exported from "Copy JSON" to restore products and debts offline.',
+              style: AppTheme.body(fontSize: 12, color: subColor),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: jsonCtrl,
+              maxLines: 6,
+              decoration: const InputDecoration(
+                hintText: '{"exportedAt": "...", "products": [...], "debts": [...]}',
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                OutlinedButton.icon(
                   onPressed: () async {
-                    final scaffold = ScaffoldMessenger.of(context);
-                    try {
-                      final raw = jsonDecode(jsonCtrl.text.trim()) as Map<String, dynamic>;
-                      final db = ref.read(databaseProvider);
-                      int pCount = 0;
-                      int dCount = 0;
-
-                      final prodList = (raw['products'] as List?) ?? const [];
-                      for (final item in prodList) {
-                        if (item is! Map<String, dynamic>) continue;
-                        final id = item['id'] as String?;
-                        final name = item['name'] as String?;
-                        if (id == null || name == null) continue;
-                        await db.saveProduct(
-                          ProductsCompanion(
-                            id: drift.Value(id),
-                            barcode: drift.Value(item['barcode'] as String?),
-                            name: drift.Value(name),
-                            category: drift.Value((item['category'] as String?) ?? 'General'),
-                            costPrice: drift.Value(((item['costPrice'] as num?) ?? 0).toDouble()),
-                            sellingPrice: drift.Value(((item['sellingPrice'] as num?) ?? 0).toDouble()),
-                            currentStock: drift.Value(((item['currentStock'] as num?) ?? 0).toDouble()),
-                            unit: drift.Value((item['unit'] as String?) ?? 'piece'),
-                            isTingi: drift.Value((item['isTingi'] as bool?) ?? false),
-                            isDeleted: const drift.Value(false),
-                            updatedAt: drift.Value(DateTime.now()),
-                          ),
-                        );
-                        pCount++;
-                      }
-
-                      final debtList = (raw['debts'] as List?) ?? const [];
-                      for (final item in debtList) {
-                        if (item is! Map<String, dynamic>) continue;
-                        final id = item['id'] as String?;
-                        final name = item['customerName'] as String?;
-                        if (id == null || name == null) continue;
-                        await db.into(db.debts).insertOnConflictUpdate(
-                              DebtsCompanion(
-                                id: drift.Value(id),
-                                customerName: drift.Value(name),
-                                customerPhone: drift.Value(item['customerPhone'] as String?),
-                                totalAmount: drift.Value(((item['totalAmount'] as num?) ?? 0).toDouble()),
-                                remainingBalance: drift.Value(((item['remainingBalance'] as num?) ?? 0).toDouble()),
-                                status: drift.Value((item['status'] as String?) ?? 'UNPAID'),
-                                notes: drift.Value(item['notes'] as String?),
-                                updatedAt: drift.Value(DateTime.now()),
-                              ),
-                            );
-                        dCount++;
-                      }
-
-                      if (ctx.mounted) Navigator.pop(ctx);
-                      scaffold.showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            tr.isTaglish
-                                ? 'Na-import: $pCount paninda, $dCount utang!'
-                                : 'Imported $pCount products and $dCount debts!',
-                          ),
-                          backgroundColor: AppColors.primary,
-                        ),
-                      );
-                    } catch (e) {
-                      scaffold.showSnackBar(
-                        SnackBar(
-                          content: Text('Invalid backup JSON: $e'),
-                          backgroundColor: Colors.red.shade700,
-                        ),
-                      );
+                    final clip = await Clipboard.getData('text/plain');
+                    if (clip?.text != null) {
+                      jsonCtrl.text = clip!.text!;
                     }
                   },
-                  child: Text(tr.isTaglish ? 'I-import Ngayon' : 'Import Now'),
+                  icon: const Icon(Icons.paste_rounded, size: 16),
+                  label: Text(tr.isTaglish ? 'I-paste' : 'Paste'),
                 ),
-              ),
-            ],
-          ),
-        ],
-      ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      final scaffold = ScaffoldMessenger.of(context);
+                      try {
+                        final raw = jsonDecode(jsonCtrl.text.trim()) as Map<String, dynamic>;
+                        final db = ref.read(databaseProvider);
+                        int pCount = 0;
+                        int dCount = 0;
+
+                        final prodList = (raw['products'] as List?) ?? const [];
+                        for (final item in prodList) {
+                          if (item is! Map<String, dynamic>) continue;
+                          final id = item['id'] as String?;
+                          final name = item['name'] as String?;
+                          if (id == null || name == null) continue;
+                          await db.saveProduct(
+                            ProductsCompanion(
+                              id: drift.Value(id),
+                              barcode: drift.Value(item['barcode'] as String?),
+                              name: drift.Value(name),
+                              category: drift.Value((item['category'] as String?) ?? 'General'),
+                              costPrice: drift.Value(((item['costPrice'] as num?) ?? 0).toDouble()),
+                              sellingPrice: drift.Value(((item['sellingPrice'] as num?) ?? 0).toDouble()),
+                              currentStock: drift.Value(((item['currentStock'] as num?) ?? 0).toDouble()),
+                              unit: drift.Value((item['unit'] as String?) ?? 'piece'),
+                              isTingi: drift.Value((item['isTingi'] as bool?) ?? false),
+                              isDeleted: const drift.Value(false),
+                              updatedAt: drift.Value(DateTime.now()),
+                            ),
+                          );
+                          pCount++;
+                        }
+
+                        final debtList = (raw['debts'] as List?) ?? const [];
+                        for (final item in debtList) {
+                          if (item is! Map<String, dynamic>) continue;
+                          final id = item['id'] as String?;
+                          final name = item['customerName'] as String?;
+                          if (id == null || name == null) continue;
+                          await db.into(db.debts).insertOnConflictUpdate(
+                                DebtsCompanion(
+                                  id: drift.Value(id),
+                                  customerName: drift.Value(name),
+                                  customerPhone: drift.Value(item['customerPhone'] as String?),
+                                  totalAmount: drift.Value(((item['totalAmount'] as num?) ?? 0).toDouble()),
+                                  remainingBalance: drift.Value(((item['remainingBalance'] as num?) ?? 0).toDouble()),
+                                  status: drift.Value((item['status'] as String?) ?? 'UNPAID'),
+                                  notes: drift.Value(item['notes'] as String?),
+                                  updatedAt: drift.Value(DateTime.now()),
+                                ),
+                              );
+                          dCount++;
+                        }
+
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        scaffold.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              tr.isTaglish
+                                  ? 'Na-import: $pCount paninda, $dCount utang!'
+                                  : 'Imported $pCount products and $dCount debts!',
+                            ),
+                            backgroundColor: AppColors.primary,
+                          ),
+                        );
+                      } catch (e) {
+                        scaffold.showSnackBar(
+                          SnackBar(
+                            content: Text('Invalid backup JSON: $e'),
+                            backgroundColor: AppColors.alert,
+                          ),
+                        );
+                      }
+                    },
+                    child: Text(tr.isTaglish ? 'I-import Ngayon' : 'Import Now'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -1450,7 +1452,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   const SizedBox(height: 8),
                   Text(
                     dialogErr!,
-                    style: AppTheme.body(fontSize: 11.5, color: AppColors.alertDark),
+                    style: AppTheme.body(
+                      fontSize: 11.5,
+                      color: Theme.of(dCtx).brightness == Brightness.light
+                          ? AppColors.alert
+                          : AppColors.alertDark,
+                    ),
                   ),
                 ],
               ],
@@ -1852,7 +1859,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         scaffold.showSnackBar(
           SnackBar(
             content: Text('API HTTP ${res.statusCode} (${sw.elapsedMilliseconds}ms)'),
-            backgroundColor: Colors.amber.shade800,
+            backgroundColor: AppColors.warning,
           ),
         );
       }
@@ -1861,7 +1868,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       scaffold.showSnackBar(
         SnackBar(
           content: Text('Connection failed (${sw.elapsedMilliseconds}ms): $e'),
-          backgroundColor: Colors.red.shade700,
+          backgroundColor: AppColors.alert,
         ),
       );
     }
@@ -1929,7 +1936,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       scaffold.showSnackBar(
         SnackBar(
           content: Text('Backup export failed: $e'),
-          backgroundColor: Colors.red.shade700,
+          backgroundColor: AppColors.alert,
         ),
       );
     }
@@ -2052,7 +2059,7 @@ class _CloudAccountSection extends ConsumerWidget {
                 side: BorderSide(color: borderColor),
                 elevation: 0,
                 minimumSize: const Size.fromHeight(44),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               onPressed: isLoading
                   ? null
@@ -2074,7 +2081,7 @@ class _CloudAccountSection extends ConsumerWidget {
                         scaffold.showSnackBar(
                           SnackBar(
                             content: Text('Google Sign-In: $e'),
-                            backgroundColor: Colors.red.shade700,
+                            backgroundColor: AppColors.alert,
                           ),
                         );
                       }
@@ -2085,7 +2092,11 @@ class _CloudAccountSection extends ConsumerWidget {
                       height: 16,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.g_mobiledata_rounded, size: 24, color: AppColors.primary),
+                  : Icon(
+                      Icons.g_mobiledata_rounded,
+                      size: 24,
+                      color: isLight ? AppColors.primary : AppColors.primaryDark,
+                    ),
               label: Text(
                 isTaglish ? 'Mag-sign in gamit ang Google' : 'Continue with Google',
                 style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 13),
@@ -2097,7 +2108,7 @@ class _CloudAccountSection extends ConsumerWidget {
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(40),
               side: BorderSide(color: borderColor),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             onPressed: isLoading ? null : () => _showEmailAuthDialog(context, ref),
             icon: const Icon(Icons.email_outlined, size: 16),
@@ -2191,7 +2202,7 @@ class _CloudAccountSection extends ConsumerWidget {
                   scaffold.showSnackBar(
                     SnackBar(
                       content: Text('Auth Error: $e'),
-                      backgroundColor: Colors.red.shade700,
+                      backgroundColor: AppColors.alert,
                     ),
                   );
                 }
