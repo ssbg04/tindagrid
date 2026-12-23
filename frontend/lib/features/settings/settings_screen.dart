@@ -76,8 +76,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       subColor: subColor,
     );
 
+    final isSignedIn = authState.isAuthenticated;
+    final effectiveTab = (!isSignedIn && _selectedTab == 1) ? 0 : _selectedTab;
+
     List<Widget> activeSectionWidgets() {
-      switch (_selectedTab) {
+      switch (effectiveTab) {
         case 1:
           return const [
             StorefrontSettingsCard(),
@@ -95,6 +98,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     final categories = [
       (
+        id: 0,
         icon: Icons.tune_rounded,
         label: tr.isTaglish ? 'Pangkalahatan' : 'General',
         shortLabel: tr.isTaglish ? 'General' : 'General',
@@ -102,13 +106,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ? '${syncState.pendingCount} pending sync'
             : (tr.isTaglish ? 'Tema, Wika at Sync' : 'Theme, Sound & Sync'),
       ),
+      if (isSignedIn)
+        (
+          id: 1,
+          icon: Icons.storefront_rounded,
+          label: 'Storefront',
+          shortLabel: 'Storefront',
+          subtitle: tr.isTaglish ? 'Profile at Web Storefront' : 'Store Profile & Web Link',
+        ),
       (
-        icon: Icons.storefront_rounded,
-        label: 'Storefront',
-        shortLabel: 'Storefront',
-        subtitle: tr.isTaglish ? 'Profile at Web Storefront' : 'Store Profile & Web Link',
-      ),
-      (
+        id: 2,
         icon: Icons.shield_outlined,
         label: tr.isTaglish ? 'Seguridad at Backup' : 'Security & Data',
         shortLabel: tr.isTaglish ? 'Seguridad' : 'Security',
@@ -146,11 +153,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 if (i > 0)
                                   Divider(height: 1, thickness: 1, color: borderColor),
                                 Material(
-                                  color: _selectedTab == i
-                                      ? AppColors.primary.withValues(alpha: 0.10)
+                                  color: effectiveTab == categories[i].id
+                                      ? accentColor.withValues(alpha: 0.10)
                                       : Colors.transparent,
                                   child: InkWell(
-                                    onTap: () => setState(() => _selectedTab = i),
+                                    onTap: () => setState(() => _selectedTab = categories[i].id),
                                     child: Padding(
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 14,
@@ -161,7 +168,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                           Icon(
                                             categories[i].icon,
                                             size: 19,
-                                            color: _selectedTab == i ? AppColors.primary : subColor,
+                                            color: effectiveTab == categories[i].id
+                                                ? accentColor
+                                                : subColor,
                                           ),
                                           const SizedBox(width: 10),
                                           Expanded(
@@ -173,8 +182,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                                   style: AppTheme.heading(
                                                     fontSize: 13.5,
                                                     fontWeight: FontWeight.w700,
-                                                    color: _selectedTab == i
-                                                        ? AppColors.primary
+                                                    color: effectiveTab == categories[i].id
+                                                        ? accentColor
                                                         : null,
                                                   ),
                                                 ),
@@ -233,12 +242,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             Expanded(
                               child: InkWell(
                                 borderRadius: BorderRadius.circular(11),
-                                onTap: () => setState(() => _selectedTab = i),
+                                onTap: () => setState(() => _selectedTab = categories[i].id),
                                 child: AnimatedContainer(
                                   duration: const Duration(milliseconds: 160),
                                   padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
                                   decoration: BoxDecoration(
-                                    color: _selectedTab == i
+                                    color: effectiveTab == categories[i].id
                                         ? (isLight ? AppColors.surfaceLight : AppColors.surfaceDark)
                                         : Colors.transparent,
                                     borderRadius: BorderRadius.circular(11),
@@ -249,7 +258,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                       Icon(
                                         categories[i].icon,
                                         size: 14,
-                                        color: _selectedTab == i ? accentColor : subColor,
+                                        color: effectiveTab == categories[i].id
+                                            ? accentColor
+                                            : subColor,
                                       ),
                                       const SizedBox(width: 5),
                                       Flexible(
@@ -260,7 +271,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                           style: AppTheme.heading(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w700,
-                                            color: _selectedTab == i ? accentColor : subColor,
+                                            color: effectiveTab == categories[i].id
+                                                ? accentColor
+                                                : subColor,
                                           ),
                                         ),
                                       ),
