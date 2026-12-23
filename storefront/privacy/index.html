@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — TindaGrid</title>
+  <meta name="description" content="TindaGrid Privacy Policy — how we collect, use, store, and protect your store data under the Philippine Data Privacy Act (RA 10173)." />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="stylesheet" href="/styles.css?v=6" />
+  <style>
+    .legal-wrap { max-width: 760px; margin: 0 auto; padding: 36px 20px 64px; }
+    .legal-wrap h1 { font-size: 28px; margin-bottom: 6px; }
+    .legal-meta { font-size: 13px; opacity: 0.7; margin-bottom: 28px; }
+    .legal-wrap h2 { font-size: 17px; margin: 26px 0 8px; }
+    .legal-wrap p, .legal-wrap li { font-size: 14.5px; line-height: 1.65; }
+    .legal-wrap ul { padding-left: 20px; margin: 8px 0 12px; }
+    .legal-card { border: 1px solid var(--border, #e4e8ef); border-radius: 12px; padding: 16px 18px; margin: 16px 0; }
+    .legal-links { display: flex; gap: 16px; margin-top: 28px; font-size: 13.5px; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="/" class="brand">
+        <img src="/logo.png" alt="TindaGrid" class="brand-logo" width="30" height="30" />
+        <span class="brand-name">TindaGrid</span>
+      </a>
+      <nav class="header-nav" aria-label="Primary">
+        <a href="/" class="nav-link">Home</a>
+        <a href="/data-deletion" class="nav-link">Data Deletion</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="legal-wrap">
+    <h1>Privacy Policy</h1>
+    <p class="legal-meta">Effective Date: December 23, 2026 &middot; TindaGrid (tindagrid.us.ci)</p>
+
+    <div class="legal-card">
+      <strong>Offline-First by Default:</strong> TindaGrid works fully offline on your device without requiring an account. Cloud collection only happens if you choose to sign in and enable Cloud Sync or a Public Web Storefront.
+    </div>
+
+    <h2>1. Information We Collect</h2>
+    <ul>
+      <li><strong>Account Information:</strong> When you sign in using Google, Facebook, or Email, we receive your name, email address, and OAuth provider ID to authenticate your account.</li>
+      <li><strong>Store &amp; POS Data (Cloud Sync):</strong> If you sign in and sync, we store your store profile (store name, optional phone, address, GPS pin, receipt footer), product catalog, sales history, customer debt ledgers, and e-wallet float records so you can back up and restore your store across devices.</li>
+      <li><strong>Uploaded Photos:</strong> Storefront cover photos or product images you explicitly upload are stored on Cloudflare R2 object storage.</li>
+    </ul>
+
+    <h2>2. How We Use Your Information</h2>
+    <ul>
+      <li>Authenticate your account and keep your store data synced across devices.</li>
+      <li>Display your public neighborhood catalog at <code>tindagrid.us.ci/&lt;your-slug&gt;</code> only when you turn on <strong>Public Storefront Visible</strong>.</li>
+      <li>Improve app stability and prevent abuse.</li>
+    </ul>
+    <p>We do <strong>not</strong> sell your personal information, phone numbers, or customer debt lists to third parties.</p>
+
+    <h2>3. Third-Party Infrastructure &amp; OAuth Providers</h2>
+    <ul>
+      <li><strong>Google &amp; Meta (Facebook):</strong> Used solely for optional OAuth sign-in when you tap Continue with Google or Continue with Facebook.</li>
+      <li><strong>Neon PostgreSQL &amp; Fly.io:</strong> Encrypted cloud database and API hosting for optional cloud sync.</li>
+      <li><strong>Cloudflare R2 &amp; Pages:</strong> Image storage and public storefront web hosting.</li>
+    </ul>
+
+    <h2>4. Data Retention &amp; Deletion (RA 10173 / Google Play / Meta)</h2>
+    <p>You retain full ownership of your data in compliance with the Philippine Data Privacy Act of 2012 (Republic Act No. 10173). You can permanently delete your cloud account, synced store data, public storefront, and uploaded photos at any time directly inside the TindaGrid app.</p>
+    <p>See full step-by-step instructions on our <a href="/data-deletion">Data Deletion page</a>.</p>
+
+    <h2>5. Security</h2>
+    <p>All network traffic uses HTTPS/TLS encryption. Local Store PINs and session tokens are stored in platform-encrypted secure storage on your device.</p>
+
+    <h2>6. Contact</h2>
+    <p>For privacy requests or questions, contact the TindaGrid team at <strong>support@tindagrid.us.ci</strong>.</p>
+
+    <div class="legal-links">
+      <a href="/">&larr; Back to TindaGrid</a>
+      <a href="/data-deletion">Account &amp; Data Deletion &rarr;</a>
+    </div>
+  </main>
+</body>
+</html>

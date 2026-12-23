@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TindaGrid</string>
+    <string name="facebook_app_id">2588091855014902</string>
+    <string name="fb_login_protocol_scheme">fb2588091855014902</string>
+    <string name="facebook_client_token">63adc47fcc45078d7db04999b82d5019</string>
+</resources>

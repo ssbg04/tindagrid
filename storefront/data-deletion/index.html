@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Data Deletion Instructions — TindaGrid</title>
+  <meta name="description" content="How to permanently delete your TindaGrid cloud account, synced store data, and Facebook/Google OAuth data." />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="stylesheet" href="/styles.css?v=6" />
+  <style>
+    .legal-wrap { max-width: 760px; margin: 0 auto; padding: 36px 20px 64px; }
+    .legal-wrap h1 { font-size: 28px; margin-bottom: 6px; }
+    .legal-meta { font-size: 13px; opacity: 0.7; margin-bottom: 28px; }
+    .legal-wrap h2 { font-size: 17px; margin: 26px 0 8px; }
+    .legal-wrap p, .legal-wrap li { font-size: 14.5px; line-height: 1.65; }
+    .legal-wrap ol, .legal-wrap ul { padding-left: 20px; margin: 8px 0 12px; }
+    .legal-card { border: 1px solid var(--border, #e4e8ef); border-radius: 12px; padding: 16px 18px; margin: 16px 0; }
+    .legal-links { display: flex; gap: 16px; margin-top: 28px; font-size: 13.5px; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="/" class="brand">
+        <img src="/logo.png" alt="TindaGrid" class="brand-logo" width="30" height="30" />
+        <span class="brand-name">TindaGrid</span>
+      </a>
+      <nav class="header-nav" aria-label="Primary">
+        <a href="/" class="nav-link">Home</a>
+        <a href="/privacy" class="nav-link">Privacy Policy</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="legal-wrap">
+    <h1>Account &amp; Data Deletion</h1>
+    <p class="legal-meta">TindaGrid &middot; Self-Service Deletion Instructions</p>
+
+    <div class="legal-card">
+      <strong>Instant In-App Deletion:</strong> You can delete your TindaGrid cloud account and all associated data immediately inside the app.
+    </div>
+
+    <h2>Option 1: Delete Inside the TindaGrid App (Recommended)</h2>
+    <ol>
+      <li>Open the <strong>TindaGrid</strong> app while signed in.</li>
+      <li>Go to the <strong>Settings</strong> tab and select <strong>Security</strong>.</li>
+      <li>Scroll to <strong>Danger Zone</strong> and tap <strong>Delete Account</strong>.</li>
+      <li>Optionally check <em>Also wipe local store data on this device</em> if you want to erase offline SQLite records too.</li>
+      <li>Type <code>DELETE</code> and tap <strong>Delete</strong>.</li>
+    </ol>
+
+    <h2>What Gets Permanently Deleted</h2>
+    <ul>
+      <li>Your authentication account (Google, Facebook, or Email OAuth record and sessions).</li>
+      <li>Your merchant profile, synced inventory, sales records, customer debts, and e-wallet ledger backups in Neon PostgreSQL.</li>
+      <li>Your public storefront page and all uploaded photos in Cloudflare R2 storage.</li>
+    </ul>
+
+    <h2>Option 2: Request Deletion by Email</h2>
+    <p>If you no longer have access to the app, email <strong>support@tindagrid.us.ci</strong> from the email address linked to your TindaGrid account with subject <code>Delete My TindaGrid Account</code>. Requests are processed within 7 days.</p>
+
+    <h2>Revoking Facebook / Google App Access</h2>
+    <p>You can also revoke TindaGrid's OAuth permission anytime from your Facebook <em>Settings &amp; Privacy &rarr; Apps and Websites</em> or your Google Account <em>Third-party apps &amp; services</em>.</p>
+
+    <div class="legal-links">
+      <a href="/">&larr; Back to TindaGrid</a>
+      <a href="/privacy">Privacy Policy &rarr;</a>
+    </div>
+  </main>
+</body>
+</html>

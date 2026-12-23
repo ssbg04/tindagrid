@@ -2694,7 +2694,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 }
 
-class _CloudAccountSection extends ConsumerWidget {
+class _CloudAccountSection extends ConsumerStatefulWidget {
   final dynamic authState;
   final bool isTaglish;
   final bool isLight;
@@ -2707,15 +2707,28 @@ class _CloudAccountSection extends ConsumerWidget {
     required this.borderColor,
   });
 
+  @override
+  ConsumerState<_CloudAccountSection> createState() => _CloudAccountSectionState();
+}
+
+class _CloudAccountSectionState extends ConsumerState<_CloudAccountSection> {
+  String? _activeProvider;
+
   bool get _supportsGoogleSignIn =>
       kIsWeb ||
       defaultTargetPlatform == TargetPlatform.android ||
       defaultTargetPlatform == TargetPlatform.iOS;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final authState = widget.authState;
+    final isTaglish = widget.isTaglish;
+    final isLight = widget.isLight;
+    final borderColor = widget.borderColor;
     final isAuthenticated = authState.isAuthenticated == true;
-    final isLoading = authState.isLoading == true;
+    final isLoading = authState.isLoading == true || _activeProvider != null;
+    final googleLoading = _activeProvider == 'google';
+    final facebookLoading = _activeProvider == 'facebook';
 
     if (isAuthenticated && authState.user != null) {
       return Container(
@@ -2814,6 +2827,7 @@ class _CloudAccountSection extends ConsumerWidget {
               onPressed: isLoading
                   ? null
                   : () async {
+                      setState(() => _activeProvider = 'google');
                       try {
                         await ref.read(authProvider.notifier).signInWithGoogle();
                         if (context.mounted) {
@@ -2833,9 +2847,11 @@ class _CloudAccountSection extends ConsumerWidget {
                             type: TindaToastType.error,
                           );
                         }
+                      } finally {
+                        if (mounted) setState(() => _activeProvider = null);
                       }
                     },
-              icon: isLoading
+              icon: googleLoading
                   ? SizedBox(
                       width: 16,
                       height: 16,
@@ -2867,6 +2883,7 @@ class _CloudAccountSection extends ConsumerWidget {
             onPressed: isLoading
                 ? null
                 : () async {
+                    setState(() => _activeProvider = 'facebook');
                     try {
                       await ref.read(authProvider.notifier).signInWithFacebook();
                       if (context.mounted) {
@@ -2886,9 +2903,11 @@ class _CloudAccountSection extends ConsumerWidget {
                           type: TindaToastType.error,
                         );
                       }
+                    } finally {
+                      if (mounted) setState(() => _activeProvider = null);
                     }
                   },
-            icon: isLoading
+            icon: facebookLoading
                 ? const SizedBox(
                     width: 16,
                     height: 16,
@@ -2923,6 +2942,7 @@ class _CloudAccountSection extends ConsumerWidget {
   }
 
   Future<void> _showEmailAuthDialog(BuildContext context, WidgetRef ref) async {
+    final isTaglish = widget.isTaglish;
     final nameCtrl = TextEditingController();
     final emailCtrl = TextEditingController();
     final passwordCtrl = TextEditingController();

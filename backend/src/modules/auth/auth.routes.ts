@@ -5,6 +5,7 @@ import { createR2Storage } from '../../lib/r2.js';
 import { requireMerchantAuth } from '../../middleware/auth.js';
 import type { AppDeps, AppEnv } from '../../types.js';
 import {
+  facebookAccessTokenSchema,
   googleAccessTokenSchema,
   loginSchema,
   recoverPinSchema,
@@ -81,6 +82,12 @@ export function createAuthRoutes({
   app.post('/google-access-token', async (c) => {
     const dto = await parseJsonBody(c, googleAccessTokenSchema);
     const result = await authService.loginWithGoogleAccessToken(dto.accessToken);
+    return c.json(result, 200);
+  });
+
+  app.post('/facebook-access-token', async (c) => {
+    const dto = await parseJsonBody(c, facebookAccessTokenSchema);
+    const result = await authService.loginWithFacebookAccessToken(dto.accessToken);
     return c.json(result, 200);
   });
 
