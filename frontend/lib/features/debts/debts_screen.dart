@@ -987,19 +987,36 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                             );
 
                             return Container(
-                              margin: const EdgeInsets.only(bottom: 16),
-                              padding: const EdgeInsets.all(14),
+                              margin: const EdgeInsets.only(bottom: 14),
+                              padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: Colors.red.shade50,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: Colors.red.shade400, width: 1.5),
+                                color: isLight
+                                    ? AppColors.alertLight
+                                    : AppColors.alertDark.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: isLight
+                                      ? AppColors.alert.withValues(alpha: 0.4)
+                                      : AppColors.alertDark.withValues(alpha: 0.45),
+                                  width: 1.0,
+                                ),
                               ),
                               child: Row(
                                 children: [
-                                  CircleAvatar(
-                                    backgroundColor: Colors.red.shade100,
-                                    radius: 18,
-                                    child: const Icon(Icons.alarm_rounded, color: Colors.red, size: 20),
+                                  Container(
+                                    width: 36,
+                                    height: 36,
+                                    decoration: BoxDecoration(
+                                      color: isLight
+                                          ? Colors.white.withValues(alpha: 0.7)
+                                          : AppColors.alertDark.withValues(alpha: 0.16),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Icon(
+                                      Icons.alarm_rounded,
+                                      color: isLight ? AppColors.alert : AppColors.alertDark,
+                                      size: 19,
+                                    ),
                                   ),
                                   const SizedBox(width: 12),
                                   Expanded(
@@ -1010,14 +1027,23 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                                           tr.isTaglish
                                               ? 'BABALA: Utang sa Bodega Due sa Loob ng 48 Oras!'
                                               : 'URGENT: Supplier Debts Due within 48 Hours!',
-                                          style: AppTheme.heading(fontWeight: FontWeight.w800, fontSize: 13, color: Colors.red.shade900),
+                                          style: AppTheme.heading(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 13,
+                                            color: isLight ? Colors.red.shade900 : AppColors.alertDark,
+                                          ),
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
                                           tr.isTaglish
                                               ? '${urgentPayables.length} delivery van / bodega ang dapat bayaran (Kabuuang ₱${urgentTotal.toStringAsFixed(2)})'
                                               : '${urgentPayables.length} suppliers due (Total ₱${urgentTotal.toStringAsFixed(2)})',
-                                          style: AppTheme.body(fontSize: 11, color: Colors.red.shade800),
+                                          style: AppTheme.body(
+                                            fontSize: 11,
+                                            color: isLight
+                                                ? Colors.red.shade800
+                                                : AppColors.textPrimaryDark,
+                                          ),
                                         ),
                                       ],
                                     ),

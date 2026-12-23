@@ -332,7 +332,7 @@ Future<void> showPosCheckoutModal({
                                   : (isLight
                                       ? AppColors.alertLight.withAlpha(200)
                                       : AppColors.alertDark.withValues(alpha: 0.14)),
-                              borderRadius: BorderRadius.circular(16),
+                              borderRadius: BorderRadius.circular(12),
                               border: Border.all(
                                 color: sukli >= 0
                                     ? (isLight
@@ -349,7 +349,7 @@ Future<void> showPosCheckoutModal({
                                 Text(
                                   sukli >= 0 ? tr.customerChange : tr.insufficientCash,
                                   style: AppTheme.body(
-                                    fontSize: 13,
+                                    fontSize: 12.5,
                                     fontWeight: FontWeight.w700,
                                     color: sukli >= 0
                                         ? (isLight ? AppColors.primary : AppColors.textSecondaryDark)
@@ -360,7 +360,7 @@ Future<void> showPosCheckoutModal({
                                 Text(
                                   '₱ ${sukli.abs().toStringAsFixed(2)}',
                                   style: AppTheme.heading(
-                                    fontSize: 34,
+                                    fontSize: 36,
                                     fontWeight: FontWeight.w800,
                                     color: sukli >= 0
                                         ? (isLight ? AppColors.primary : AppColors.successDark)
@@ -372,12 +372,14 @@ Future<void> showPosCheckoutModal({
                           ),
                         ] else if (paymentMethod == 'GCASH') ...[
                           Container(
-                            padding: const EdgeInsets.all(16),
+                            padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF007DFE).withValues(alpha: 0.08),
-                              borderRadius: BorderRadius.circular(16),
+                              color: (isLight ? AppColors.gcash : AppColors.gcashDark)
+                                  .withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: const Color(0xFF007DFE).withValues(alpha: 0.3),
+                                color: (isLight ? AppColors.gcash : AppColors.gcashDark)
+                                    .withValues(alpha: 0.3),
                               ),
                             ),
                             child: Column(
@@ -385,9 +387,9 @@ Future<void> showPosCheckoutModal({
                               children: [
                                 Row(
                                   children: [
-                                    const Icon(
+                                    Icon(
                                       Icons.qr_code_2_rounded,
-                                      color: Color(0xFF007DFE),
+                                      color: isLight ? AppColors.gcash : AppColors.gcashDark,
                                       size: 20,
                                     ),
                                     const SizedBox(width: 8),
@@ -396,7 +398,7 @@ Future<void> showPosCheckoutModal({
                                       style: AppTheme.heading(
                                         fontWeight: FontWeight.w700,
                                         fontSize: 14,
-                                        color: const Color(0xFF007DFE),
+                                        color: isLight ? AppColors.gcash : AppColors.gcashDark,
                                       ),
                                     ),
                                   ],
@@ -405,9 +407,22 @@ Future<void> showPosCheckoutModal({
                                 Wrap(
                                   spacing: 6,
                                   children: ['GCash', 'Maya', 'Other'].map((p) {
+                                    final isPicked = ewalletProvider == p;
                                     return ChoiceChip(
-                                      label: Text(p, style: AppTheme.body(fontSize: 11.5, fontWeight: FontWeight.w700)),
-                                      selected: ewalletProvider == p,
+                                      showCheckmark: false,
+                                      label: Text(
+                                        p,
+                                        style: AppTheme.body(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: isPicked
+                                              ? (isLight ? Colors.white : const Color(0xFF09090B))
+                                              : (isLight
+                                                  ? AppColors.textPrimaryLight
+                                                  : AppColors.textPrimaryDark),
+                                        ),
+                                      ),
+                                      selected: isPicked,
                                       visualDensity: VisualDensity.compact,
                                       onSelected: (_) => setModalState(() => ewalletProvider = p),
                                     );
@@ -703,14 +718,20 @@ class _PaymentModeTab extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(10),
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
         decoration: BoxDecoration(
           color: selected
               ? activeColor
-              : (isLight ? Colors.grey.withValues(alpha: 0.12) : AppColors.surfaceMutedDark),
-          borderRadius: BorderRadius.circular(12),
+              : (isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected
+                ? activeColor
+                : (isLight ? AppColors.borderLight : AppColors.borderDark),
+            width: 1.0,
+          ),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -749,6 +770,8 @@ Widget _buildQuickBillChip(
   return ChoiceChip(
     elevation: 0,
     pressElevation: 0,
+    showCheckmark: false,
+    visualDensity: VisualDensity.compact,
     label: Text(label),
     selected: isSelected,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),

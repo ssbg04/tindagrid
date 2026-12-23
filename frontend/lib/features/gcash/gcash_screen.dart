@@ -594,10 +594,18 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                         ),
                                         child: Row(
                                           children: [
-                                            CircleAvatar(
-                                              backgroundColor: typeColor.withAlpha(25),
-                                              radius: 20,
-                                              child: Icon(typeIcon, color: typeColor, size: 20),
+                                            Container(
+                                              width: 38,
+                                              height: 38,
+                                              decoration: BoxDecoration(
+                                                color: typeColor.withAlpha(24),
+                                                borderRadius: BorderRadius.circular(10),
+                                                border: Border.all(
+                                                  color: typeColor.withAlpha(55),
+                                                  width: 1.0,
+                                                ),
+                                              ),
+                                              child: Icon(typeIcon, color: typeColor, size: 19),
                                             ),
                                             const SizedBox(width: 12),
                                             Expanded(
@@ -1557,9 +1565,14 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
               children: [
                 Row(
                   children: [
-                    CircleAvatar(
-                      backgroundColor: headerAccent.withAlpha(28),
-                      radius: 16,
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: headerAccent.withAlpha(24),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: headerAccent.withAlpha(55), width: 1.0),
+                      ),
                       child: Icon(
                         isCashIn ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
                         color: headerAccent,

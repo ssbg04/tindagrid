@@ -2516,16 +2516,14 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                                   ),
                                 ),
                                 const SizedBox(width: 2),
-                                AnimatedRotation(
-                                  turns: _isMobileCartExpanded ? 0.5 : 0.0,
-                                  duration: const Duration(milliseconds: 200),
-                                  child: Icon(
-                                    Icons.keyboard_arrow_up_rounded,
-                                    size: 16,
-                                    color: Theme.of(context).brightness == Brightness.light
-                                        ? AppColors.primary
-                                        : AppColors.primaryDark,
-                                  ),
+                                Icon(
+                                  _isMobileCartExpanded
+                                      ? Icons.keyboard_arrow_down_rounded
+                                      : Icons.keyboard_arrow_up_rounded,
+                                  size: 16,
+                                  color: Theme.of(context).brightness == Brightness.light
+                                      ? AppColors.primary
+                                      : AppColors.primaryDark,
                                 ),
                               ],
                             ),

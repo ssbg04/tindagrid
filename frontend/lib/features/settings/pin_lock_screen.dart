@@ -338,16 +338,15 @@ class _PinLockScreenState extends ConsumerState<PinLockScreen> {
 
     Widget keyButton(String label, VoidCallback onTap) {
       return SizedBox(
-        width: 72,
-        height: 58,
+        width: 66,
+        height: 66,
         child: Material(
           color: surfaceColor,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: borderColor, width: 1),
+          shape: CircleBorder(
+            side: BorderSide(color: borderColor, width: 1.0),
           ),
           child: InkWell(
-            borderRadius: BorderRadius.circular(16),
+            customBorder: const CircleBorder(),
             onTap: onTap,
             child: Center(
               child: Text(
@@ -406,11 +405,10 @@ class _PinLockScreenState extends ConsumerState<PinLockScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: List.generate(dotCount, (i) {
                         final filled = i < _entered.length;
-                        return AnimatedContainer(
-                          duration: const Duration(milliseconds: 120),
+                        return Container(
                           margin: const EdgeInsets.symmetric(horizontal: 7),
-                          width: 14,
-                          height: 14,
+                          width: 13,
+                          height: 13,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: filled ? accentColor : Colors.transparent,
@@ -418,7 +416,7 @@ class _PinLockScreenState extends ConsumerState<PinLockScreen> {
                               color: _error != null
                                   ? errorColor
                                   : (filled ? accentColor : borderColor),
-                              width: 1.8,
+                              width: 1.6,
                             ),
                           ),
                         );
@@ -480,17 +478,16 @@ class _PinLockScreenState extends ConsumerState<PinLockScreen> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             SizedBox(
-                              width: 72,
-                              height: 58,
+                              width: 66,
+                              height: 66,
                               child: showBiometrics
                                   ? Material(
                                       color: surfaceColor,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(16),
-                                        side: BorderSide(color: borderColor),
+                                      shape: CircleBorder(
+                                        side: BorderSide(color: borderColor, width: 1.0),
                                       ),
                                       child: InkWell(
-                                        borderRadius: BorderRadius.circular(16),
+                                        customBorder: const CircleBorder(),
                                         onTap: _tryBiometrics,
                                         child: Icon(
                                           Icons.fingerprint_rounded,
@@ -505,16 +502,15 @@ class _PinLockScreenState extends ConsumerState<PinLockScreen> {
                             keyButton('0', () => _onDigit('0')),
                             const SizedBox(width: 14),
                             SizedBox(
-                              width: 72,
-                              height: 58,
+                              width: 66,
+                              height: 66,
                               child: Material(
                                 color: surfaceColor,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                  side: BorderSide(color: borderColor),
+                                shape: CircleBorder(
+                                  side: BorderSide(color: borderColor, width: 1.0),
                                 ),
                                 child: InkWell(
-                                  borderRadius: BorderRadius.circular(16),
+                                  customBorder: const CircleBorder(),
                                   onTap: _onBackspace,
                                   child: Icon(
                                     Icons.backspace_outlined,
