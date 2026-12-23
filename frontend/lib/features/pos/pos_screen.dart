@@ -352,6 +352,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
     final db = ref.read(databaseProvider);
     final profile = ref.read(storeProfileProvider);
     final mutableSales = List<Sale>.from(sales);
+    String methodFilter = 'ALL';
 
     await showTindaAdaptiveModal<void>(
       context,
@@ -360,8 +361,31 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
         builder: (ctx, setSheetState) {
           final isLight = Theme.of(ctx).brightness == Brightness.light;
           final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
-          final totalRev = mutableSales.fold<double>(0.0, (s, e) => s + e.totalAmount);
-          final totalProf = mutableSales.fold<double>(0.0, (s, e) => s + e.totalProfit);
+          final visibleSales = methodFilter == 'ALL'
+              ? mutableSales
+              : mutableSales.where((s) => s.paymentMethod == methodFilter).toList();
+          final totalRev = visibleSales.fold<double>(0.0, (s, e) => s + e.totalAmount);
+          final totalProf = visibleSales.fold<double>(0.0, (s, e) => s + e.totalProfit);
+
+          Widget filterPill(String key, String label) {
+            final selected = methodFilter == key;
+            return ChoiceChip(
+              showCheckmark: false,
+              visualDensity: VisualDensity.compact,
+              label: Text(
+                label,
+                style: AppTheme.body(
+                  fontSize: 11.5,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected
+                      ? (isLight ? Colors.white : const Color(0xFF09090B))
+                      : (isLight ? AppColors.textSecondaryLight : AppColors.textPrimaryDark),
+                ),
+              ),
+              selected: selected,
+              onSelected: (_) => setSheetState(() => methodFilter = key),
+            );
+          }
 
           return Column(
             mainAxisSize: MainAxisSize.min,
@@ -375,8 +399,8 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                     children: [
                       Text(
                         tr.isTaglish
-                            ? 'Mga Resibo Ngayon (${mutableSales.length})'
-                            : "Today's Receipts (${mutableSales.length})",
+                            ? 'Mga Resibo Ngayon (${visibleSales.length})'
+                            : "Today's Receipts (${visibleSales.length})",
                         style: AppTheme.heading(fontSize: 16, fontWeight: FontWeight.w700),
                       ),
                       Text(
@@ -393,13 +417,28 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                 ],
               ),
               const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    filterPill('ALL', tr.isTaglish ? 'Lahat' : 'All'),
+                    const SizedBox(width: 6),
+                    filterPill('CASH', 'Cash'),
+                    const SizedBox(width: 6),
+                    filterPill('GCASH', 'E-Wallet'),
+                    const SizedBox(width: 6),
+                    filterPill('UTANG', 'Utang'),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
               Divider(color: borderColor, height: 1),
               const SizedBox(height: 8),
-              if (mutableSales.isEmpty)
+              if (visibleSales.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 28),
                   child: Text(
-                    tr.isTaglish ? 'Wala pang benta ngayon.' : 'No sales recorded today yet.',
+                    tr.isTaglish ? 'Wala pang benta sa filter na ito.' : 'No matching sales today.',
                     textAlign: TextAlign.center,
                     style: AppTheme.body(fontSize: 13),
                   ),
@@ -407,14 +446,14 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
               else
                 ConstrainedBox(
                   constraints: BoxConstraints(
-                    maxHeight: MediaQuery.of(ctx).size.height * 0.56,
+                    maxHeight: MediaQuery.of(ctx).size.height * 0.52,
                   ),
                   child: ListView.separated(
                     shrinkWrap: true,
-                    itemCount: mutableSales.length,
+                    itemCount: visibleSales.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 8),
                     itemBuilder: (_, idx) {
-                      final sale = mutableSales[idx];
+                      final sale = visibleSales[idx];
                       final hh = sale.createdAt.hour.toString().padLeft(2, '0');
                       final mm = sale.createdAt.minute.toString().padLeft(2, '0');
                       final methodLabel =
@@ -458,7 +497,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                                     style: AppTheme.heading(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w800,
-                                      color: AppColors.primary,
+                                      color: isLight ? AppColors.primary : AppColors.primaryDark,
                                     ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
                                   ),
                                   Text(
@@ -519,7 +558,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                                 );
                                 if (confirm != true) return;
                                 await db.voidSale(sale.id);
-                                setSheetState(() => mutableSales.removeAt(idx));
+                                setSheetState(() => mutableSales.removeWhere((s) => s.id == sale.id));
                                 _showPosToast(
                                   tr.isTaglish
                                       ? 'Na-void ang benta at naibalik ang stock.'

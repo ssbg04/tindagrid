@@ -233,6 +233,107 @@ class TindaPaginationBar extends StatelessWidget {
   }
 }
 
+/// Unified minimalist uppercase section header (`11px`, w700, letterSpacing 0.6).
+class TindaSectionHeader extends StatelessWidget {
+  final String title;
+  final Widget? trailing;
+
+  const TindaSectionHeader({
+    super.key,
+    required this.title,
+    this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final subColor = isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTheme.body(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.6,
+                color: subColor,
+              ),
+            ),
+          ),
+          ?trailing,
+        ],
+      ),
+    );
+  }
+}
+
+/// Unified minimalist empty-state card shared across screens.
+class TindaEmptyState extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final Widget? action;
+
+  const TindaEmptyState({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.action,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
+    final subColor = isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+      decoration: SoftDecorations.card(context, radius: 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: borderColor, width: 1.0),
+            ),
+            child: Icon(icon, size: 22, color: subColor),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: AppTheme.heading(fontSize: 14.5, fontWeight: FontWeight.w700),
+          ),
+          if (subtitle != null && subtitle!.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              subtitle!,
+              textAlign: TextAlign.center,
+              style: AppTheme.body(fontSize: 12, color: subColor),
+            ),
+          ],
+          if (action != null) ...[
+            const SizedBox(height: 14),
+            action!,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 /// Zero-ticker static flat placeholder bar for async loading states (no shimmer/spinner GPU load).
 class TindaSkeletonBox extends StatelessWidget {
   final double? width;

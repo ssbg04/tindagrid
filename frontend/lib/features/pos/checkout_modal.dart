@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/theme/app_theme.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/constants/app_colors.dart';
@@ -263,44 +264,20 @@ Future<void> showPosCheckoutModal({
                         tenderController.text = val.toStringAsFixed(val % 1 == 0 ? 0 : 2);
                       });
                     }),
-                              _buildQuickBillChip('₱20', 20.0, tendered, (val) {
-                                setModalState(() {
-                                  tendered = val;
-                                  tenderController.text = '20';
-                                });
-                              }),
-                              _buildQuickBillChip('₱50', 50.0, tendered, (val) {
-                                setModalState(() {
-                                  tendered = val;
-                                  tenderController.text = '50';
-                                });
-                              }),
-                              _buildQuickBillChip('₱100', 100.0, tendered, (val) {
-                                setModalState(() {
-                                  tendered = val;
-                                  tenderController.text = '100';
-                                });
-                              }),
-                              _buildQuickBillChip('₱200', 200.0, tendered, (val) {
-                                setModalState(() {
-                                  tendered = val;
-                                  tenderController.text = '200';
-                                });
-                              }),
-                              _buildQuickBillChip('₱500', 500.0, tendered, (val) {
-                                setModalState(() {
-                                  tendered = val;
-                                  tenderController.text = '500';
-                                });
-                              }),
-                              _buildQuickBillChip('₱1,000', 1000.0, tendered, (val) {
-                                setModalState(() {
-                                  tendered = val;
-                                  tenderController.text = '1000';
-                                });
-                              }),
-                            ],
-                          ),
+                    for (final bill in _computeSmartCashBills(netTotal))
+                      _buildQuickBillChip(
+                        '₱${bill >= 1000 ? '1,000' : bill.toInt()}',
+                        bill,
+                        tendered,
+                        (val) {
+                          setModalState(() {
+                            tendered = val;
+                            tenderController.text = val.toInt().toString();
+                          });
+                        },
+                      ),
+                  ],
+                ),
                           const SizedBox(height: 12),
                           TextField(
                             controller: tenderController,
@@ -661,21 +638,28 @@ Future<void> showPosCheckoutModal({
                                     );
                                   }
 
+                                  final receiptItems = List<CartItem>.from(cart);
+                                  final methodDisplay = paymentMethod == 'GCASH'
+                                      ? ewalletProvider
+                                      : paymentMethod;
+                                  final changeDue = paymentMethod == 'CASH' ? sukli : 0.0;
+                                  final customerLabel = customerName;
+
                                   await FeedbackHelper.triggerSuccessFeedback();
                                   onCompleted();
 
                                   if (context.mounted) {
                                     Navigator.pop(ctx);
-                                    showTindaToast(
-                                      context,
-                                      paymentMethod == 'UTANG'
-                                          ? (tr.isTaglish
-                                              ? 'Nailista sa utang ni $customerName (₱${netTotal.toStringAsFixed(2)}).'
-                                              : 'Charged ₱${netTotal.toStringAsFixed(2)} to $customerName.')
-                                          : (tr.isTaglish
-                                              ? 'Benta naitala! Ligtas sa lokal database (${paymentMethod == 'GCASH' ? ewalletProvider : paymentMethod}).'
-                                              : 'Sale recorded! Saved to local database (${paymentMethod == 'GCASH' ? ewalletProvider : paymentMethod}).'),
-                                      type: TindaToastType.success,
+                                    await _showPostSaleSummarySheet(
+                                      context: context,
+                                      tr: tr,
+                                      paymentMethod: paymentMethod,
+                                      methodDisplay: methodDisplay,
+                                      netTotal: netTotal,
+                                      tendered: tendered,
+                                      changeDue: changeDue,
+                                      customerName: customerLabel,
+                                      items: receiptItems,
                                     );
                                   }
                                 },
@@ -776,5 +760,170 @@ Widget _buildQuickBillChip(
     selected: isSelected,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
     onSelected: (_) => onSelected(value),
+  );
+}
+
+List<double> _computeSmartCashBills(double netTotal) {
+  final candidates = <double>{};
+  if (netTotal > 0) {
+    final next10 = ((netTotal / 10).ceil() * 10).toDouble();
+    final next50 = ((netTotal / 50).ceil() * 50).toDouble();
+    final next100 = ((netTotal / 100).ceil() * 100).toDouble();
+    if (next10 > netTotal) candidates.add(next10);
+    if (next50 > netTotal) candidates.add(next50);
+    if (next100 > netTotal) candidates.add(next100);
+  }
+  for (final std in const [20.0, 50.0, 100.0, 200.0, 500.0, 1000.0]) {
+    if (std > netTotal) candidates.add(std);
+  }
+  final sorted = candidates.toList()..sort();
+  return sorted.take(5).toList();
+}
+
+Future<void> _showPostSaleSummarySheet({
+  required BuildContext context,
+  required AppStrings tr,
+  required String paymentMethod,
+  required String methodDisplay,
+  required double netTotal,
+  required double tendered,
+  required double changeDue,
+  required String customerName,
+  required List<CartItem> items,
+}) async {
+  await showTindaAdaptiveModal<void>(
+    context,
+    maxWidth: 420,
+    builder: (ctx, isDialog) {
+      final isLight = Theme.of(ctx).brightness == Brightness.light;
+      final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
+      final subColor = isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
+      final successColor = isLight ? AppColors.success : AppColors.successDark;
+      final accent = isLight ? AppColors.primary : AppColors.primaryDark;
+
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: successColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(Icons.check_rounded, color: successColor, size: 20),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr.isTaglish ? 'Naitala ang Benta' : 'Sale Complete',
+                      style: AppTheme.heading(fontSize: 16, fontWeight: FontWeight.w800),
+                    ),
+                    Text(
+                      paymentMethod == 'UTANG'
+                          ? '${tr.isTaglish ? 'Utang ni' : 'Charged to'} $customerName'
+                          : '$methodDisplay • ${items.length} ${items.length == 1 ? 'item' : 'items'}',
+                      style: AppTheme.body(fontSize: 11.5, color: subColor),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            decoration: BoxDecoration(
+              color: isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: borderColor, width: 1.0),
+            ),
+            child: Column(
+              children: [
+                Text(
+                  paymentMethod == 'CASH'
+                      ? (tr.isTaglish ? 'SUKLI SA CUSTOMER' : 'CHANGE DUE')
+                      : (tr.isTaglish ? 'KABUUANG BAYAD' : 'TOTAL PAID'),
+                  style: AppTheme.body(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: subColor,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '₱ ${(paymentMethod == 'CASH' ? changeDue : netTotal).toStringAsFixed(2)}',
+                    style: AppTheme.heading(
+                      fontSize: 40,
+                      fontWeight: FontWeight.w800,
+                      color: paymentMethod == 'CASH' ? successColor : accent,
+                    ),
+                  ),
+                ),
+                if (paymentMethod == 'CASH') ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Total ₱${netTotal.toStringAsFixed(2)}  •  Cash ₱${tendered.toStringAsFixed(2)}',
+                    style: AppTheme.mono(fontSize: 11.5, color: subColor),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    final buf = StringBuffer()
+                      ..writeln('TindaGrid Receipt ($methodDisplay)')
+                      ..writeln('------------------------');
+                    for (final item in items) {
+                      buf.writeln(
+                        '${item.quantity}x ${item.name}  ₱${item.subtotal.toStringAsFixed(2)}',
+                      );
+                    }
+                    buf
+                      ..writeln('------------------------')
+                      ..writeln('TOTAL: ₱${netTotal.toStringAsFixed(2)}');
+                    if (paymentMethod == 'CASH') {
+                      buf
+                        ..writeln('CASH: ₱${tendered.toStringAsFixed(2)}')
+                        ..writeln('CHANGE: ₱${changeDue.toStringAsFixed(2)}');
+                    }
+                    await Clipboard.setData(ClipboardData(text: buf.toString().trim()));
+                    if (context.mounted) {
+                      showTindaToast(
+                        context,
+                        tr.isTaglish ? 'Nakopya ang resibo!' : 'Receipt copied!',
+                        type: TindaToastType.success,
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.copy_rounded, size: 16),
+                  label: Text(tr.isTaglish ? 'Kopyahin' : 'Copy Receipt'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: Text(tr.isTaglish ? 'Tapos' : 'Done'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    },
   );
 }

@@ -259,132 +259,108 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
           ),
           const SizedBox(height: 14),
 
-          // Public Web Link URL Preview Box
+          // Live Storefront Preview Strip (URL chip + 1-tap Copy, Open, QR)
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: isLight ? AppColors.backgroundLight : AppColors.backgroundDark,
+              color: isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: borderColor),
+              border: Border.all(color: borderColor, width: 1.0),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      tr.isTaglish ? 'Iyong Storefront URL:' : 'Your Storefront URL:',
-                      style: AppTheme.body(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
-                      ),
+                Icon(Icons.link_rounded, size: 16, color: accentColor),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    state.publicUrl.replaceFirst('https://', ''),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.mono(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: accentColor,
                     ),
-                    Row(
-                      children: [
-                        InkWell(
-                          onTap: () {
-                            showDialog<void>(
-                              context: context,
-                              builder: (ctx) => AlertDialog(
-                                title: Text(
-                                  state.name,
-                                  textAlign: TextAlign.center,
-                                  style: AppTheme.heading(fontWeight: FontWeight.w700),
-                                ),
-                                content: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.all(12),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white,
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: QrImageView(
-                                        data: state.publicUrl,
-                                        version: QrVersions.auto,
-                                        size: 200,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    Text(
-                                      state.publicUrl,
-                                      textAlign: TextAlign.center,
-                                      style: AppTheme.body(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: accentColor,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () => Navigator.of(ctx).pop(),
-                                    child: Text(tr.isTaglish ? 'Isara' : 'Close'),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                          child: Row(
-                            children: [
-                              Icon(Icons.qr_code_2_rounded, size: 15, color: accentColor),
-                              const SizedBox(width: 3),
-                              Text(
-                                'QR',
-                                style: AppTheme.body(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: accentColor,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        InkWell(
-                          onTap: () async {
-                            await Clipboard.setData(ClipboardData(text: state.publicUrl));
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Copied store link to clipboard!'),
-                                  backgroundColor: AppColors.primary,
-                                  duration: Duration(seconds: 2),
-                                ),
-                              );
-                            }
-                          },
-                          child: Row(
-                            children: [
-                              Icon(Icons.copy_rounded, size: 14, color: accentColor),
-                              const SizedBox(width: 4),
-                              Text(
-                                tr.isTaglish ? 'Kopyahin' : 'Copy',
-                                style: AppTheme.body(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: accentColor,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                SelectableText(
-                  state.publicUrl,
-                  style: AppTheme.mono(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: accentColor,
                   ),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+                  tooltip: tr.isTaglish ? 'Kopyahin ang Link' : 'Copy Link',
+                  icon: Icon(Icons.copy_rounded, size: 17, color: accentColor),
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: state.publicUrl));
+                    if (context.mounted) {
+                      showTindaToast(
+                        context,
+                        tr.isTaglish ? 'Nakopya ang store link!' : 'Copied store link!',
+                        type: TindaToastType.success,
+                      );
+                    }
+                  },
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+                  tooltip: tr.isTaglish ? 'Buksan sa Browser' : 'Open Storefront',
+                  icon: Icon(Icons.open_in_new_rounded, size: 17, color: accentColor),
+                  onPressed: () async {
+                    final uri = Uri.tryParse(state.publicUrl);
+                    if (uri != null) {
+                      await launchUrl(uri, mode: LaunchMode.externalApplication);
+                    }
+                  },
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+                  tooltip: 'QR Code',
+                  icon: Icon(Icons.qr_code_2_rounded, size: 18, color: accentColor),
+                  onPressed: () {
+                    showDialog<void>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: Text(
+                          state.name,
+                          textAlign: TextAlign.center,
+                          style: AppTheme.heading(fontWeight: FontWeight.w700),
+                        ),
+                        content: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: QrImageView(
+                                data: state.publicUrl,
+                                version: QrVersions.auto,
+                                size: 200,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              state.publicUrl,
+                              textAlign: TextAlign.center,
+                              style: AppTheme.body(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: accentColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(),
+                            child: Text(tr.isTaglish ? 'Isara' : 'Close'),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
               ],
             ),

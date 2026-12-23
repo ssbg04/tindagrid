@@ -77,6 +77,93 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final isSignedIn = authState.isAuthenticated;
     final effectiveTab = (!isSignedIn && _selectedTab == 1) ? 0 : _selectedTab;
 
+    Widget buildCompactProfileHeader() {
+      final userEmail = authState.user?.email ?? '';
+      final storeTitle = profile.storeName.trim().isNotEmpty
+          ? profile.storeName.trim()
+          : (authState.user?.fullName ?? 'TindaGrid Store');
+      final initial = storeTitle.isNotEmpty ? storeTitle[0].toUpperCase() : 'T';
+      final isSynced = syncState.pendingCount == 0;
+      final dotColor = isSynced
+          ? (isLight ? AppColors.success : AppColors.successDark)
+          : (isLight ? AppColors.warning : AppColors.warningDark);
+
+      return TindaCard(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: borderColor, width: 1.0),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                initial,
+                style: AppTheme.heading(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: accentColor,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    storeTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.heading(fontSize: 14.5, fontWeight: FontWeight.w700),
+                  ),
+                  if (userEmail.isNotEmpty)
+                    Text(
+                      userEmail,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.body(fontSize: 11.5, color: subColor),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: borderColor, width: 1.0),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    isSynced ? 'Synced' : '${syncState.pendingCount} pending',
+                    style: AppTheme.body(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: isSynced ? subColor : dotColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     List<Widget> activeSectionWidgets() {
       switch (effectiveTab) {
         case 1:
@@ -87,6 +174,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           return [securityAndSystemCard];
         default:
           return [
+            if (isSignedIn) ...[
+              buildCompactProfileHeader(),
+              const SizedBox(height: 12),
+            ],
             preferencesCard,
             const SizedBox(height: 14),
             cloudSyncCard,
