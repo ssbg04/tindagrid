@@ -1353,6 +1353,143 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
+  /// Unified read-only Store Overview & Reports snapshot for a date window.
+  Future<StoreReportSnapshot> getStoreReportSnapshot({required DateTime startDate}) async {
+    final salesList = await (select(sales)
+          ..where((s) => s.timestamp.isBiggerOrEqualValue(startDate)))
+        .get();
+    final saleIds = salesList.map((s) => s.id).toSet();
+
+    double totalRevenue = 0.0;
+    double totalProfit = 0.0;
+    double cashRevenue = 0.0;
+    double ewalletRevenue = 0.0;
+    double utangRevenue = 0.0;
+
+    for (final s in salesList) {
+      totalRevenue += s.totalAmount;
+      totalProfit += s.totalProfit;
+      if (s.paymentMethod == 'UTANG' || s.isDebt) {
+        utangRevenue += s.totalAmount;
+      } else if (s.paymentMethod == 'GCASH') {
+        ewalletRevenue += s.totalAmount;
+      } else {
+        cashRevenue += s.totalAmount;
+      }
+    }
+
+    final allItems = saleIds.isEmpty
+        ? const <SaleItem>[]
+        : await (select(saleItems)..where((si) => si.saleId.isIn(saleIds))).get();
+
+    final unitsByProduct = <String, double>{};
+    final revenueByProduct = <String, double>{};
+    final nameByProduct = <String, String>{};
+    for (final item in allItems) {
+      final key = item.productId.isNotEmpty ? item.productId : item.productName;
+      unitsByProduct[key] = (unitsByProduct[key] ?? 0.0) + item.quantity;
+      revenueByProduct[key] = (revenueByProduct[key] ?? 0.0) + item.subtotal;
+      nameByProduct[key] = item.productName;
+    }
+
+    final topSellers = unitsByProduct.entries
+        .map(
+          (e) => ProductSalesRank(
+            productId: e.key,
+            name: nameByProduct[e.key] ?? e.key,
+            unitsSold: e.value,
+            revenue: revenueByProduct[e.key] ?? 0.0,
+          ),
+        )
+        .toList()
+      ..sort((a, b) {
+        final cmp = b.unitsSold.compareTo(a.unitsSold);
+        return cmp != 0 ? cmp : b.revenue.compareTo(a.revenue);
+      });
+
+    final allProducts = await (select(products)
+          ..where((p) => p.isDeleted.equals(false)))
+        .get();
+    final outOfStock = <Product>[];
+    final lowStock = <Product>[];
+    double totalStockValue = 0.0;
+    final slowMovers = <ProductSalesRank>[];
+
+    for (final p in allProducts) {
+      totalStockValue += p.costPrice * p.currentStock;
+      if (p.currentStock <= 0) {
+        outOfStock.add(p);
+      } else if (p.currentStock <= 5.0) {
+        lowStock.add(p);
+      }
+      if (p.currentStock > 0) {
+        final sold = unitsByProduct[p.id] ?? 0.0;
+        slowMovers.add(
+          ProductSalesRank(
+            productId: p.id,
+            name: p.name,
+            unitsSold: sold,
+            revenue: revenueByProduct[p.id] ?? 0.0,
+            currentStock: p.currentStock,
+          ),
+        );
+      }
+    }
+    slowMovers.sort((a, b) {
+      final cmp = a.unitsSold.compareTo(b.unitsSold);
+      return cmp != 0 ? cmp : b.currentStock.compareTo(a.currentStock);
+    });
+    lowStock.sort((a, b) => a.currentStock.compareTo(b.currentStock));
+
+    final now = DateTime.now();
+    final activeDebts = await (select(debts)
+          ..where((d) => d.status.isNotIn(const ['PAID'])))
+        .get();
+    double totalUnpaidUtang = 0.0;
+    int overdueUtangCount = 0;
+    for (final d in activeDebts) {
+      totalUnpaidUtang += d.remainingBalance;
+      if (d.dueDate != null && d.dueDate!.isBefore(now)) {
+        overdueUtangCount++;
+      }
+    }
+
+    final pendingPayables = await (select(payables)
+          ..where((p) => p.status.isNotIn(const ['PAID', 'SETTLED'])))
+        .get();
+    final totalSupplierPayables = pendingPayables.fold<double>(
+      0.0,
+      (sum, p) => sum + (p.totalAmount - p.paidAmount).clamp(0.0, p.totalAmount),
+    );
+
+    final periodGcash = await getGcashProfitSummaryForAssistant(startDate: startDate);
+    final dualFloat = await watchDualFloatBalance().first;
+
+    return StoreReportSnapshot(
+      txCount: salesList.length,
+      totalRevenue: totalRevenue,
+      totalProfit: totalProfit,
+      cashRevenue: cashRevenue,
+      ewalletRevenue: ewalletRevenue,
+      utangRevenue: utangRevenue,
+      topSellers: topSellers.take(5).toList(),
+      slowMovers: slowMovers.take(5).toList(),
+      totalProducts: allProducts.length,
+      totalStockValue: totalStockValue,
+      outOfStockProducts: outOfStock,
+      lowStockProducts: lowStock,
+      allProducts: allProducts,
+      totalUnpaidUtang: totalUnpaidUtang,
+      overdueUtangCount: overdueUtangCount,
+      totalSupplierPayables: totalSupplierPayables,
+      ewalletFloat: dualFloat.gcashFloat,
+      cashDrawer: dualFloat.cashDrawer,
+      periodEwalletFees: periodGcash.totalFees,
+      periodCashInCount: periodGcash.cashInCount,
+      periodCashOutCount: periodGcash.cashOutCount,
+    );
+  }
+
   /// Permanently wipes all local store records (used when user opts to erase device data).
   Future<void> wipeAllLocalData() async {
     await transaction(() async {
@@ -1367,6 +1504,70 @@ class AppDatabase extends _$AppDatabase {
       await delete(syncQueue).go();
     });
   }
+}
+
+class ProductSalesRank {
+  final String productId;
+  final String name;
+  final double unitsSold;
+  final double revenue;
+  final double currentStock;
+
+  const ProductSalesRank({
+    required this.productId,
+    required this.name,
+    required this.unitsSold,
+    required this.revenue,
+    this.currentStock = 0.0,
+  });
+}
+
+class StoreReportSnapshot {
+  final int txCount;
+  final double totalRevenue;
+  final double totalProfit;
+  final double cashRevenue;
+  final double ewalletRevenue;
+  final double utangRevenue;
+  final List<ProductSalesRank> topSellers;
+  final List<ProductSalesRank> slowMovers;
+  final int totalProducts;
+  final double totalStockValue;
+  final List<Product> outOfStockProducts;
+  final List<Product> lowStockProducts;
+  final List<Product> allProducts;
+  final double totalUnpaidUtang;
+  final int overdueUtangCount;
+  final double totalSupplierPayables;
+  final double ewalletFloat;
+  final double cashDrawer;
+  final double periodEwalletFees;
+  final int periodCashInCount;
+  final int periodCashOutCount;
+
+  const StoreReportSnapshot({
+    required this.txCount,
+    required this.totalRevenue,
+    required this.totalProfit,
+    required this.cashRevenue,
+    required this.ewalletRevenue,
+    required this.utangRevenue,
+    required this.topSellers,
+    required this.slowMovers,
+    required this.totalProducts,
+    required this.totalStockValue,
+    required this.outOfStockProducts,
+    required this.lowStockProducts,
+    required this.allProducts,
+    required this.totalUnpaidUtang,
+    required this.overdueUtangCount,
+    required this.totalSupplierPayables,
+    required this.ewalletFloat,
+    required this.cashDrawer,
+    required this.periodEwalletFees,
+    required this.periodCashInCount,
+    required this.periodCashOutCount,
+  });
 }
 
 /// Riverpod Provider exposing the single AppDatabase instance across the entire application

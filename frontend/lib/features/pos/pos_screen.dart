@@ -16,6 +16,7 @@ import '../../core/utils/feedback_helper.dart';
 import '../../core/widgets/tinda_ui.dart';
 import '../assistant/assistant_drawer.dart';
 import '../inventory/quick_add_product_dialog.dart';
+import '../reports/reports_screen.dart';
 import '../settings/store_profile_provider.dart';
 import 'cart_item.dart';
 import 'checkout_modal.dart';
@@ -409,10 +410,36 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                       ),
                     ],
                   ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.close_rounded, size: 20),
-                    onPressed: () => Navigator.of(ctx).pop(),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 34),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        onPressed: () {
+                          Navigator.of(ctx).pop();
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const StoreReportsScreen(),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.bar_chart_rounded, size: 15),
+                        label: Text(
+                          tr.isTaglish ? 'Ulat' : 'Reports',
+                          style: AppTheme.body(fontSize: 11.5, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.close_rounded, size: 20),
+                        onPressed: () => Navigator.of(ctx).pop(),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -887,6 +914,19 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
               ),
               const SizedBox(width: 8),
             ],
+            IconButton(
+              icon: Icon(
+                Icons.bar_chart_rounded,
+                color: isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark,
+                size: 20,
+              ),
+              tooltip: tr.isTaglish ? 'Ulat ng Tindahan' : 'Store Overview & Reports',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const StoreReportsScreen(),
+                ),
+              ),
+            ),
             IconButton(
               icon: Icon(
                 Icons.add_shopping_cart_rounded,
