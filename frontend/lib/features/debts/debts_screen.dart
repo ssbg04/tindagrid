@@ -447,18 +447,42 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                           0.0,
                           (s, e) => s + e.remainingBalance,
                         );
-                        final hasOverdue = entries.any(
-                          (e) =>
-                              e.status != 'PAID' &&
-                              e.dueDate != null &&
-                              e.dueDate!.isBefore(now),
-                        );
+                        final overdueCount = entries
+                            .where(
+                              (e) =>
+                                  e.status != 'PAID' &&
+                                  e.dueDate != null &&
+                                  e.dueDate!.isBefore(now),
+                            )
+                            .length;
+                        final hasOverdue = overdueCount > 0;
+                        final dueSoon = !hasOverdue &&
+                            entries.any(
+                              (e) =>
+                                  e.status != 'PAID' &&
+                                  e.dueDate != null &&
+                                  e.dueDate!.isBefore(now.add(const Duration(hours: 48))),
+                            );
+                        final allPaid = combinedBalance <= 0;
+                        final latestUpdated = entries
+                            .map((e) => e.updatedAt)
+                            .reduce((a, b) => a.isAfter(b) ? a : b);
+                        final lastActLabel =
+                            '${latestUpdated.month}/${latestUpdated.day}/${latestUpdated.year}';
+                        final Color? urgencyColor = allPaid
+                            ? (isLight ? AppColors.success : AppColors.successDark)
+                            : (hasOverdue
+                                ? (isLight ? AppColors.alert : AppColors.alertDark)
+                                : (dueSoon
+                                    ? (isLight ? AppColors.warning : AppColors.warningDark)
+                                    : null));
 
                         return _wrapLazyGroupedRow(
                           isLight: isLight,
                           borderColor: borderColor,
                           isFirst: idx == 0,
                           isLast: idx == customerGroups.length - 1,
+                          urgencyColor: urgencyColor,
                           child: Theme(
                             data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
                             child: ExpansionTile(
@@ -480,15 +504,17 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                       decoration: BoxDecoration(
-                                        color: Colors.red.shade100,
-                                        borderRadius: BorderRadius.circular(4),
+                                        color: isLight
+                                            ? AppColors.alertLight
+                                            : AppColors.alertDark.withValues(alpha: 0.16),
+                                        borderRadius: BorderRadius.circular(6),
                                       ),
                                       child: Text(
-                                        'OVERDUE',
+                                        '$overdueCount OVERDUE',
                                         style: AppTheme.body(
                                           fontSize: 9,
                                           fontWeight: FontWeight.w800,
-                                          color: Colors.red.shade800,
+                                          color: isLight ? AppColors.alert : AppColors.alertDark,
                                         ),
                                       ),
                                     ),
@@ -504,82 +530,128 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                                 style: AppTheme.heading(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
-                                  color: hasOverdue ? AppColors.alert : AppColors.primary,
+                                  color: hasOverdue
+                                      ? (isLight ? AppColors.alert : AppColors.alertDark)
+                                      : (isLight ? AppColors.primary : AppColors.primaryDark),
                                 ),
                               ),
                               children: [
-                                if (combinedBalance > 0) ...[
-                                  Padding(
-                                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: isLight
+                                          ? AppColors.surfaceMutedLight
+                                          : AppColors.surfaceMutedDark,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: borderColor, width: 1.0),
+                                    ),
                                     child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.end,
                                       children: [
-                                        FilledButton.tonalIcon(
-                                          onPressed: () async {
-                                            final activeEntries = entries
-                                                .where((e) => e.status != 'PAID' && e.remainingBalance > 0)
-                                                .toList();
-                                            if (activeEntries.isEmpty) return;
-                                            final ok = await showDialog<bool>(
-                                              context: context,
-                                              builder: (dCtx) => AlertDialog(
-                                                title: Text(
-                                                  tr.isTaglish
-                                                      ? 'Bayaran Lahat ng Utang?'
-                                                      : 'Settle All Debts?',
-                                                  style: AppTheme.heading(fontWeight: FontWeight.w700),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                '${tr.isTaglish ? 'Huling update' : 'Last payment/update'}: $lastActLabel',
+                                                style: AppTheme.body(
+                                                  fontSize: 11,
+                                                  color: isLight
+                                                      ? AppColors.textSecondaryLight
+                                                      : AppColors.textSecondaryDark,
                                                 ),
-                                                content: Text(
-                                                  '${first.customerName}: ${activeEntries.length} ${activeEntries.length == 1 ? 'entry' : 'entries'} • ₱${combinedBalance.toStringAsFixed(2)}',
-                                                  style: AppTheme.body(fontSize: 13),
-                                                ),
-                                                actions: [
-                                                  TextButton(
-                                                    onPressed: () => Navigator.pop(dCtx, false),
-                                                    child: Text(tr.isTaglish ? 'Hindi' : 'Cancel'),
-                                                  ),
-                                                  ElevatedButton(
-                                                    style: ElevatedButton.styleFrom(
-                                                      backgroundColor: AppColors.primary,
-                                                      foregroundColor: Colors.white,
-                                                    ),
-                                                    onPressed: () => Navigator.pop(dCtx, true),
-                                                    child: Text(tr.isTaglish ? 'Bayaran Lahat' : 'Settle All'),
-                                                  ),
-                                                ],
                                               ),
-                                            );
-                                            if (ok != true) return;
-                                            for (final entry in activeEntries) {
-                                              await db.payDebt(
-                                                entry.id,
-                                                entry.remainingBalance,
-                                              );
-                                            }
-                                            await FeedbackHelper.triggerSuccessFeedback();
-                                            if (context.mounted) {
-                                              ScaffoldMessenger.of(context).showSnackBar(
-                                                SnackBar(
-                                                  content: Text(
-                                                    tr.isTaglish
-                                                        ? 'Bayad na lahat ng utang ni ${first.customerName}!'
-                                                        : 'Settled all debts for ${first.customerName}!',
+                                              if (hasOverdue)
+                                                Text(
+                                                  '$overdueCount ${tr.isTaglish ? 'lampas sa takdang petsa' : 'overdue'}',
+                                                  style: AppTheme.body(
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: isLight
+                                                        ? AppColors.alert
+                                                        : AppColors.alertDark,
                                                   ),
-                                                  backgroundColor: AppColors.success,
                                                 ),
-                                              );
-                                            }
-                                          },
-                                          icon: const Icon(Icons.done_all_rounded, size: 16),
-                                          label: Text(
-                                            '${tr.isTaglish ? 'Bayaran Lahat' : 'Settle All'} (₱${combinedBalance.toStringAsFixed(2)})',
-                                            style: AppTheme.heading(fontSize: 12, fontWeight: FontWeight.w700),
+                                            ],
                                           ),
                                         ),
+                                        if (combinedBalance > 0)
+                                          OutlinedButton.icon(
+                                            style: OutlinedButton.styleFrom(
+                                              minimumSize: const Size(0, 36),
+                                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                                              side: BorderSide(color: borderColor, width: 1.0),
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius: BorderRadius.circular(8),
+                                              ),
+                                            ),
+                                            onPressed: () async {
+                                              final activeEntries = entries
+                                                  .where((e) =>
+                                                      e.status != 'PAID' && e.remainingBalance > 0)
+                                                  .toList();
+                                              if (activeEntries.isEmpty) return;
+                                              final ok = await showDialog<bool>(
+                                                context: context,
+                                                builder: (dCtx) => AlertDialog(
+                                                  title: Text(
+                                                    tr.isTaglish
+                                                        ? 'Bayaran Lahat ng Utang?'
+                                                        : 'Settle All Debts?',
+                                                    style: AppTheme.heading(
+                                                      fontWeight: FontWeight.w700,
+                                                    ),
+                                                  ),
+                                                  content: Text(
+                                                    '${first.customerName}: ${activeEntries.length} ${activeEntries.length == 1 ? 'entry' : 'entries'} • ₱${combinedBalance.toStringAsFixed(2)}',
+                                                    style: AppTheme.body(fontSize: 13),
+                                                  ),
+                                                  actions: [
+                                                    TextButton(
+                                                      onPressed: () => Navigator.pop(dCtx, false),
+                                                      child: Text(tr.isTaglish ? 'Hindi' : 'Cancel'),
+                                                    ),
+                                                    ElevatedButton(
+                                                      onPressed: () => Navigator.pop(dCtx, true),
+                                                      child: Text(
+                                                        tr.isTaglish ? 'Bayaran Lahat' : 'Pay All',
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              );
+                                              if (ok != true) return;
+                                              for (final entry in activeEntries) {
+                                                await db.payDebt(
+                                                  entry.id,
+                                                  entry.remainingBalance,
+                                                );
+                                              }
+                                              await FeedbackHelper.triggerSuccessFeedback();
+                                              if (context.mounted) {
+                                                showTindaToast(
+                                                  context,
+                                                  tr.isTaglish
+                                                      ? 'Bayad na lahat ng utang ni ${first.customerName}!'
+                                                      : 'Settled all debts for ${first.customerName}!',
+                                                  type: TindaToastType.success,
+                                                );
+                                              }
+                                            },
+                                            icon: const Icon(Icons.done_all_rounded, size: 15),
+                                            label: Text(
+                                              tr.isTaglish ? 'Bayaran Lahat' : 'Pay All',
+                                              style: AppTheme.heading(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ),
                                       ],
                                     ),
                                   ),
-                                ],
+                                ),
                                 Divider(height: 1, color: borderColor),
                                 for (int i = 0; i < entries.length; i++) ...[
                                   if (i > 0) Divider(height: 1, color: borderColor),
@@ -606,20 +678,37 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                       addAutomaticKeepAlives: false,
                       addSemanticIndexes: false,
                       itemCount: pagedDebts.length,
-                      itemBuilder: (_, idx) => _wrapLazyGroupedRow(
-                        isLight: isLight,
-                        borderColor: borderColor,
-                        isFirst: idx == 0,
-                        isLast: idx == pagedDebts.length - 1,
-                        child: _buildCustomerDebtCard(
-                          context,
-                          db,
-                          tr,
-                          pagedDebts[idx],
-                          isLight,
-                          borderColor,
-                        ),
-                      ),
+                      itemBuilder: (_, idx) {
+                        final debt = pagedDebts[idx];
+                        final isPaid = debt.status == 'PAID' || debt.remainingBalance <= 0;
+                        final isOverdue = !isPaid && debt.dueDate != null && debt.dueDate!.isBefore(now);
+                        final isDueSoon = !isPaid &&
+                            !isOverdue &&
+                            debt.dueDate != null &&
+                            debt.dueDate!.isBefore(now.add(const Duration(hours: 48)));
+                        final Color? urgencyColor = isPaid
+                            ? (isLight ? AppColors.success : AppColors.successDark)
+                            : (isOverdue
+                                ? (isLight ? AppColors.alert : AppColors.alertDark)
+                                : (isDueSoon
+                                    ? (isLight ? AppColors.warning : AppColors.warningDark)
+                                    : null));
+                        return _wrapLazyGroupedRow(
+                          isLight: isLight,
+                          borderColor: borderColor,
+                          isFirst: idx == 0,
+                          isLast: idx == pagedDebts.length - 1,
+                          urgencyColor: urgencyColor,
+                          child: _buildCustomerDebtCard(
+                            context,
+                            db,
+                            tr,
+                            debt,
+                            isLight,
+                            borderColor,
+                          ),
+                        );
+                      },
                     ),
                   ),
                   SliverToBoxAdapter(
@@ -660,6 +749,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
     required Color borderColor,
     required bool isFirst,
     required bool isLast,
+    Color? urgencyColor,
     required Widget child,
   }) {
     final bgColor = isLight ? AppColors.surfaceLight : AppColors.surfaceDark;
@@ -673,7 +763,10 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
         borderRadius: radius,
         border: Border(
           top: isFirst ? BorderSide(color: borderColor, width: 1.0) : BorderSide.none,
-          left: BorderSide(color: borderColor, width: 1.0),
+          left: BorderSide(
+            color: urgencyColor ?? borderColor,
+            width: urgencyColor != null ? 3.0 : 1.0,
+          ),
           right: BorderSide(color: borderColor, width: 1.0),
           bottom: BorderSide(color: borderColor, width: 1.0),
         ),
@@ -1204,20 +1297,37 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                       addAutomaticKeepAlives: false,
                       addSemanticIndexes: false,
                       itemCount: pagedPayables.length,
-                      itemBuilder: (_, idx) => _wrapLazyGroupedRow(
-                        isLight: isLight,
-                        borderColor: borderColor,
-                        isFirst: idx == 0,
-                        isLast: idx == pagedPayables.length - 1,
-                        child: _buildSupplierPayableCard(
-                          context,
-                          db,
-                          tr,
-                          pagedPayables[idx],
-                          isLight,
-                          borderColor,
-                        ),
-                      ),
+                      itemBuilder: (_, idx) {
+                        final payable = pagedPayables[idx];
+                        final payableNow = DateTime.now();
+                        final isPaid = payable.status == 'PAID';
+                        final isOverdue = !isPaid && payable.dueDate.isBefore(payableNow);
+                        final isDueSoon = !isPaid &&
+                            !isOverdue &&
+                            payable.dueDate.isBefore(payableNow.add(const Duration(hours: 48)));
+                        final Color? urgencyColor = isPaid
+                            ? (isLight ? AppColors.success : AppColors.successDark)
+                            : (isOverdue
+                                ? (isLight ? AppColors.alert : AppColors.alertDark)
+                                : (isDueSoon
+                                    ? (isLight ? AppColors.warning : AppColors.warningDark)
+                                    : null));
+                        return _wrapLazyGroupedRow(
+                          isLight: isLight,
+                          borderColor: borderColor,
+                          isFirst: idx == 0,
+                          isLast: idx == pagedPayables.length - 1,
+                          urgencyColor: urgencyColor,
+                          child: _buildSupplierPayableCard(
+                            context,
+                            db,
+                            tr,
+                            payable,
+                            isLight,
+                            borderColor,
+                          ),
+                        );
+                      },
                     ),
                   ),
                   SliverToBoxAdapter(
@@ -1559,6 +1669,29 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                     onPressed: () => _callPhone(context, debt.customerPhone!),
                     icon: const Icon(Icons.call_rounded, size: 16),
                     label: Text(tr.isTaglish ? 'Tawagan' : 'Call'),
+                  ),
+                if (debt.remainingBalance > 0)
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final dueStr = debt.dueDate != null
+                          ? '${debt.dueDate!.month}/${debt.dueDate!.day}/${debt.dueDate!.year}'
+                          : null;
+                      final msg = tr.isTaglish
+                          ? 'Magandang araw po ${debt.customerName}! Paalala lang po sa natitirang balanse na ₱${debt.remainingBalance.toStringAsFixed(2)}${dueStr != null ? ' (due $dueStr)' : ''}. Salamat po!'
+                          : 'Hi ${debt.customerName}, friendly reminder of your remaining balance of ₱${debt.remainingBalance.toStringAsFixed(2)}${dueStr != null ? ' (due $dueStr)' : ''}. Thank you!';
+                      await Clipboard.setData(ClipboardData(text: msg));
+                      if (context.mounted) {
+                        showTindaToast(
+                          context,
+                          tr.isTaglish
+                              ? 'Nakopya ang reminder para kay ${debt.customerName}!'
+                              : 'Copied reminder for ${debt.customerName}!',
+                          type: TindaToastType.success,
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.copy_rounded, size: 16),
+                    label: Text(tr.isTaglish ? 'Kopyahin Reminder' : 'Copy Reminder'),
                   ),
                 OutlinedButton.icon(
                   onPressed: () {
@@ -1959,7 +2092,8 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
 
   void _showSettleDebtModal(BuildContext context, AppDatabase db, AppStrings tr, Debt debt) {
     final paymentCtrl = TextEditingController(text: debt.remainingBalance.toStringAsFixed(2));
-    final halfAmount = (debt.remainingBalance / 2);
+    final quarterAmount = debt.remainingBalance * 0.25;
+    final halfAmount = debt.remainingBalance * 0.5;
 
     _showAdaptiveModal(
       context,
@@ -2052,25 +2186,30 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                         spacing: 8,
                         runSpacing: 6,
                         children: [
-                          ActionChip(
-                            label: Text(tr.isTaglish ? 'Buo' : 'Full'),
-                            onPressed: () => paymentCtrl.text = debt.remainingBalance.toStringAsFixed(2),
-                          ),
+                          if (quarterAmount >= 1)
+                            ActionChip(
+                              label: const Text('25%'),
+                              onPressed: () => paymentCtrl.text = quarterAmount.toStringAsFixed(2),
+                            ),
                           if (halfAmount >= 1)
                             ActionChip(
                               label: const Text('50%'),
                               onPressed: () => paymentCtrl.text = halfAmount.toStringAsFixed(2),
-                            ),
-                          if (debt.remainingBalance > 50)
-                            ActionChip(
-                              label: const Text('₱50'),
-                              onPressed: () => paymentCtrl.text = '50.00',
                             ),
                           if (debt.remainingBalance > 100)
                             ActionChip(
                               label: const Text('₱100'),
                               onPressed: () => paymentCtrl.text = '100.00',
                             ),
+                          if (debt.remainingBalance > 500)
+                            ActionChip(
+                              label: const Text('₱500'),
+                              onPressed: () => paymentCtrl.text = '500.00',
+                            ),
+                          ActionChip(
+                            label: Text(tr.isTaglish ? 'Buo' : 'Full'),
+                            onPressed: () => paymentCtrl.text = debt.remainingBalance.toStringAsFixed(2),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 12),
