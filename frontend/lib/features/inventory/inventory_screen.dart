@@ -64,6 +64,15 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     });
   }
 
+  String _formatPesoInt(double amount) {
+    final whole = amount.round().toString();
+    final formatted = whole.replaceAllMapped(
+      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+      (m) => '${m[1]},',
+    );
+    return '₱$formatted';
+  }
+
   Future<void> _loadExpiryDates() async {
     try {
       final raw = await _expiryStorage.read(key: _expiryKey);
@@ -973,65 +982,37 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                       icon: const Icon(Icons.close_rounded, size: 17),
                       onPressed: () => _searchController.clear(),
                     )
-                  : IconButton(
-                      icon: Icon(
-                        Icons.qr_code_scanner_rounded,
-                        color: accentColor,
-                        size: 19,
-                      ),
-                      onPressed: () => _scanAndAddOrRestock(tr),
-                    ),
+                  : null,
             ),
           );
 
-          final sortDropdown = Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: isLight ? AppColors.surfaceLight : AppColors.surfaceDark,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: borderColor),
-            ),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                value: _sortBy,
-                isDense: true,
-                borderRadius: BorderRadius.circular(12),
-                icon: const Icon(Icons.sort_rounded, size: 18),
-                style: AppTheme.body(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: isLight
-                      ? AppColors.textPrimaryLight
-                      : AppColors.textPrimaryDark,
-                ),
-                items: [
-                  DropdownMenuItem(
-                    value: 'NAME',
-                    child: Text(tr.isTaglish ? 'Pangalan A–Z' : 'Name A–Z'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'STOCK_ASC',
-                    child: Text(tr.isTaglish ? 'Pinaka-kaunting Stock' : 'Lowest Stock'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'PRICE_DESC',
-                    child: Text(tr.isTaglish ? 'Pinakamahal' : 'Highest Price'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'MARGIN_DESC',
-                    child: Text(tr.isTaglish ? 'Pinakamalaking Tubo' : 'Best Margin'),
-                  ),
-                ],
-                onChanged: (val) {
-                  if (val != null) {
-                    setState(() {
-                      _sortBy = val;
-                      _page = 0;
-                    });
-                  }
-                },
+          final sortDropdown = TindaDropdown<String>(
+            value: _sortBy,
+            icon: Icons.sort_rounded,
+            height: isWide ? 48 : 40,
+            expand: !isWide,
+            options: [
+              TindaDropdownOption(
+                value: 'NAME',
+                label: tr.isTaglish ? 'Pangalan A–Z' : 'Name A–Z',
               ),
-            ),
+              TindaDropdownOption(
+                value: 'STOCK_ASC',
+                label: tr.isTaglish ? 'Pinaka-kaunting Stock' : 'Lowest Stock',
+              ),
+              TindaDropdownOption(
+                value: 'PRICE_DESC',
+                label: tr.isTaglish ? 'Pinakamahal' : 'Highest Price',
+              ),
+              TindaDropdownOption(
+                value: 'MARGIN_DESC',
+                label: tr.isTaglish ? 'Pinakamalaking Tubo' : 'Best Margin',
+              ),
+            ],
+            onChanged: (val) => setState(() {
+              _sortBy = val;
+              _page = 0;
+            }),
           );
 
           return Center(
@@ -1050,7 +1031,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                       Expanded(
                         child: _buildSoftSummaryCard(
                           context,
-                          title: tr.totalProducts,
+                          title: tr.isTaglish ? 'Paninda' : 'Products',
                           value: '${allProducts.length}',
                           icon: Icons.inventory_2_outlined,
                           color: accentColor,
@@ -1064,7 +1045,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                       Expanded(
                         child: _buildSoftSummaryCard(
                           context,
-                          title: tr.lowStockWarning,
+                          title: tr.isTaglish ? 'Paubos' : 'Low Stock',
                           value: '$lowStockCount',
                           icon: Icons.warning_amber_rounded,
                           color: isLight ? AppColors.alert : AppColors.alertDark,
@@ -1078,8 +1059,8 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                       Expanded(
                         child: _buildSoftSummaryCard(
                           context,
-                          title: tr.isTaglish ? 'Halaga ng Stock' : 'Stock Value',
-                          value: '₱${totalStockValue.toStringAsFixed(0)}',
+                          title: tr.isTaglish ? 'Halaga' : 'Stock Value',
+                          value: _formatPesoInt(totalStockValue),
                           icon: Icons.account_balance_wallet_outlined,
                           color: isLight ? AppColors.success : AppColors.successDark,
                         ),
@@ -1158,7 +1139,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                             const SizedBox(width: 8),
                             _buildFilterChip(
                               'LOW_STOCK',
-                              '${tr.lowStockWarning} ($lowStockCount)',
+                              '${tr.isTaglish ? 'Paubos' : 'Low Stock'} ($lowStockCount)',
                             ),
                             if (expiringCount > 0) ...[
                               const SizedBox(width: 8),
@@ -1366,6 +1347,9 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                                 style: AppTheme.body(
                                                   fontWeight: FontWeight.w600,
                                                   fontSize: 14,
+                                                  color: isLight
+                                                      ? AppColors.textPrimaryLight
+                                                      : AppColors.textPrimaryDark,
                                                 ),
                                               ),
                                               const SizedBox(height: 2),
@@ -1586,6 +1570,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   Widget _buildFilterChip(String key, String label) {
     final selected = _activeFilter == key;
     return ChoiceChip(
+      showCheckmark: false,
       label: Text(label),
       selected: selected,
       onSelected: (_) => setState(() {
@@ -1609,10 +1594,10 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
         : color;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(12),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
-        decoration: SoftDecorations.card(context, radius: 14),
+        decoration: SoftDecorations.card(context, radius: 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

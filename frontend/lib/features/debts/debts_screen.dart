@@ -268,51 +268,28 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                               ),
                             ),
                             const SizedBox(width: 8),
-                            Container(
+                            TindaDropdown<String>(
+                              value: _debtSort,
+                              icon: Icons.sort_rounded,
                               height: 44,
-                              padding: const EdgeInsets.symmetric(horizontal: 10),
-                              decoration: BoxDecoration(
-                                color: isLight ? AppColors.surfaceLight : AppColors.surfaceDark,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: borderColor),
-                              ),
-                              child: DropdownButtonHideUnderline(
-                                child: DropdownButton<String>(
-                                  value: _debtSort,
-                                  isDense: true,
-                                  borderRadius: BorderRadius.circular(12),
-                                  icon: const Icon(Icons.sort_rounded, size: 17),
-                                  style: AppTheme.body(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: isLight
-                                        ? AppColors.textPrimaryLight
-                                        : AppColors.textPrimaryDark,
-                                  ),
-                                  items: [
-                                    DropdownMenuItem(
-                                      value: 'NEWEST',
-                                      child: Text(tr.isTaglish ? 'Pinakabago' : 'Newest'),
-                                    ),
-                                    DropdownMenuItem(
-                                      value: 'BALANCE_DESC',
-                                      child: Text(tr.isTaglish ? 'Pinakamalaki' : 'Highest'),
-                                    ),
-                                    DropdownMenuItem(
-                                      value: 'DUE_ASC',
-                                      child: Text(tr.isTaglish ? 'Malapit Due' : 'Soonest Due'),
-                                    ),
-                                  ],
-                                  onChanged: (val) {
-                                    if (val != null) {
-                                      setState(() {
-                                        _debtSort = val;
-                                        _debtPage = 0;
-                                      });
-                                    }
-                                  },
+                              options: [
+                                TindaDropdownOption(
+                                  value: 'NEWEST',
+                                  label: tr.isTaglish ? 'Pinakabago' : 'Newest',
                                 ),
-                              ),
+                                TindaDropdownOption(
+                                  value: 'BALANCE_DESC',
+                                  label: tr.isTaglish ? 'Pinakamalaki' : 'Highest',
+                                ),
+                                TindaDropdownOption(
+                                  value: 'DUE_ASC',
+                                  label: tr.isTaglish ? 'Malapit Due' : 'Soonest Due',
+                                ),
+                              ],
+                              onChanged: (val) => setState(() {
+                                _debtSort = val;
+                                _debtPage = 0;
+                              }),
                             ),
                           ],
                         ),
@@ -1177,49 +1154,28 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                               ),
                             ),
                             const SizedBox(width: 8),
-                            Container(
+                            TindaDropdown<String>(
+                              value: _payableSort,
+                              icon: Icons.sort_rounded,
                               height: 44,
-                              padding: const EdgeInsets.symmetric(horizontal: 10),
-                              decoration: BoxDecoration(
-                                color: isLight ? AppColors.surfaceLight : AppColors.surfaceDark,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: borderColor),
-                              ),
-                              child: DropdownButtonHideUnderline(
-                                child: DropdownButton<String>(
-                                  value: _payableSort,
-                                  isDense: true,
-                                  borderRadius: BorderRadius.circular(12),
-                                  icon: const Icon(Icons.sort_rounded, size: 17),
-                                  style: AppTheme.body(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark,
-                                  ),
-                                  items: [
-                                    DropdownMenuItem(
-                                      value: 'DUE_ASC',
-                                      child: Text(tr.isTaglish ? 'Pinakamalapit' : 'Soonest Due'),
-                                    ),
-                                    DropdownMenuItem(
-                                      value: 'BALANCE_DESC',
-                                      child: Text(tr.isTaglish ? 'Pinakamalaki' : 'Highest'),
-                                    ),
-                                    DropdownMenuItem(
-                                      value: 'NEWEST',
-                                      child: Text(tr.isTaglish ? 'Pinakabago' : 'Newest'),
-                                    ),
-                                  ],
-                                  onChanged: (v) {
-                                    if (v != null) {
-                                      setState(() {
-                                        _payableSort = v;
-                                        _payablePage = 0;
-                                      });
-                                    }
-                                  },
+                              options: [
+                                TindaDropdownOption(
+                                  value: 'DUE_ASC',
+                                  label: tr.isTaglish ? 'Pinakamalapit' : 'Soonest Due',
                                 ),
-                              ),
+                                TindaDropdownOption(
+                                  value: 'BALANCE_DESC',
+                                  label: tr.isTaglish ? 'Pinakamalaki' : 'Highest',
+                                ),
+                                TindaDropdownOption(
+                                  value: 'NEWEST',
+                                  label: tr.isTaglish ? 'Pinakabago' : 'Newest',
+                                ),
+                              ],
+                              onChanged: (v) => setState(() {
+                                _payableSort = v;
+                                _payablePage = 0;
+                              }),
                             ),
                           ],
                         ),

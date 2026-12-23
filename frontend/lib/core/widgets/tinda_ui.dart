@@ -515,6 +515,129 @@ class _TindaLiquidSegmentedBarState extends State<TindaLiquidSegmentedBar>
   }
 }
 
+/// Option descriptor for [TindaDropdown].
+class TindaDropdownOption<T> {
+  final T value;
+  final String label;
+
+  const TindaDropdownOption({
+    required this.value,
+    required this.label,
+  });
+}
+
+/// Flat minimalist dropdown with crisp 1px bordered elevated popup menu (light & dark safe).
+class TindaDropdown<T> extends StatelessWidget {
+  final T value;
+  final List<TindaDropdownOption<T>> options;
+  final ValueChanged<T> onChanged;
+  final IconData icon;
+  final double height;
+  final bool expand;
+
+  const TindaDropdown({
+    super.key,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    this.icon = Icons.keyboard_arrow_down_rounded,
+    this.height = 42,
+    this.expand = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
+    final bgColor = isLight ? AppColors.surfaceLight : AppColors.surfaceDark;
+    final textColor = isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark;
+    final subColor = isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
+    final accent = isLight ? AppColors.primary : AppColors.primaryDark;
+
+    final currentLabel = options
+        .firstWhere(
+          (o) => o.value == value,
+          orElse: () => options.first,
+        )
+        .label;
+
+    return PopupMenuButton<T>(
+      initialValue: value,
+      offset: Offset(0, height + 4),
+      onSelected: onChanged,
+      itemBuilder: (ctx) => options.map((opt) {
+        final isSelected = opt.value == value;
+        return PopupMenuItem<T>(
+          value: opt.value,
+          height: 42,
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  opt.label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.body(
+                    fontSize: 13,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                    color: isSelected ? accent : textColor,
+                  ),
+                ),
+              ),
+              if (isSelected) ...[
+                const SizedBox(width: 8),
+                Icon(Icons.check_rounded, size: 16, color: accent),
+              ],
+            ],
+          ),
+        );
+      }).toList(),
+      child: Container(
+        height: height,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: borderColor, width: 1.0),
+        ),
+        child: Row(
+          mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+          children: [
+            if (expand)
+              Expanded(
+                child: Text(
+                  currentLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.body(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: textColor,
+                  ),
+                ),
+              )
+            else
+              Flexible(
+                child: Text(
+                  currentLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.body(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: textColor,
+                  ),
+                ),
+              ),
+            const SizedBox(width: 8),
+            Icon(icon, size: 17, color: subColor),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Zero-lag directional micro-slide + fade wrapper matching main tab transitions
 /// (10px slide in segment direction, 160ms easeOutCubic, bypasses layers at rest).
 class TindaDirectionalSwitch extends StatefulWidget {

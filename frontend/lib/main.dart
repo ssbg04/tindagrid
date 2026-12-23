@@ -1187,17 +1187,17 @@ class _NavBadgeIcon extends StatelessWidget {
       children: [
         Icon(icon, size: 21, color: color),
         Positioned(
-          top: -2,
-          right: -4,
+          top: -1,
+          right: -2,
           child: Container(
-            width: 8,
-            height: 8,
+            width: 7,
+            height: 7,
             decoration: BoxDecoration(
               color: dotColor,
               shape: BoxShape.circle,
               border: Border.all(
                 color: Theme.of(context).scaffoldBackgroundColor,
-                width: 1.2,
+                width: 1.0,
               ),
             ),
           ),

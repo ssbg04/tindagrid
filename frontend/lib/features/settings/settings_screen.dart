@@ -1549,7 +1549,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             final sec = modalRef.watch(securityProvider);
             final isLight = Theme.of(ctx).brightness == Brightness.light;
             final subColor = isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
-            final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
 
             return Column(
               mainAxisSize: MainAxisSize.min,
@@ -1636,31 +1635,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   style: AppTheme.body(fontSize: 11, color: subColor, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: borderColor),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      value: recoveryQuestions.contains(selectedQuestion)
-                          ? selectedQuestion
-                          : recoveryQuestions.first,
-                      isExpanded: true,
-                      isDense: true,
-                      style: AppTheme.body(
-                        fontSize: 12.5,
-                        color: isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark,
-                      ),
-                      items: recoveryQuestions
-                          .map((q) => DropdownMenuItem(value: q, child: Text(q)))
-                          .toList(),
-                      onChanged: (v) {
-                        if (v != null) setLocalState(() => selectedQuestion = v);
-                      },
-                    ),
-                  ),
+                TindaDropdown<String>(
+                  value: recoveryQuestions.contains(selectedQuestion)
+                      ? selectedQuestion
+                      : recoveryQuestions.first,
+                  expand: true,
+                  height: 44,
+                  options: recoveryQuestions
+                      .map((q) => TindaDropdownOption(value: q, label: q))
+                      .toList(),
+                  onChanged: (v) => setLocalState(() => selectedQuestion = v),
                 ),
                 const SizedBox(height: 8),
                 TextField(
