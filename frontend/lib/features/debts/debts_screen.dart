@@ -21,9 +21,19 @@ class DebtsScreen extends ConsumerStatefulWidget {
   ConsumerState<DebtsScreen> createState() => _DebtsScreenState();
 }
 
-class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+class _DebtsScreenState extends ConsumerState<DebtsScreen> {
+  int _activeTab = 0; // 0: Customer Debts, 1: Supplier Payables
   static const _uuid = Uuid();
+
+  String _formatPeso(double amount, {int decimals = 2}) {
+    final fixed = amount.toStringAsFixed(decimals);
+    final parts = fixed.split('.');
+    final intPart = parts[0].replaceAllMapped(
+      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+      (m) => '${m[1]},',
+    );
+    return decimals > 0 ? '₱$intPart.${parts[1]}' : '₱$intPart';
+  }
 
   final TextEditingController _debtSearchCtrl = TextEditingController();
   final TextEditingController _payableSearchCtrl = TextEditingController();
@@ -46,7 +56,6 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
     final db = ref.read(databaseProvider);
     _debtsStream = db.watchAllDebts();
     _payablesStream = db.watchAllPayables();
@@ -79,7 +88,6 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
   void dispose() {
     _debtSearchDebounce?.cancel();
     _payableSearchDebounce?.cancel();
-    _tabController.dispose();
     _debtSearchCtrl.dispose();
     _payableSearchCtrl.dispose();
     super.dispose();
@@ -98,16 +106,6 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
           tr.debtsTitle,
           style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 20),
         ),
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: isLight ? AppColors.primary : AppColors.primaryDark,
-          labelColor: isLight ? AppColors.primary : Colors.white,
-          unselectedLabelColor: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
-          tabs: [
-            Tab(text: tr.isTaglish ? 'Pautang sa Tao' : 'Customer Debts'),
-            Tab(text: tr.isTaglish ? 'Utang sa Bodega' : 'Supplier Payables'),
-          ],
-        ),
         actions: [
           IconButton(
             tooltip: tr.recordNewDebt,
@@ -116,7 +114,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
               color: isLight ? AppColors.primary : AppColors.primaryDark,
             ),
             onPressed: () {
-              if (_tabController.index == 0) {
+              if (_activeTab == 0) {
                 _showAddCustomerDebtModal(context, db, tr);
               } else {
                 _showAddSupplierPayableModal(context, db, tr);
@@ -126,11 +124,36 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
           const SizedBox(width: 8),
         ],
       ),
-      body: TabBarView(
-        controller: _tabController,
+      body: Column(
         children: [
-          _buildCustomerDebtsTab(db, tr, isLight, borderColor),
-          _buildSupplierPayablesTab(db, tr, isLight, borderColor),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 900),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: TindaLiquidSegmentedBar(
+                  selectedIndex: _activeTab,
+                  onSelected: (idx) => setState(() => _activeTab = idx),
+                  items: [
+                    TindaSegmentItem(
+                      label: tr.isTaglish ? 'Pautang sa Tao' : 'Customer Debts',
+                    ),
+                    TindaSegmentItem(
+                      label: tr.isTaglish ? 'Utang sa Bodega' : 'Supplier Payables',
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: TindaDirectionalSwitch(
+              index: _activeTab,
+              child: _activeTab == 0
+                  ? _buildCustomerDebtsTab(db, tr, isLight, borderColor)
+                  : _buildSupplierPayablesTab(db, tr, isLight, borderColor),
+            ),
+          ),
         ],
       ),
     );
@@ -238,13 +261,15 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                         // Collectibles Summary Card
                         TindaStatCard(
                           title: tr.totalCollectibles,
-                          value: '₱ ${totalCollectibles.toStringAsFixed(2)}',
+                          value: _formatPeso(totalCollectibles),
                           subtitle:
                               '${activeDebts.length} ${tr.activeDebtors}${overdueCount > 0 ? ' • $overdueCount overdue' : ''}',
                           icon: Icons.menu_book_rounded,
-                          color: overdueCount > 0 ? AppColors.alert : AppColors.warning,
+                          color: overdueCount > 0
+                              ? (isLight ? AppColors.alert : AppColors.alertDark)
+                              : (isLight ? const Color(0xFFB45309) : AppColors.warningDark),
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
 
                         // Search, Sort & Group View Bar
                         Row(
@@ -253,10 +278,10 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                               child: TextField(
                                 controller: _debtSearchCtrl,
                                 decoration: InputDecoration(
-                                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                                  prefixIcon: const Icon(Icons.search_rounded, size: 19),
                                   hintText: tr.isTaglish
-                                      ? 'Hanapin ang suki o telepono...'
-                                      : 'Search borrower, phone, or notes...',
+                                      ? 'Hanapin ang suki...'
+                                      : 'Search borrower...',
                                   isDense: true,
                                   suffixIcon: _debtQuery.isNotEmpty
                                       ? IconButton(
@@ -307,6 +332,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                               _buildDebtFilterChip('PAID', '${tr.isTaglish ? 'Bayad na' : 'Paid'} ($paidCount)'),
                               const SizedBox(width: 8),
                               FilterChip(
+                                showCheckmark: false,
                                 selected: _groupByCustomer,
                                 label: Text(
                                   tr.isTaglish ? 'I-grupo bawat Suki' : 'By Customer',
@@ -318,71 +344,50 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                                   _debtPage = 0;
                                 }),
                               ),
+                              if (overdueCount > 0) ...[
+                                const SizedBox(width: 8),
+                                ActionChip(
+                                  avatar: Icon(
+                                    Icons.copy_all_rounded,
+                                    size: 15,
+                                    color: isLight ? AppColors.alert : AppColors.alertDark,
+                                  ),
+                                  label: Text(
+                                    tr.isTaglish ? 'Kopya Overdue' : 'Copy Overdue',
+                                    style: AppTheme.body(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: isLight ? AppColors.alert : AppColors.alertDark,
+                                    ),
+                                  ),
+                                  onPressed: () {
+                                    final overdueList = activeDebts
+                                        .where((d) => d.dueDate != null && d.dueDate!.isBefore(now))
+                                        .toList();
+                                    final buf = StringBuffer(
+                                      tr.isTaglish
+                                          ? 'OVERDUE UTANG (${overdueList.length}):\n'
+                                          : 'OVERDUE DEBTS (${overdueList.length}):\n',
+                                    );
+                                    for (final d in overdueList) {
+                                      final ph = (d.customerPhone != null && d.customerPhone!.isNotEmpty)
+                                          ? ' (${d.customerPhone})'
+                                          : '';
+                                      buf.writeln('- ${d.customerName}$ph: ${_formatPeso(d.remainingBalance)}');
+                                    }
+                                    Clipboard.setData(ClipboardData(text: buf.toString().trim()));
+                                    showTindaToast(
+                                      context,
+                                      tr.isTaglish
+                                          ? 'Nakopya ang ${overdueList.length} overdue na utang!'
+                                          : 'Copied ${overdueList.length} overdue debts!',
+                                      type: TindaToastType.info,
+                                    );
+                                  },
+                                ),
+                              ],
                             ],
                           ),
-                        ),
-                        const SizedBox(height: 14),
-
-                        // Quick Add Customer Debt & Copy Overdue Actions
-                        Row(
-                          children: [
-                            Expanded(
-                              child: ElevatedButton.icon(
-                                onPressed: () => _showAddCustomerDebtModal(context, db, tr),
-                                icon: const Icon(Icons.add_rounded, size: 20),
-                                label: Text(
-                                  tr.isTaglish ? 'Maglista ng Bagong Utang' : 'Record New Customer Debt',
-                                  style: AppTheme.heading(fontWeight: FontWeight.w700),
-                                ),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.primary,
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(vertical: 12),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                ),
-                              ),
-                            ),
-                            if (overdueCount > 0) ...[
-                              const SizedBox(width: 8),
-                              OutlinedButton.icon(
-                                onPressed: () {
-                                  final overdueList = activeDebts
-                                      .where((d) => d.dueDate != null && d.dueDate!.isBefore(now))
-                                      .toList();
-                                  final buf = StringBuffer(
-                                    tr.isTaglish
-                                        ? 'OVERDUE UTANG (${overdueList.length}):\n'
-                                        : 'OVERDUE DEBTS (${overdueList.length}):\n',
-                                  );
-                                  for (final d in overdueList) {
-                                    final ph = (d.customerPhone != null && d.customerPhone!.isNotEmpty)
-                                        ? ' (${d.customerPhone})'
-                                        : '';
-                                    buf.writeln('- ${d.customerName}$ph: ₱${d.remainingBalance.toStringAsFixed(2)}');
-                                  }
-                                  Clipboard.setData(ClipboardData(text: buf.toString().trim()));
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        tr.isTaglish
-                                            ? 'Nakopya ang ${overdueList.length} overdue na utang!'
-                                            : 'Copied ${overdueList.length} overdue debts to clipboard!',
-                                      ),
-                                      backgroundColor: AppColors.primary,
-                                    ),
-                                  );
-                                },
-                                icon: const Icon(Icons.copy_all_rounded, size: 18),
-                                label: const Text('Overdue'),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: AppColors.alert,
-                                  side: BorderSide(color: AppColors.alert.withValues(alpha: 0.4)),
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                ),
-                              ),
-                            ],
-                          ],
                         ),
                       ],
                     ),
@@ -756,6 +761,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
 
   Widget _buildDebtFilterChip(String key, String label) {
     return ChoiceChip(
+      showCheckmark: false,
       label: Text(label),
       selected: _debtFilter == key,
       onSelected: (_) => setState(() {
@@ -799,7 +805,13 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                         Flexible(
                           child: Text(
                             debt.customerName,
-                            style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 16),
+                            style: AppTheme.heading(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 16,
+                              color: isLight
+                                  ? AppColors.textPrimaryLight
+                                  : AppColors.textPrimaryDark,
+                            ),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -866,24 +878,26 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                 children: [
                   Text(
                     isPaid
-                        ? '₱ ${debt.totalAmount.toStringAsFixed(2)}'
-                        : '₱ ${debt.remainingBalance.toStringAsFixed(2)}',
+                        ? _formatPeso(debt.totalAmount)
+                        : _formatPeso(debt.remainingBalance),
                     style: AppTheme.heading(
                       fontWeight: FontWeight.w800,
-                      fontSize: 18,
+                      fontSize: 17.5,
                       color: isPaid
-                          ? Colors.green.shade700
-                          : (isOverdue ? Colors.red.shade700 : AppColors.warningDark),
+                          ? (isLight ? AppColors.success : AppColors.successDark)
+                          : (isOverdue
+                              ? (isLight ? AppColors.alert : AppColors.alertDark)
+                              : (isLight ? const Color(0xFFB45309) : AppColors.warningDark)),
                     ),
                   ),
                   if (debt.status == 'PARTIALLY_PAID')
                     Text(
                       tr.isTaglish
-                          ? 'Bayad na: ₱${paidAmount.toStringAsFixed(0)} / ₱${debt.totalAmount.toStringAsFixed(0)}'
-                          : 'Paid ₱${paidAmount.toStringAsFixed(0)} / ₱${debt.totalAmount.toStringAsFixed(0)}',
+                          ? 'Bayad na: ${_formatPeso(paidAmount, decimals: 0)} / ${_formatPeso(debt.totalAmount, decimals: 0)}'
+                          : 'Paid ${_formatPeso(paidAmount, decimals: 0)} / ${_formatPeso(debt.totalAmount, decimals: 0)}',
                       style: AppTheme.body(
-                        fontSize: 10,
-                        color: Colors.orange.shade700,
+                        fontSize: 10.5,
+                        color: isLight ? const Color(0xFFB45309) : AppColors.warningDark,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -910,8 +924,6 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
               style: AppTheme.body(fontSize: 12, color: Colors.grey.shade600),
             ),
           ],
-          const SizedBox(height: 12),
-          Divider(color: borderColor, height: 1),
           const SizedBox(height: 8),
 
           if (isPaid)
@@ -956,15 +968,15 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                 ElevatedButton(
                   onPressed: () => _showSettleDebtModal(context, db, tr, debt),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(0, 38),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    backgroundColor: isLight ? AppColors.primary : AppColors.primaryDark,
+                    foregroundColor: isLight ? Colors.white : const Color(0xFF09090B),
+                    minimumSize: const Size(0, 34),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                   child: Text(
                     tr.isTaglish ? 'Tingnan / Maningil' : 'Items & Settle',
-                    style: AppTheme.heading(fontSize: 12, fontWeight: FontWeight.w700),
+                    style: AppTheme.heading(fontSize: 11.5, fontWeight: FontWeight.w700),
                   ),
                 ),
               ],

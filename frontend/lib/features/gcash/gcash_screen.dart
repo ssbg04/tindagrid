@@ -25,9 +25,20 @@ class GcashScreen extends ConsumerStatefulWidget {
   ConsumerState<GcashScreen> createState() => _GcashScreenState();
 }
 
-class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+class _GcashScreenState extends ConsumerState<GcashScreen> {
+  int _activeTab = 0;
   static const _uuid = Uuid();
+
+  String _formatPeso(double amount, {int decimals = 2}) {
+    final isNeg = amount < 0;
+    final parts = amount.abs().toStringAsFixed(decimals).split('.');
+    final intPart = parts[0].replaceAllMapped(
+      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+      (m) => '${m[1]},',
+    );
+    final formatted = decimals > 0 ? '$intPart.${parts[1]}' : intPart;
+    return '${isNeg ? '-' : ''}₱$formatted';
+  }
 
   final TextEditingController _ledgerSearchCtrl = TextEditingController();
   Timer? _ledgerSearchDebounce;
@@ -53,7 +64,6 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
     final db = ref.read(databaseProvider);
     _balanceStream = db.watchDualFloatBalance();
     _transactionsStream = db.watchGcashTransactions();
@@ -114,7 +124,6 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
   @override
   void dispose() {
     _ledgerSearchDebounce?.cancel();
-    _tabController.dispose();
     _ledgerSearchCtrl.dispose();
     super.dispose();
   }
@@ -129,7 +138,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
     return Scaffold(
       appBar: FrostAppBar(
         title: Text(
-          tr.gcashTitle,
+          'E-Wallet',
           style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 20),
         ),
         actions: [
@@ -180,21 +189,25 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                           children: [
                             Expanded(
                               child: TindaStatCard(
-                                title: tr.ewalletFloat,
-                                value: '₱ ${balance.gcashFloat.toStringAsFixed(2)}',
+                                title: tr.isTaglish ? 'E-Wallet Float' : 'E-Wallet Balance',
+                                value: _formatPeso(balance.gcashFloat),
                                 subtitle: '${balance.cashInCount} Cash-In | ${balance.cashOutCount} Cash-Out',
                                 icon: Icons.account_balance_wallet_outlined,
-                                color: isLight ? AppColors.gcash : AppColors.gcashDark,
+                                color: balance.gcashFloat < 0
+                                    ? (isLight ? AppColors.alert : AppColors.alertDark)
+                                    : (isLight ? AppColors.gcash : AppColors.gcashDark),
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: TindaStatCard(
-                                title: tr.cashBoxDrawer,
-                                value: '₱ ${balance.cashDrawer.toStringAsFixed(2)}',
-                                subtitle: '+₱${balance.totalFeesEarned.toStringAsFixed(2)} Fee Profit',
+                                title: 'Cash Drawer',
+                                value: _formatPeso(balance.cashDrawer),
+                                subtitle: '+${_formatPeso(balance.totalFeesEarned)} Fee Profit',
                                 icon: Icons.payments_outlined,
-                                color: isLight ? AppColors.primary : AppColors.primaryDark,
+                                color: balance.cashDrawer < 0
+                                    ? (isLight ? AppColors.alert : AppColors.alertDark)
+                                    : (isLight ? AppColors.primary : AppColors.primaryDark),
                               ),
                             ),
                           ],
@@ -222,6 +235,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                   child: SizedBox(
                                     height: 6,
                                     child: Row(
+                                      crossAxisAlignment: CrossAxisAlignment.stretch,
                                       children: [
                                         Expanded(
                                           flex: floatFlex,
@@ -388,27 +402,19 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                         SizedBox(height: isShort ? 6 : 12),
 
                         // Sub-Tabs Header
-                        Container(
-                          decoration: BoxDecoration(
-                            color: isLight
-                                ? AppColors.surfaceMutedLight
-                                : AppColors.surfaceMutedDark,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: borderColor),
-                          ),
-                          child: TabBar(
-                            controller: _tabController,
-                            indicatorColor: isLight ? AppColors.primary : AppColors.primaryDark,
-                            labelColor: isLight ? AppColors.primary : AppColors.primaryDark,
-                            unselectedLabelColor: isLight
-                                ? AppColors.textSecondaryLight
-                                : AppColors.textSecondaryDark,
-                            indicatorSize: TabBarIndicatorSize.tab,
-                            tabs: [
-                              Tab(text: tr.isTaglish ? 'Kwaderno (Ledger)' : 'Ledger History'),
-                              Tab(text: tr.feeSchedule),
-                            ],
-                          ),
+                        TindaLiquidSegmentedBar(
+                          selectedIndex: _activeTab,
+                          onSelected: (i) => setState(() => _activeTab = i),
+                          items: [
+                            TindaSegmentItem(
+                              label: tr.isTaglish ? 'Kwaderno' : 'Ledger History',
+                              icon: Icons.receipt_long_outlined,
+                            ),
+                            TindaSegmentItem(
+                              label: tr.feeSchedule,
+                              icon: Icons.table_chart_outlined,
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -416,12 +422,14 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
 
                   // Sub-Tabs Content
                   Expanded(
-                    child: TabBarView(
-                      controller: _tabController,
-                      children: [
-                        _buildLedgerList(db, tr, isLight, borderColor, balance),
-                        _buildFeeScheduleView(db, tr, isLight, borderColor),
-                      ],
+                    child: TindaDirectionalSwitch(
+                      index: _activeTab,
+                      child: KeyedSubtree(
+                        key: ValueKey<int>(_activeTab),
+                        child: _activeTab == 0
+                            ? _buildLedgerList(db, tr, isLight, borderColor, balance)
+                            : _buildFeeScheduleView(db, tr, isLight, borderColor),
+                      ),
                     ),
                   ),
                 ],
@@ -501,7 +509,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                       children: [
                         Expanded(
                           child: Text(
-                            '${tr.isTaglish ? 'Ngayon' : 'Today'}: In ₱${todayCashIn.toStringAsFixed(0)} • Out ₱${todayCashOut.toStringAsFixed(0)}',
+                            '${tr.isTaglish ? 'Ngayon' : 'Today'}: In ${_formatPeso(todayCashIn, decimals: 0)} • Out ${_formatPeso(todayCashOut, decimals: 0)}',
                             style: AppTheme.body(fontSize: 11.5, fontWeight: FontWeight.w600)
                                 .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
                             overflow: TextOverflow.ellipsis,
@@ -509,11 +517,11 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          '+₱${todayFees.toStringAsFixed(2)} ${tr.isTaglish ? 'Tubo' : 'Fees'}',
+                          '+${_formatPeso(todayFees)} ${tr.isTaglish ? 'Tubo' : 'Fees'}',
                           style: AppTheme.heading(
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
-                            color: AppColors.success,
+                            color: isLight ? AppColors.success : AppColors.successDark,
                           ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
                         ),
                       ],
@@ -525,8 +533,8 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                     decoration: InputDecoration(
                       prefixIcon: const Icon(Icons.search_rounded, size: 20),
                       hintText: tr.isTaglish
-                          ? 'Hanapin ang Ref No., pangalan, o numero...'
-                          : 'Search Ref No., customer name, or phone...',
+                          ? 'Hanapin ref no. o customer...'
+                          : 'Search ref or customer...',
                       isDense: true,
                       suffixIcon: _ledgerQuery.isNotEmpty
                           ? IconButton(
@@ -542,6 +550,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                     child: Row(
                       children: [
                         ChoiceChip(
+                          showCheckmark: false,
                           label: Text(
                             tr.isTaglish ? 'Ngayon (${todayTxns.length})' : 'Today (${todayTxns.length})',
                           ),
@@ -769,20 +778,24 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                                           ),
                                                         ),
                                                       ],
-                                                      const SizedBox(width: 6),
-                                                      Text(
-                                                        timeLabel,
-                                                        style: AppTheme.body(
-                                                          fontSize: 10,
-                                                          color: Colors.grey.shade600,
-                                                        ),
-                                                      ),
                                                       const Spacer(),
+                                                      const SizedBox(width: 8),
                                                       Text(
-                                                        '₱ ${tx.amount.toStringAsFixed(2)}',
+                                                        _formatPeso(tx.amount),
                                                         style: AppTheme.heading(
-                                                          fontSize: 16,
+                                                          fontSize: 15,
                                                           fontWeight: FontWeight.w800,
+                                                          color: tx.amount < 0
+                                                              ? (isLight
+                                                                  ? AppColors.alert
+                                                                  : AppColors.alertDark)
+                                                              : (isLight
+                                                                  ? AppColors.textPrimaryLight
+                                                                  : AppColors.textPrimaryDark),
+                                                        ).copyWith(
+                                                          fontFeatures: const [
+                                                            FontFeature.tabularFigures(),
+                                                          ],
                                                         ),
                                                       ),
                                                     ],
@@ -790,36 +803,44 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                                   const SizedBox(height: 4),
                                                   Row(
                                                     children: [
-                                                      if (tx.customerName != null &&
-                                                          tx.customerName!.isNotEmpty)
-                                                        Text(
-                                                          '${tx.customerName!} • ',
+                                                      Expanded(
+                                                        child: Text(
+                                                          [
+                                                            timeLabel,
+                                                            if (tx.customerName != null &&
+                                                                tx.customerName!.isNotEmpty)
+                                                              tx.customerName!,
+                                                            if (tx.customerPhone != null &&
+                                                                tx.customerPhone!.isNotEmpty)
+                                                              tx.customerPhone!,
+                                                          ].join(' • '),
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow.ellipsis,
                                                           style: AppTheme.body(
                                                             fontSize: 11,
-                                                            fontWeight: FontWeight.w600,
+                                                            color: isLight
+                                                                ? AppColors.textSecondaryLight
+                                                                : AppColors.textSecondaryDark,
                                                           ),
                                                         ),
-                                                      if (tx.customerPhone != null &&
-                                                          tx.customerPhone!.isNotEmpty)
+                                                      ),
+                                                      if (tx.feeCharged > 0) ...[
+                                                        const SizedBox(width: 8),
                                                         Text(
-                                                          tx.customerPhone!,
-                                                          style: AppTheme.body(
-                                                            fontSize: 11,
-                                                            color: Colors.grey.shade600,
-                                                          ),
-                                                        ),
-                                                      const Spacer(),
-                                                      if (tx.feeCharged > 0)
-                                                        Text(
-                                                          '+₱${tx.feeCharged.toStringAsFixed(2)} Fee',
+                                                          '+${_formatPeso(tx.feeCharged)} Fee',
                                                           style: AppTheme.heading(
                                                             fontSize: 12,
                                                             fontWeight: FontWeight.w700,
                                                             color: isLight
                                                                 ? AppColors.primary
                                                                 : AppColors.primaryDark,
+                                                          ).copyWith(
+                                                            fontFeatures: const [
+                                                              FontFeature.tabularFigures(),
+                                                            ],
                                                           ),
                                                         ),
+                                                      ],
                                                     ],
                                                   ),
                                                   if (tx.referenceNumber != null &&
@@ -883,6 +904,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
 
   Widget _buildLedgerFilterChip(String key, String label) {
     return ChoiceChip(
+      showCheckmark: false,
       label: Text(label),
       selected: _ledgerTypeFilter == key,
       onSelected: (_) => setState(() {
@@ -894,6 +916,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
 
   Widget _buildProviderFilterChip(String key, String label) {
     return ChoiceChip(
+      showCheckmark: false,
       label: Text(label),
       selected: _ledgerProviderFilter == key,
       onSelected: (_) => setState(() {

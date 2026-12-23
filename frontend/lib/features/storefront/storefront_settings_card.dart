@@ -90,94 +90,87 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
     final liveColor = isLight ? AppColors.success : AppColors.successDark;
     final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
     final subColor = isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
+    final textPrimary = isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark;
 
-    return TindaCard(
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header Row: Icon + Title + Live/Draft Badge
-            Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TindaSectionHeader(
+          title: tr.isTaglish ? 'WEB STOREFRONT' : 'WEB STOREFRONT',
+        ),
+        TindaCard(
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.storefront_rounded, color: accentColor, size: 20),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    tr.isTaglish ? 'Store Profile at Web Storefront' : 'Store Profile & Web Storefront',
-                    style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 15),
-                  ),
-                ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: state.isPublic
-                      ? liveColor.withValues(alpha: 0.16)
-                      : (isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: state.isPublic ? liveColor : borderColor,
-                    width: 0.8,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+                // Header Row: Store Name + Live/Draft Badge
+                Row(
                   children: [
-                    CircleAvatar(
-                      radius: 4,
-                      backgroundColor: state.isPublic ? liveColor : subColor,
+                    Expanded(
+                      child: Text(
+                        state.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.heading(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                          color: textPrimary,
+                        ),
+                      ),
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      state.isPublic
-                          ? (tr.isTaglish ? 'LIVE SA WEB' : 'LIVE PUBLIC')
-                          : (tr.isTaglish ? 'DRAFT (Tago)' : 'DRAFT (Private)'),
-                      style: AppTheme.body(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: state.isPublic ? liveColor : subColor,
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: state.isPublic
+                            ? liveColor.withValues(alpha: 0.14)
+                            : (isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: state.isPublic ? liveColor : borderColor,
+                          width: 0.8,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CircleAvatar(
+                            radius: 3.5,
+                            backgroundColor: state.isPublic ? liveColor : subColor,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            state.isPublic
+                                ? (tr.isTaglish ? 'LIVE' : 'LIVE PUBLIC')
+                                : (tr.isTaglish ? 'DRAFT' : 'DRAFT'),
+                            style: AppTheme.body(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: state.isPublic ? liveColor : subColor,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            tr.isTaglish
-                ? 'Magkaroon ng sariling website ang tindahan mo nang walang buwanang bayad.'
-                : 'Free web link on Cloudflare Pages where customers can browse your goods.',
-            style: AppTheme.body(
-              fontSize: 12,
-              color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            state.name,
-            style: AppTheme.heading(fontWeight: FontWeight.w700, fontSize: 14),
-          ),
-          if (state.phone.isNotEmpty || state.address.isNotEmpty) ...[
-            const SizedBox(height: 2),
-            Text(
-              [state.phone, state.address].where((s) => s.isNotEmpty).join(' • '),
-              style: AppTheme.body(
-                fontSize: 12,
-                color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
-              ),
-            ),
-          ],
-          const SizedBox(height: 2),
-          Text(
-            'Receipt Footer: ${state.receiptFooter}',
-            style: AppTheme.body(
-              fontSize: 11.5,
-              color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
-            ),
-          ),
-          const SizedBox(height: 12),
+                if (state.phone.isNotEmpty || state.address.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    [state.phone, state.address].where((s) => s.isNotEmpty).join(' • '),
+                    style: AppTheme.body(fontSize: 12, color: subColor),
+                  ),
+                ],
+                if (state.receiptFooter.trim().isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    'Receipt Footer: ${state.receiptFooter}',
+                    style: AppTheme.body(fontSize: 11.5, color: subColor),
+                  ),
+                ],
+                const SizedBox(height: 12),
 
           // Storefront Cover Photo Section
           ClipRRect(
@@ -261,33 +254,34 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
 
           // Live Storefront Preview Strip (URL chip + 1-tap Copy, Open, QR)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
             decoration: BoxDecoration(
               color: isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(10),
               border: Border.all(color: borderColor, width: 1.0),
             ),
             child: Row(
               children: [
-                Icon(Icons.link_rounded, size: 16, color: accentColor),
-                const SizedBox(width: 8),
+                Icon(Icons.link_rounded, size: 15, color: accentColor),
+                const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     state.publicUrl.replaceFirst('https://', ''),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTheme.mono(
-                      fontSize: 12,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                       color: accentColor,
                     ),
                   ),
                 ),
                 IconButton(
+                  padding: EdgeInsets.zero,
                   visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                   tooltip: tr.isTaglish ? 'Kopyahin ang Link' : 'Copy Link',
-                  icon: Icon(Icons.copy_rounded, size: 17, color: accentColor),
+                  icon: Icon(Icons.copy_rounded, size: 16, color: accentColor),
                   onPressed: () async {
                     await Clipboard.setData(ClipboardData(text: state.publicUrl));
                     if (context.mounted) {
@@ -300,10 +294,11 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                   },
                 ),
                 IconButton(
+                  padding: EdgeInsets.zero,
                   visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                   tooltip: tr.isTaglish ? 'Buksan sa Browser' : 'Open Storefront',
-                  icon: Icon(Icons.open_in_new_rounded, size: 17, color: accentColor),
+                  icon: Icon(Icons.open_in_new_rounded, size: 16, color: accentColor),
                   onPressed: () async {
                     final uri = Uri.tryParse(state.publicUrl);
                     if (uri != null) {
@@ -312,10 +307,11 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                   },
                 ),
                 IconButton(
+                  padding: EdgeInsets.zero,
                   visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                   tooltip: 'QR Code',
-                  icon: Icon(Icons.qr_code_2_rounded, size: 18, color: accentColor),
+                  icon: Icon(Icons.qr_code_2_rounded, size: 17, color: accentColor),
                   onPressed: () {
                     showDialog<void>(
                       context: context,
@@ -432,6 +428,8 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
         ],
       ),
       ),
+        ),
+      ],
     );
   }
 

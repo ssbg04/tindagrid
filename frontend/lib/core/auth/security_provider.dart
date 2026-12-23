@@ -143,6 +143,18 @@ class SecurityNotifier extends Notifier<SecurityState> {
     );
   }
 
+  Future<void> updateRecoveryQuestion({
+    required String question,
+    required String answer,
+  }) async {
+    final trimmedQ = question.trim();
+    final trimmedA = answer.trim().toLowerCase();
+    if (trimmedQ.isEmpty || trimmedA.isEmpty) return;
+    await _storage.write(key: _keyRecoveryQuestion, value: trimmedQ);
+    await _storage.write(key: _keyRecoveryAnswer, value: trimmedA);
+    state = state.copyWith(recoveryQuestion: trimmedQ);
+  }
+
   Future<void> removePin() async {
     await _storage.delete(key: _keyPin);
     await _storage.delete(key: _keyRecoveryQuestion);

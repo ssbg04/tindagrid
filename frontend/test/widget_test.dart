@@ -41,7 +41,7 @@ void main() {
     expect(find.text('Dark'), findsOneWidget);
     expect(find.text('System'), findsOneWidget);
     expect(find.text('Display Language'), findsOneWidget);
-    expect(find.text('Cloud Backup & Sync'), findsOneWidget);
+    expect(find.text('ACCOUNT & CLOUD SYNC'), findsOneWidget);
 
     // Test Theme selection on Settings screen
     await tester.tap(find.text('Dark'));
