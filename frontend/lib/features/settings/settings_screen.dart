@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/auth/auth_provider.dart';
 import '../../core/auth/security_provider.dart';
 import '../../core/constants/api_constants.dart';
@@ -922,6 +923,65 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ],
             ),
           ],
+        ),
+      ),
+      const SizedBox(height: 16),
+      TindaSectionHeader(
+        title: tr.isTaglish ? 'PRIVACY AT PAHINTULOT' : 'PRIVACY & CONSENT',
+      ),
+      TindaCard(
+        clipBehavior: Clip.antiAlias,
+        child: Material(
+          color: Colors.transparent,
+          child: Column(
+            children: [
+              SwitchListTile.adaptive(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                value: ref.watch(storeProfileProvider).shareAnonymousCatalog,
+                onChanged: (val) =>
+                    ref.read(storeProfileProvider.notifier).setShareAnonymousCatalog(val),
+                title: Text(
+                  tr.isTaglish
+                      ? 'Ibahagi ang Anonymous na Presyo at Paninda'
+                      : 'Share Anonymous Product & Price Data',
+                  style: AppTheme.body(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13.5,
+                    color: textPrimary,
+                  ),
+                ),
+                subtitle: Text(
+                  tr.isTaglish
+                      ? 'Opsyonal: nakakatulong sa shared barcode catalog. Walang pangalan, numero, o utang na ibinabahagi.'
+                      : 'Optional: helps improve shared barcode catalog. No names, phones, or customer debts shared.',
+                  style: AppTheme.body(fontSize: 11.5, color: subColor),
+                ),
+              ),
+              Divider(height: 1, thickness: 1, color: borderColor),
+              ListTile(
+                dense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                leading: Icon(Icons.privacy_tip_outlined, size: 19, color: accentColor),
+                title: Text(
+                  tr.isTaglish ? 'Privacy Policy (RA 10173)' : 'Privacy Policy',
+                  style: AppTheme.body(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13.5,
+                    color: textPrimary,
+                  ),
+                ),
+                subtitle: Text(
+                  'tindagrid.us.ci/privacy',
+                  style: AppTheme.body(fontSize: 11.5, color: subColor),
+                ),
+                trailing: const Icon(Icons.open_in_new_rounded, size: 17),
+                onTap: () => launchUrl(
+                  Uri.parse('https://tindagrid.us.ci/privacy'),
+                  mode: LaunchMode.inAppBrowserView,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
       const SizedBox(height: 16),
@@ -2826,6 +2886,8 @@ class _CloudAccountSectionState extends ConsumerState<_CloudAccountSection> {
               onPressed: isLoading
                   ? null
                   : () async {
+                      final consented = await _ensureCloudConsent(context);
+                      if (!consented) return;
                       setState(() => _activeProvider = 'google');
                       try {
                         await ref.read(authProvider.notifier).signInWithGoogle();
@@ -2877,15 +2939,144 @@ class _CloudAccountSectionState extends ConsumerState<_CloudAccountSection> {
               side: BorderSide(color: borderColor),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
-            onPressed: isLoading ? null : () => _showEmailAuthDialog(context, ref),
+            onPressed: isLoading
+                ? null
+                : () async {
+                    final consented = await _ensureCloudConsent(context);
+                    if (!consented || !context.mounted) return;
+                    _showEmailAuthDialog(context, ref);
+                  },
             icon: const Icon(Icons.email_outlined, size: 16),
             label: Text(
               isTaglish ? 'Gumamit ng Email at Password' : 'Sign in / Register with Email',
               style: AppTheme.body(fontWeight: FontWeight.w600, fontSize: 12),
             ),
           ),
+          const SizedBox(height: 8),
+          GestureDetector(
+            onTap: () => launchUrl(
+              Uri.parse('https://tindagrid.us.ci/privacy'),
+              mode: LaunchMode.inAppBrowserView,
+            ),
+            child: Text(
+              isTaglish
+                  ? 'Sa pag-sign in, sumasang-ayon ka sa aming Privacy Policy.'
+                  : 'By signing in, you agree to our Privacy Policy (tindagrid.us.ci/privacy).',
+              textAlign: TextAlign.center,
+              style: AppTheme.body(
+                fontSize: 11,
+                color: isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark,
+              ).copyWith(decoration: TextDecoration.underline),
+            ),
+          ),
         ],
       );
+  }
+
+  Future<bool> _ensureCloudConsent(BuildContext context) async {
+    final profile = ref.read(storeProfileProvider);
+    if (profile.hasAcceptedCloudConsent) return true;
+
+    final isTaglish = widget.isTaglish;
+    bool shareAnonymous = profile.shareAnonymousCatalog;
+
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) {
+          final isLight = Theme.of(ctx).brightness == Brightness.light;
+          final textPrimary = isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark;
+          final subColor = isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
+          final accentColor = isLight ? AppColors.primary : AppColors.primaryDark;
+          return AlertDialog(
+            title: Text(
+              isTaglish ? 'Cloud Sync at Privacy Notice' : 'Cloud Sync & Privacy Notice',
+              style: AppTheme.heading(
+                fontWeight: FontWeight.w700,
+                fontSize: 17,
+                color: textPrimary,
+              ),
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isTaglish
+                        ? 'Kapag nag-sign in ka, iba-backup ng TindaGrid ang iyong paninda, benta, utang, at e-wallet ledger sa Neon Cloud upang hindi mawala kahit magpalit ng phone.'
+                        : 'When you sign in, TindaGrid backs up your products, sales, debt ledgers, and e-wallet records to Neon Cloud so you can restore anytime.',
+                    style: AppTheme.body(fontSize: 12.5, color: subColor),
+                  ),
+                  const SizedBox(height: 10),
+                  InkWell(
+                    onTap: () => launchUrl(
+                      Uri.parse('https://tindagrid.us.ci/privacy'),
+                      mode: LaunchMode.inAppBrowserView,
+                    ),
+                    child: Text(
+                      isTaglish ? 'Basahin ang Privacy Policy ↗' : 'Read Privacy Policy ↗',
+                      style: AppTheme.body(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: accentColor,
+                      ).copyWith(decoration: TextDecoration.underline),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Divider(height: 1),
+                  const SizedBox(height: 6),
+                  Material(
+                    type: MaterialType.transparency,
+                    child: CheckboxListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      value: shareAnonymous,
+                      onChanged: (v) => setDlgState(() => shareAnonymous = v ?? false),
+                      title: Text(
+                        isTaglish
+                            ? 'Opsyonal: Ibahagi ang anonymous na pangalan ng paninda, barcode at presyo'
+                            : 'Optional: Share anonymous product names, barcodes & prices',
+                        style: AppTheme.body(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: textPrimary,
+                        ),
+                      ),
+                      subtitle: Text(
+                        isTaglish
+                            ? 'Walang personal na impormasyon o listahan ng utang. Maaaring i-off anumang oras sa Settings.'
+                            : 'No personal info or customer debts. You can turn this off anytime in Settings.',
+                        style: AppTheme.body(fontSize: 11, color: subColor),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(isTaglish ? 'Kanselahin' : 'Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(isTaglish ? 'Sumasang-ayon' : 'Agree & Continue'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    if (accepted == true) {
+      await ref
+          .read(storeProfileProvider.notifier)
+          .acceptCloudConsent(shareAnonymousCatalog: shareAnonymous);
+      return true;
+    }
+    return false;
   }
 
   Future<void> _showEmailAuthDialog(BuildContext context, WidgetRef ref) async {

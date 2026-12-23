@@ -5,12 +5,17 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../core/utils/feedback_helper.dart';
 
 class StoreProfile {
+  static const String currentConsentVersion = '2026-12';
+
   final String storeName;
   final String phone;
   final String address;
   final String receiptFooter;
   final bool soundEnabled;
   final bool hapticsEnabled;
+  final String? privacyConsentVersion;
+  final String? privacyConsentAcceptedAt;
+  final bool shareAnonymousCatalog;
 
   const StoreProfile({
     this.storeName = 'Sari-Sari Store',
@@ -19,7 +24,12 @@ class StoreProfile {
     this.receiptFooter = 'Salamat sa pagtangkilik!',
     this.soundEnabled = true,
     this.hapticsEnabled = true,
+    this.privacyConsentVersion,
+    this.privacyConsentAcceptedAt,
+    this.shareAnonymousCatalog = false,
   });
+
+  bool get hasAcceptedCloudConsent => privacyConsentVersion == currentConsentVersion;
 
   StoreProfile copyWith({
     String? storeName,
@@ -28,6 +38,9 @@ class StoreProfile {
     String? receiptFooter,
     bool? soundEnabled,
     bool? hapticsEnabled,
+    String? privacyConsentVersion,
+    String? privacyConsentAcceptedAt,
+    bool? shareAnonymousCatalog,
   }) {
     return StoreProfile(
       storeName: storeName ?? this.storeName,
@@ -36,6 +49,9 @@ class StoreProfile {
       receiptFooter: receiptFooter ?? this.receiptFooter,
       soundEnabled: soundEnabled ?? this.soundEnabled,
       hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
+      privacyConsentVersion: privacyConsentVersion ?? this.privacyConsentVersion,
+      privacyConsentAcceptedAt: privacyConsentAcceptedAt ?? this.privacyConsentAcceptedAt,
+      shareAnonymousCatalog: shareAnonymousCatalog ?? this.shareAnonymousCatalog,
     );
   }
 
@@ -46,6 +62,9 @@ class StoreProfile {
         'receiptFooter': receiptFooter,
         'soundEnabled': soundEnabled,
         'hapticsEnabled': hapticsEnabled,
+        'privacyConsentVersion': privacyConsentVersion,
+        'privacyConsentAcceptedAt': privacyConsentAcceptedAt,
+        'shareAnonymousCatalog': shareAnonymousCatalog,
       };
 
   factory StoreProfile.fromJson(Map<String, dynamic> json) {
@@ -58,6 +77,9 @@ class StoreProfile {
       receiptFooter: (json['receiptFooter'] as String?) ?? 'Salamat sa pagtangkilik!',
       soundEnabled: (json['soundEnabled'] as bool?) ?? true,
       hapticsEnabled: (json['hapticsEnabled'] as bool?) ?? true,
+      privacyConsentVersion: json['privacyConsentVersion'] as String?,
+      privacyConsentAcceptedAt: json['privacyConsentAcceptedAt'] as String?,
+      shareAnonymousCatalog: (json['shareAnonymousCatalog'] as bool?) ?? false,
     );
   }
 }
@@ -115,6 +137,20 @@ class StoreProfileNotifier extends Notifier<StoreProfile> {
 
   Future<void> setHapticsEnabled(bool enabled) async {
     await _persist(state.copyWith(hapticsEnabled: enabled));
+  }
+
+  Future<void> acceptCloudConsent({required bool shareAnonymousCatalog}) async {
+    await _persist(
+      state.copyWith(
+        privacyConsentVersion: StoreProfile.currentConsentVersion,
+        privacyConsentAcceptedAt: DateTime.now().toIso8601String(),
+        shareAnonymousCatalog: shareAnonymousCatalog,
+      ),
+    );
+  }
+
+  Future<void> setShareAnonymousCatalog(bool enabled) async {
+    await _persist(state.copyWith(shareAnonymousCatalog: enabled));
   }
 }
 
