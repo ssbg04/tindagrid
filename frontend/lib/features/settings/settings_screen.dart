@@ -2728,7 +2728,6 @@ class _CloudAccountSectionState extends ConsumerState<_CloudAccountSection> {
     final isAuthenticated = authState.isAuthenticated == true;
     final isLoading = authState.isLoading == true || _activeProvider != null;
     final googleLoading = _activeProvider == 'google';
-    final facebookLoading = _activeProvider == 'facebook';
 
     if (isAuthenticated && authState.user != null) {
       return Container(
@@ -2872,58 +2871,6 @@ class _CloudAccountSectionState extends ConsumerState<_CloudAccountSection> {
             ),
             const SizedBox(height: 8),
           ],
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF1877F2),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              minimumSize: const Size.fromHeight(44),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            onPressed: isLoading
-                ? null
-                : () async {
-                    setState(() => _activeProvider = 'facebook');
-                    try {
-                      await ref.read(authProvider.notifier).signInWithFacebook();
-                      if (context.mounted) {
-                        showTindaToast(
-                          context,
-                          isTaglish
-                              ? 'Naka-sign in gamit ang Facebook! Nagsi-sync sa cloud.'
-                              : 'Signed in with Facebook! Syncing to cloud.',
-                          type: TindaToastType.success,
-                        );
-                      }
-                    } catch (e) {
-                      if (context.mounted) {
-                        showTindaToast(
-                          context,
-                          'Facebook Sign-In: $e',
-                          type: TindaToastType.error,
-                        );
-                      }
-                    } finally {
-                      if (mounted) setState(() => _activeProvider = null);
-                    }
-                  },
-            icon: facebookLoading
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                  )
-                : const Icon(Icons.facebook_rounded, size: 19),
-            label: Text(
-              isTaglish ? 'Mag-sign in gamit ang Facebook' : 'Continue with Facebook',
-              style: AppTheme.heading(
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-                color: Colors.white,
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(40),

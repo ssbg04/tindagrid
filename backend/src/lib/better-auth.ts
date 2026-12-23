@@ -34,21 +34,6 @@ export function createBetterAuth(db: DatabaseClient, config: AppConfig): BetterA
     .filter(Boolean);
 
   const googleEnabled = Boolean(config.GOOGLE_CLIENT_ID && config.GOOGLE_CLIENT_SECRET);
-  const facebookEnabled = Boolean(config.FACEBOOK_CLIENT_ID && config.FACEBOOK_CLIENT_SECRET);
-
-  const socialProviders: Record<string, { clientId: string; clientSecret: string }> = {};
-  if (googleEnabled) {
-    socialProviders.google = {
-      clientId: config.GOOGLE_CLIENT_ID!,
-      clientSecret: config.GOOGLE_CLIENT_SECRET!,
-    };
-  }
-  if (facebookEnabled) {
-    socialProviders.facebook = {
-      clientId: config.FACEBOOK_CLIENT_ID!,
-      clientSecret: config.FACEBOOK_CLIENT_SECRET!,
-    };
-  }
 
   const auth = betterAuth({
     secret: config.BETTER_AUTH_SECRET || config.JWT_SECRET,
@@ -60,7 +45,16 @@ export function createBetterAuth(db: DatabaseClient, config: AppConfig): BetterA
     emailAndPassword: {
       enabled: true,
     },
-    ...(Object.keys(socialProviders).length > 0 ? { socialProviders } : {}),
+    ...(googleEnabled
+      ? {
+          socialProviders: {
+            google: {
+              clientId: config.GOOGLE_CLIENT_ID!,
+              clientSecret: config.GOOGLE_CLIENT_SECRET!,
+            },
+          },
+        }
+      : {}),
     plugins: [bearer()],
     trustedOrigins,
   });

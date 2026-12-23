@@ -1,9 +1,6 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform;
-import 'package:flutter/services.dart' show PlatformException;
-import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:local_auth/local_auth.dart';
@@ -274,72 +271,6 @@ class AuthService {
     throw Exception(
       'Walang Google token. I-check ang GOOGLE_WEB_CLIENT_ID configuration.',
     );
-  }
-
-  /// Sign in with Facebook: native Facebook app first (with browser fallback on Android/iOS),
-  /// falling back to Better Auth browser OAuth (/auth/oauth/facebook).
-  Future<AuthState> signInWithFacebook() async {
-    final isMobile = !kIsWeb &&
-        (defaultTargetPlatform == TargetPlatform.android ||
-            defaultTargetPlatform == TargetPlatform.iOS);
-
-    if (isMobile) {
-      try {
-        final result = await FacebookAuth.instance.login(
-          permissions: const ['email', 'public_profile'],
-          loginBehavior: LoginBehavior.nativeWithFallback,
-        );
-        if (result.status == LoginStatus.cancelled) {
-          throw Exception('Kinansela ang Facebook Sign-In');
-        }
-        if (result.status == LoginStatus.success && result.accessToken != null) {
-          final fbToken = result.accessToken!.tokenString;
-          final response = await _client.post(
-            Uri.parse('$baseUrl/auth/facebook-access-token'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'accessToken': fbToken}),
-          );
-          final data = jsonDecode(response.body) as Map<String, dynamic>;
-          if (response.statusCode != 200 && response.statusCode != 201) {
-            throw Exception(data['message'] ?? 'Facebook Sign-In failed');
-          }
-          final token = data['accessToken'] as String?;
-          if (token == null || token.isEmpty) {
-            throw Exception('No session token returned');
-          }
-          final refreshToken = data['refreshToken'] as String?;
-          if (refreshToken != null) {
-            await _storage.write(key: _keyRefreshToken, value: refreshToken);
-          }
-          return _fetchMeAndPersist(token);
-        }
-      } catch (e) {
-        if (e.toString().contains('Kinansela')) rethrow;
-        // Fall through to browser OAuth if native SDK fails (e.g. missing key hash)
-      }
-    }
-
-    try {
-      final resultUrl = await FlutterWebAuth2.authenticate(
-        url: '$baseUrl/auth/oauth/facebook',
-        callbackUrlScheme: 'tindagrid',
-      );
-      final uri = Uri.parse(resultUrl);
-      final error = uri.queryParameters['error'];
-      if (error != null && error.isNotEmpty) {
-        throw Exception(error);
-      }
-      final token = uri.queryParameters['token'];
-      if (token == null || token.isEmpty) {
-        throw Exception('No session token returned from Facebook OAuth');
-      }
-      return _fetchMeAndPersist(token);
-    } on PlatformException catch (e) {
-      if (e.code == 'CANCELED') {
-        throw Exception('Kinansela ang Facebook Sign-In');
-      }
-      rethrow;
-    }
   }
 
   /// Sign in with Email & Password via Better Auth (/api/auth/sign-in/email)

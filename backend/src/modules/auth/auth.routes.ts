@@ -5,7 +5,6 @@ import { createR2Storage } from '../../lib/r2.js';
 import { requireMerchantAuth } from '../../middleware/auth.js';
 import type { AppDeps, AppEnv } from '../../types.js';
 import {
-  facebookAccessTokenSchema,
   googleAccessTokenSchema,
   loginSchema,
   recoverPinSchema,
@@ -83,69 +82,6 @@ export function createAuthRoutes({
     const dto = await parseJsonBody(c, googleAccessTokenSchema);
     const result = await authService.loginWithGoogleAccessToken(dto.accessToken);
     return c.json(result, 200);
-  });
-
-  app.post('/facebook-access-token', async (c) => {
-    const dto = await parseJsonBody(c, facebookAccessTokenSchema);
-    const result = await authService.loginWithFacebookAccessToken(dto.accessToken);
-    return c.json(result, 200);
-  });
-
-  // Browser OAuth bridge for mobile/desktop apps (preserves Better Auth state cookie)
-  app.get('/oauth/facebook', async (c) => {
-    if (!config.FACEBOOK_CLIENT_ID || !config.FACEBOOK_CLIENT_SECRET) {
-      return c.redirect(
-        'tindagrid://auth-callback?error=Facebook%20OAuth%20not%20configured%20on%20server',
-      );
-    }
-
-    const baseUrl = config.BETTER_AUTH_URL.replace(/\/$/, '');
-    const startReq = new Request(`${baseUrl}/api/auth/sign-in/social`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        origin: baseUrl,
-      },
-      body: JSON.stringify({
-        provider: 'facebook',
-        callbackURL: `${baseUrl}/auth/oauth/complete`,
-        disableRedirect: true,
-      }),
-    });
-
-    const startRes = await auth.handler(startReq);
-    const payload = (await startRes.json().catch(() => null)) as {
-      url?: string;
-      message?: string;
-    } | null;
-
-    if (!startRes.ok || !payload?.url) {
-      const errMsg = encodeURIComponent(payload?.message ?? 'Facebook OAuth init failed');
-      return c.redirect(`tindagrid://auth-callback?error=${errMsg}`);
-    }
-
-    const headers = new Headers({ Location: payload.url });
-    const setCookies =
-      typeof startRes.headers.getSetCookie === 'function'
-        ? startRes.headers.getSetCookie()
-        : startRes.headers.get('set-cookie')
-          ? [startRes.headers.get('set-cookie')!]
-          : [];
-    for (const cookie of setCookies) {
-      headers.append('Set-Cookie', cookie);
-    }
-
-    return new Response(null, { status: 302, headers });
-  });
-
-  // Completes browser OAuth by handing Better Auth bearer session token back to custom scheme
-  app.get('/oauth/complete', async (c) => {
-    const session = await auth.api.getSession({ headers: c.req.raw.headers });
-    if (!session?.session?.token) {
-      return c.redirect('tindagrid://auth-callback?error=OAuth%20session%20not%20found');
-    }
-    const token = encodeURIComponent(session.session.token);
-    return c.redirect(`tindagrid://auth-callback?token=${token}`);
   });
 
   app.delete('/account', authMiddleware, async (c) => {
