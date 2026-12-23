@@ -482,8 +482,10 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell>
   int _currentIndex = 0;
   double _navDirection = 1.0;
 
-  // Keep POS mounted so cashier cart never resets; mount other tabs lazily to save RAM.
+  // Lazy-keep-alive tab cache: mount each tab on first visit, keep warm in Offstage
+  // with TickerMode disabled so switching back has zero StreamBuilder/layout twitch.
   static const Widget _posScreen = PosDashboardScreen(isEmbeddedInNav: true);
+  final List<Widget?> _mountedTabs = List<Widget?>.filled(5, null);
 
   late final Stream<bool> _hasLowStockStream;
   late final Stream<bool> _hasOverdueDebtStream;
@@ -495,6 +497,7 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell>
   @override
   void initState() {
     super.initState();
+    _mountedTabs[0] = _posScreen;
     // Eagerly hydrate saved sound/haptics toggles on cold start before Settings is opened.
     ref.read(storeProfileProvider);
     final db = ref.read(databaseProvider);
@@ -503,13 +506,13 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell>
 
     _tabAnimController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 170),
+      duration: const Duration(milliseconds: 160),
     )..value = 1.0;
     _tabCurve = CurvedAnimation(
       parent: _tabAnimController,
       curve: Curves.easeOutCubic,
     );
-    _tabFade = Tween<double>(begin: 0.35, end: 1.0).animate(_tabCurve);
+    _tabFade = Tween<double>(begin: 0.45, end: 1.0).animate(_tabCurve);
   }
 
   @override
@@ -519,17 +522,10 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell>
     super.dispose();
   }
 
-  void _selectTab(int index) {
-    if (index == _currentIndex) return;
-    FeedbackHelper.triggerSelectionClick();
-    _navDirection = index > _currentIndex ? 1.0 : -1.0;
-    _pillHoverNotifier.value = index;
-    setState(() => _currentIndex = index);
-    _tabAnimController.forward(from: 0.0);
-  }
-
-  Widget _buildActiveSecondaryScreen() {
-    switch (_currentIndex) {
+  Widget _createTab(int index) {
+    switch (index) {
+      case 0:
+        return _posScreen;
       case 1:
         return const InventoryScreen();
       case 2:
@@ -543,21 +539,29 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell>
     }
   }
 
+  void _selectTab(int index) {
+    if (index == _currentIndex) return;
+    FeedbackHelper.triggerSelectionClick();
+    _navDirection = index > _currentIndex ? 1.0 : -1.0;
+    _pillHoverNotifier.value = index;
+    _mountedTabs[index] ??= _createTab(index);
+    setState(() => _currentIndex = index);
+    _tabAnimController.forward(from: 0.0);
+  }
+
   Widget _buildBody() {
     final stack = Stack(
       fit: StackFit.expand,
       children: [
-        Offstage(
-          offstage: _currentIndex != 0,
-          child: TickerMode(
-            enabled: _currentIndex == 0,
-            child: _posScreen,
-          ),
-        ),
-        if (_currentIndex != 0)
-          Positioned.fill(
-            child: _buildActiveSecondaryScreen(),
-          ),
+        for (int i = 0; i < _mountedTabs.length; i++)
+          if (_mountedTabs[i] != null)
+            Offstage(
+              offstage: _currentIndex != i,
+              child: TickerMode(
+                enabled: _currentIndex == i,
+                child: RepaintBoundary(child: _mountedTabs[i]!),
+              ),
+            ),
       ],
     );
 
@@ -566,7 +570,7 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell>
       child: stack,
       builder: (context, child) {
         if (!_tabAnimController.isAnimating) return child!;
-        final dx = _navDirection * 14.0 * (1.0 - _tabCurve.value);
+        final dx = _navDirection * 10.0 * (1.0 - _tabCurve.value);
         return Transform.translate(
           offset: Offset(dx, 0),
           child: FadeTransition(
