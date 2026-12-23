@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/auth/security_provider.dart';
 import 'core/constants/app_colors.dart';
@@ -25,6 +27,15 @@ export 'features/pos/pos_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Unlock native 90Hz/120Hz display refresh rate on supported Android devices
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    try {
+      await FlutterDisplayMode.setHighRefreshRate();
+    } catch (_) {
+      // Fallback safely on unsupported devices / emulators
+    }
+  }
 
   // Cap decoded bitmap RAM for low/midrange Android devices (default is 100 MB / 1000 images)
   PaintingBinding.instance.imageCache
@@ -541,13 +552,14 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
               child: FrostSurface(
                 border: Border(top: BorderSide(color: borderColor, width: 1.0)),
                 child: NavigationBar(
-                  height: 64,
+                  height: 60,
                   elevation: 0,
+                  animationDuration: Duration.zero,
                   backgroundColor: Colors.transparent,
                   surfaceTintColor: Colors.transparent,
                   indicatorColor: isLight
                       ? AppColors.primaryLight
-                      : AppColors.primaryDark.withAlpha(42),
+                      : AppColors.surfaceMutedDark,
                   selectedIndex: _currentIndex,
                   onDestinationSelected: _selectTab,
                   labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,

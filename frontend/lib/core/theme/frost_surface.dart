@@ -1,12 +1,9 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../constants/app_colors.dart';
-import 'theme_provider.dart';
 
-/// Low-power frosted glass surface for static chrome (AppBar, NavBar, Modals).
-/// Avoid placing inside scrolling ListView/GridView items to preserve battery & RAM.
-class FrostSurface extends ConsumerWidget {
+/// Pure flat opaque hairline surface for chrome (AppBar, NavBar, Modals).
+/// Zero blur, zero BackdropFilter, zero alpha overdraw — locked high-FPS rendering.
+class FrostSurface extends StatelessWidget {
   final Widget child;
   final BorderRadius? borderRadius;
   final EdgeInsetsGeometry? padding;
@@ -20,24 +17,19 @@ class FrostSurface extends ConsumerWidget {
     this.borderRadius,
     this.padding,
     this.border,
-    this.sigma = 10.0,
+    this.sigma = 0.0,
     this.color,
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final reduceBlur = ref.watch(reduceBlurProvider);
+  Widget build(BuildContext context) {
     final isLight = Theme.of(context).brightness == Brightness.light;
     final radius = borderRadius ?? BorderRadius.zero;
 
-    final fillColor = color ??
-        (reduceBlur
-            ? (isLight ? AppColors.frostSolidLight : AppColors.frostSolidDark)
-            : (isLight ? AppColors.frostLight : AppColors.frostDark));
-
+    final fillColor = color ?? (isLight ? AppColors.surfaceLight : AppColors.surfaceDark);
     final effectiveBorder = border ??
         Border.all(
-          color: isLight ? AppColors.frostBorderLight : AppColors.frostBorderDark,
+          color: isLight ? AppColors.borderLight : AppColors.borderDark,
           width: 1.0,
         );
 
@@ -50,26 +42,18 @@ class FrostSurface extends ConsumerWidget {
       child: padding != null ? Padding(padding: padding!, child: child) : child,
     );
 
-    if (reduceBlur || sigma <= 0) {
-      return ClipRRect(
-        borderRadius: radius,
-        child: content,
-      );
+    if (borderRadius == null || borderRadius == BorderRadius.zero) {
+      return content;
     }
 
-    return RepaintBoundary(
-      child: ClipRRect(
-        borderRadius: radius,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-          child: content,
-        ),
-      ),
+    return ClipRRect(
+      borderRadius: radius,
+      child: content,
     );
   }
 }
 
-/// Minimalist translucent frosted AppBar (1 lightweight blur pass, obeys Reduce Blur).
+/// Pure flat opaque AppBar with crisp 1px bottom hairline border.
 class FrostAppBar extends StatelessWidget implements PreferredSizeWidget {
   final Widget? title;
   final Widget? leading;
@@ -89,7 +73,7 @@ class FrostAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.actions,
     this.centerTitle = false,
     this.bottom,
-    this.sigma = 8.0,
+    this.sigma = 0.0,
   });
 
   @override
@@ -103,7 +87,6 @@ class FrostAppBar extends StatelessWidget implements PreferredSizeWidget {
     final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
 
     return FrostSurface(
-      sigma: sigma,
       border: Border(bottom: BorderSide(color: borderColor, width: 1.0)),
       child: AppBar(
         backgroundColor: Colors.transparent,
@@ -123,12 +106,12 @@ class FrostAppBar extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-/// Shows a minimalist frosted modal bottom sheet that respects [reduceBlurProvider].
+/// Shows a pure flat opaque modal bottom sheet with top drag handle.
 Future<T?> showFrostModalBottomSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool isScrollControlled = true,
-  double sigma = 10.0,
+  double sigma = 0.0,
 }) {
   return showModalBottomSheet<T>(
     context: context,
@@ -138,8 +121,13 @@ Future<T?> showFrostModalBottomSheet<T>({
     builder: (ctx) {
       final isLight = Theme.of(ctx).brightness == Brightness.light;
       return FrostSurface(
-        sigma: sigma,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+        border: Border(
+          top: BorderSide(
+            color: isLight ? AppColors.borderLight : AppColors.borderDark,
+            width: 1.0,
+          ),
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -160,11 +148,11 @@ Future<T?> showFrostModalBottomSheet<T>({
   );
 }
 
-/// Shows a centered frosted modal dialog that respects [reduceBlurProvider].
+/// Shows a centered pure flat opaque modal dialog with 1px hairline border.
 Future<T?> showFrostDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
-  double sigma = 10.0,
+  double sigma = 0.0,
   double maxWidth = 480,
 }) {
   return showDialog<T>(
@@ -177,8 +165,7 @@ Future<T?> showFrostDialog<T>({
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth),
         child: FrostSurface(
-          sigma: sigma,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(18),
           child: builder(ctx),
         ),
       ),

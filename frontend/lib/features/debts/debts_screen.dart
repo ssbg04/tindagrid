@@ -437,6 +437,8 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                     sliver: SliverList.builder(
+                      addAutomaticKeepAlives: false,
+                      addSemanticIndexes: false,
                       itemCount: customerGroups.length,
                       itemBuilder: (_, idx) {
                         final entries = customerGroups[idx];
@@ -601,6 +603,8 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
                     sliver: SliverList.builder(
+                      addAutomaticKeepAlives: false,
+                      addSemanticIndexes: false,
                       itemCount: pagedDebts.length,
                       itemBuilder: (_, idx) => _wrapLazyGroupedRow(
                         isLight: isLight,
@@ -660,25 +664,23 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
   }) {
     final bgColor = isLight ? AppColors.surfaceLight : AppColors.surfaceDark;
     final radius = BorderRadius.vertical(
-      top: isFirst ? const Radius.circular(14) : Radius.zero,
-      bottom: isLast ? const Radius.circular(14) : Radius.zero,
+      top: isFirst ? const Radius.circular(12) : Radius.zero,
+      bottom: isLast ? const Radius.circular(12) : Radius.zero,
     );
-    return RepaintBoundary(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: radius,
-          border: Border(
-            top: isFirst ? BorderSide(color: borderColor, width: 1.0) : BorderSide.none,
-            left: BorderSide(color: borderColor, width: 1.0),
-            right: BorderSide(color: borderColor, width: 1.0),
-            bottom: BorderSide(color: borderColor, width: 1.0),
-          ),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: radius,
+        border: Border(
+          top: isFirst ? BorderSide(color: borderColor, width: 1.0) : BorderSide.none,
+          left: BorderSide(color: borderColor, width: 1.0),
+          right: BorderSide(color: borderColor, width: 1.0),
+          bottom: BorderSide(color: borderColor, width: 1.0),
         ),
-        child: (isFirst || isLast)
-            ? ClipRRect(borderRadius: radius, child: child)
-            : child,
       ),
+      child: (isFirst || isLast)
+          ? ClipRRect(borderRadius: radius, child: child)
+          : child,
     );
   }
 
@@ -1173,6 +1175,8 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
                     sliver: SliverList.builder(
+                      addAutomaticKeepAlives: false,
+                      addSemanticIndexes: false,
                       itemCount: pagedPayables.length,
                       itemBuilder: (_, idx) => _wrapLazyGroupedRow(
                         isLight: isLight,

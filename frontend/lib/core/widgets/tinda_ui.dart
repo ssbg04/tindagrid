@@ -26,21 +26,19 @@ class TindaCard extends StatelessWidget {
     Widget content = padding != null ? Padding(padding: padding!, child: child) : child;
     if (clipBehavior != Clip.none) {
       content = ClipRRect(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         clipBehavior: clipBehavior,
         child: content,
       );
     }
 
-    return RepaintBoundary(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: borderColor, width: 1.0),
-        ),
-        child: content,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: borderColor, width: 1.0),
       ),
+      child: content,
     );
   }
 }
@@ -69,64 +67,57 @@ class TindaStatCard extends StatelessWidget {
     final bgColor = isLight ? AppColors.surfaceLight : AppColors.surfaceDark;
     final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
 
-    return RepaintBoundary(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: borderColor, width: 1.0),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: borderColor, width: 1.0),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Icon(icon, color: color, size: 14),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    style: AppTheme.body(
+                      fontSize: 11,
+                      color: subColor,
+                      fontWeight: FontWeight.w600,
                     ),
-                    child: Icon(icon, color: color, size: 16),
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: AppTheme.body(
-                        fontSize: 11.5,
-                        color: subColor,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                value,
-                style: AppTheme.heading(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: color,
-                ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
-                overflow: TextOverflow.ellipsis,
-              ),
-              if (subtitle != null && subtitle!.isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Text(
-                  subtitle!,
-                  style: AppTheme.body(fontSize: 10.5, color: subColor),
-                  overflow: TextOverflow.ellipsis,
                 ),
               ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              value,
+              maxLines: 1,
+              style: AppTheme.heading(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+              overflow: TextOverflow.ellipsis,
+            ),
+            if (subtitle != null && subtitle!.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(
+                subtitle!,
+                maxLines: 1,
+                style: AppTheme.body(fontSize: 10.5, color: subColor),
+                overflow: TextOverflow.ellipsis,
+              ),
             ],
-          ),
+          ],
         ),
       ),
     );
@@ -151,21 +142,19 @@ class TindaGroupedList extends StatelessWidget {
     final bgColor = isLight ? AppColors.surfaceLight : AppColors.surfaceDark;
     final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
 
-    return RepaintBoundary(
-      child: Container(
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: borderColor, width: 1.0),
-        ),
-        clipBehavior: Clip.hardEdge,
-        child: ListView.separated(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: itemCount,
-          separatorBuilder: (_, _) => Divider(height: 1, thickness: 1, color: borderColor),
-          itemBuilder: itemBuilder,
-        ),
+    return Container(
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: borderColor, width: 1.0),
+      ),
+      clipBehavior: Clip.hardEdge,
+      child: ListView.separated(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: itemCount,
+        separatorBuilder: (_, _) => Divider(height: 1, thickness: 1, color: borderColor),
+        itemBuilder: itemBuilder,
       ),
     );
   }
@@ -350,11 +339,8 @@ Future<T?> showTindaAdaptiveModal<T>(
               maxHeight: MediaQuery.of(ctx).size.height * 0.88,
             ),
             child: FrostSurface(
-              sigma: 16,
-              borderRadius: BorderRadius.circular(20),
-              color: isLight
-                  ? Colors.white.withValues(alpha: 0.94)
-                  : AppColors.surfaceDark.withValues(alpha: 0.92),
+              sigma: 12,
+              borderRadius: BorderRadius.circular(18),
               border: Border.all(
                 color: isLight ? AppColors.borderLight : AppColors.borderDark,
                 width: 1,
@@ -380,11 +366,8 @@ Future<T?> showTindaAdaptiveModal<T>(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.9),
           child: FrostSurface(
-            sigma: 14,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-            color: isLight
-                ? Colors.white.withValues(alpha: 0.95)
-                : AppColors.surfaceDark.withValues(alpha: 0.94),
+            sigma: 12,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
             border: Border(
               top: BorderSide(
                 color: isLight ? AppColors.borderLight : AppColors.borderDark,

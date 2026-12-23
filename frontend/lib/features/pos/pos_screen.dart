@@ -1271,16 +1271,15 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
             children: [
               Expanded(
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(11),
+                  borderRadius: BorderRadius.circular(10),
                   onTap: () => setState(() => _catalogTabIndex = 0),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
+                  child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
                     decoration: BoxDecoration(
                       color: _catalogTabIndex == 0
                           ? (isLight ? AppColors.surfaceLight : AppColors.surfaceDark)
                           : Colors.transparent,
-                      borderRadius: BorderRadius.circular(11),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -1310,16 +1309,15 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
               ),
               Expanded(
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(11),
+                  borderRadius: BorderRadius.circular(10),
                   onTap: () => setState(() => _catalogTabIndex = 1),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
+                  child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
                     decoration: BoxDecoration(
                       color: _catalogTabIndex == 1
                           ? (isLight ? AppColors.surfaceLight : AppColors.surfaceDark)
                           : Colors.transparent,
-                      borderRadius: BorderRadius.circular(11),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -1349,16 +1347,15 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
               ),
               Expanded(
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(11),
+                  borderRadius: BorderRadius.circular(10),
                   onTap: () => setState(() => _catalogTabIndex = 2),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
+                  child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
                     decoration: BoxDecoration(
                       color: _catalogTabIndex == 2
                           ? (isLight ? AppColors.surfaceLight : AppColors.surfaceDark)
                           : Colors.transparent,
-                      borderRadius: BorderRadius.circular(11),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -2088,17 +2085,10 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: isLight ? AppColors.primary.withValues(alpha: 0.3) : AppColors.borderDark,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

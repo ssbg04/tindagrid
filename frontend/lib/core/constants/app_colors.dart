@@ -32,27 +32,23 @@ class AppColors {
   static const Color warningDark = Color(0xFFFBBF24);
   static const Color warningLight = Color(0xFFFEF3C7);
 
-  // Light Mode Surfaces & Text (Minimalist Selective Frost)
-  static const Color backgroundLight = Color(0xFFF4F7FB);
+  // Light Mode Surfaces & Text (Pure Flat Minimalist)
+  static const Color backgroundLight = Color(0xFFF7F8FA);
   static const Color surfaceLight = Color(0xFFFFFFFF);
-  static const Color surfaceMutedLight = Color(0xFFEDF2F8);
-  static const Color borderLight = Color(0xFFE2E8F2);
-  static const Color textPrimaryLight = Color(0xFF0F1D3A);
-  static const Color textSecondaryLight = Color(0xFF5B6B84);
-  static const Color frostLight = Color(0xCCFFFFFF);
-  static const Color frostSolidLight = Color(0xF5FFFFFF);
-  static const Color frostBorderLight = Color(0xCCE2E8F2);
+  static const Color surfaceMutedLight = Color(0xFFF1F4F8);
+  static const Color borderLight = Color(0xFFE4E8EF);
+  static const Color textPrimaryLight = Color(0xFF0F172A);
+  static const Color textSecondaryLight = Color(0xFF64748B);
+  static const Color frostSolidLight = Color(0xFFFFFFFF);
 
-  // Dark Mode Surfaces & Text (True Neutral Carbon / Zinc — Zero Blue Tint)
+  // Dark Mode Surfaces & Text (True Neutral Carbon / Zinc — Pure Flat)
   static const Color backgroundDark = Color(0xFF09090B);
   static const Color surfaceDark = Color(0xFF111113);
   static const Color surfaceMutedDark = Color(0xFF18181B);
   static const Color borderDark = Color(0xFF27272A);
   static const Color textPrimaryDark = Color(0xFFFAFAFA);
   static const Color textSecondaryDark = Color(0xFFA1A1AA);
-  static const Color frostDark = Color(0xD9111113);
-  static const Color frostSolidDark = Color(0xF5111113);
-  static const Color frostBorderDark = Color(0xFF27272A);
+  static const Color frostSolidDark = Color(0xFF111113);
 
   // Zero-Shadow Tokens (Eliminates multi-pass GPU blur shadows on scrolling cards)
   static const List<BoxShadow> softShadowLight = [];

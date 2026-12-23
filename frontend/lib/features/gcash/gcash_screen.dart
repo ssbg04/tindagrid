@@ -504,6 +504,8 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                         SliverPadding(
                           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                           sliver: SliverList.builder(
+                            addAutomaticKeepAlives: false,
+                            addSemanticIndexes: false,
                             itemCount: pagedTransactions.length,
                             itemBuilder: (context, index) {
                               final tx = pagedTransactions[index];
@@ -556,12 +558,11 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                               final rowBg =
                                   isLight ? AppColors.surfaceLight : AppColors.surfaceDark;
                               final rowRadius = BorderRadius.vertical(
-                                top: isFirst ? const Radius.circular(14) : Radius.zero,
-                                bottom: isLast ? const Radius.circular(14) : Radius.zero,
+                                top: isFirst ? const Radius.circular(12) : Radius.zero,
+                                bottom: isLast ? const Radius.circular(12) : Radius.zero,
                               );
 
-                              return RepaintBoundary(
-                                child: DecoratedBox(
+                              return DecoratedBox(
                                   decoration: BoxDecoration(
                                     color: rowBg,
                                     borderRadius: rowRadius,
@@ -719,7 +720,6 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
                                       ),
                                     ),
                                   ),
-                                ),
                               );
                             },
                           ),

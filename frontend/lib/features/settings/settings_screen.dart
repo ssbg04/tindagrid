@@ -36,7 +36,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final currentLang = ref.watch(languageProvider);
     final currentTheme = ref.watch(themeModeProvider);
     final profile = ref.watch(storeProfileProvider);
-    final reduceBlur = ref.watch(reduceBlurProvider);
     final authState = ref.watch(authProvider);
     final syncState = ref.watch(syncProvider);
     final isLight = Theme.of(context).brightness == Brightness.light;
@@ -50,7 +49,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       tr: tr,
       currentTheme: currentTheme,
       currentLang: currentLang,
-      reduceBlur: reduceBlur,
       profile: profile,
       isLight: isLight,
       borderColor: borderColor,
@@ -241,16 +239,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           for (int i = 0; i < categories.length; i++)
                             Expanded(
                               child: InkWell(
-                                borderRadius: BorderRadius.circular(11),
+                                borderRadius: BorderRadius.circular(10),
                                 onTap: () => setState(() => _selectedTab = categories[i].id),
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 160),
+                                child: Container(
                                   padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
                                   decoration: BoxDecoration(
                                     color: effectiveTab == categories[i].id
                                         ? (isLight ? AppColors.surfaceLight : AppColors.surfaceDark)
                                         : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(11),
+                                    borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
@@ -307,7 +304,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     required AppStrings tr,
     required ThemeMode currentTheme,
     required AppLanguage currentLang,
-    required bool reduceBlur,
     required StoreProfile profile,
     required bool isLight,
     required Color borderColor,
@@ -438,21 +434,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               type: MaterialType.transparency,
               child: Column(
                 children: [
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    value: reduceBlur,
-                    onChanged: (val) => ref.read(reduceBlurProvider.notifier).setEnabled(val),
-                    title: Text(
-                      tr.isTaglish ? 'Bawasan ang Blur (Battery Saver)' : 'Reduce Blur (Battery Saver)',
-                      style: AppTheme.body(fontWeight: FontWeight.w600, fontSize: 13),
-                    ),
-                    subtitle: Text(
-                      tr.isTaglish
-                          ? 'Tipid sa baterya at RAM'
-                          : 'Disables frosted glass blur to save battery & RAM',
-                      style: AppTheme.body(fontSize: 11, color: subColor),
-                    ),
-                  ),
                   SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
                     value: profile.soundEnabled,

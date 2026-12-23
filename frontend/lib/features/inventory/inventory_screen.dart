@@ -919,6 +919,8 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                     SliverPadding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       sliver: SliverList.builder(
+                        addAutomaticKeepAlives: false,
+                        addSemanticIndexes: false,
                         itemCount: pageItems.length,
                         itemBuilder: (_, idx) {
                           final p = pageItems[idx];
@@ -931,12 +933,11 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                           final surfaceColor =
                               isLight ? AppColors.surfaceLight : AppColors.surfaceDark;
                           final rowRadius = BorderRadius.vertical(
-                            top: isFirst ? const Radius.circular(14) : Radius.zero,
-                            bottom: isLast ? const Radius.circular(14) : Radius.zero,
+                            top: isFirst ? const Radius.circular(12) : Radius.zero,
+                            bottom: isLast ? const Radius.circular(12) : Radius.zero,
                           );
 
-                          return RepaintBoundary(
-                            child: DecoratedBox(
+                          return DecoratedBox(
                               decoration: BoxDecoration(
                                 color: surfaceColor,
                                 borderRadius: rowRadius,
@@ -1071,7 +1072,6 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                   ),
                                 ),
                               ),
-                            ),
                           );
                         },
                       ),
