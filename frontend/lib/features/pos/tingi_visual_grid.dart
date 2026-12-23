@@ -59,6 +59,13 @@ class TingiVisualGrid extends ConsumerStatefulWidget {
 class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
   int _selectedMultiplier = 1;
   bool _isEditMode = false;
+  late final Stream<List<Product>> _tingiProductsStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _tingiProductsStream = ref.read(databaseProvider).watchTingiProducts();
+  }
 
   static const String _emojiUnitPrefix = 'tingi:';
 
@@ -147,7 +154,6 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
   @override
   Widget build(BuildContext context) {
     final tr = widget.isTaglish;
-    final db = ref.watch(databaseProvider);
     final isLight = Theme.of(context).brightness == Brightness.light;
     final accentColor = isLight ? AppColors.primary : AppColors.primaryDark;
     final subColor = isLight ? Colors.grey.shade700 : AppColors.textSecondaryDark;
@@ -251,7 +257,7 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
 
         // 2. StreamBuilder from SQLite Drift (Only Inventory Products with isTingi = true)
         StreamBuilder<List<Product>>(
-          stream: db.watchTingiProducts(),
+          stream: _tingiProductsStream,
           builder: (context, snapshot) {
             final dbProducts = snapshot.data ?? const <Product>[];
             final List<TingiItemData> displayItems = [

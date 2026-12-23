@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,6 +27,8 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
 
   final TextEditingController _debtSearchCtrl = TextEditingController();
   final TextEditingController _payableSearchCtrl = TextEditingController();
+  Timer? _debtSearchDebounce;
+  Timer? _payableSearchDebounce;
   String _debtQuery = '';
   String _payableQuery = '';
   String _debtFilter = 'ACTIVE'; // 'ACTIVE', 'OVERDUE', 'PARTIAL', 'PAID'
@@ -49,25 +52,33 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> with SingleTickerProv
     _payablesStream = db.watchAllPayables();
     _urgentPayablesStream = db.watchPayablesDueSoon(threshold: const Duration(hours: 48));
     _debtSearchCtrl.addListener(() {
-      if (mounted) {
-        setState(() {
-          _debtQuery = _debtSearchCtrl.text.trim().toLowerCase();
-          _debtPage = 0;
-        });
-      }
+      _debtSearchDebounce?.cancel();
+      _debtSearchDebounce = Timer(const Duration(milliseconds: 150), () {
+        if (mounted) {
+          setState(() {
+            _debtQuery = _debtSearchCtrl.text.trim().toLowerCase();
+            _debtPage = 0;
+          });
+        }
+      });
     });
     _payableSearchCtrl.addListener(() {
-      if (mounted) {
-        setState(() {
-          _payableQuery = _payableSearchCtrl.text.trim().toLowerCase();
-          _payablePage = 0;
-        });
-      }
+      _payableSearchDebounce?.cancel();
+      _payableSearchDebounce = Timer(const Duration(milliseconds: 150), () {
+        if (mounted) {
+          setState(() {
+            _payableQuery = _payableSearchCtrl.text.trim().toLowerCase();
+            _payablePage = 0;
+          });
+        }
+      });
     });
   }
 
   @override
   void dispose() {
+    _debtSearchDebounce?.cancel();
+    _payableSearchDebounce?.cancel();
     _tabController.dispose();
     _debtSearchCtrl.dispose();
     _payableSearchCtrl.dispose();

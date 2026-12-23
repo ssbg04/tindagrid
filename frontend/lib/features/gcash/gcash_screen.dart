@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -29,6 +30,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
   static const _uuid = Uuid();
 
   final TextEditingController _ledgerSearchCtrl = TextEditingController();
+  Timer? _ledgerSearchDebounce;
   String _ledgerQuery = '';
   String _ledgerTypeFilter = 'ALL'; // 'ALL', 'CASH_IN', 'CASH_OUT', 'ELOAD', 'STORE_PAYMENT'
   String _ledgerProviderFilter = 'ALL'; // 'ALL', 'GCash', 'Maya', 'Other'
@@ -57,12 +59,15 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
     _transactionsStream = db.watchGcashTransactions();
     _feeBracketsStream = db.watchFeeBrackets();
     _ledgerSearchCtrl.addListener(() {
-      if (mounted) {
-        setState(() {
-          _ledgerQuery = _ledgerSearchCtrl.text.trim().toLowerCase();
-          _ledgerPage = 0;
-        });
-      }
+      _ledgerSearchDebounce?.cancel();
+      _ledgerSearchDebounce = Timer(const Duration(milliseconds: 150), () {
+        if (mounted) {
+          setState(() {
+            _ledgerQuery = _ledgerSearchCtrl.text.trim().toLowerCase();
+            _ledgerPage = 0;
+          });
+        }
+      });
     });
     // Seed default fee brackets if empty
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -108,6 +113,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> with SingleTickerProv
 
   @override
   void dispose() {
+    _ledgerSearchDebounce?.cancel();
     _tabController.dispose();
     _ledgerSearchCtrl.dispose();
     super.dispose();

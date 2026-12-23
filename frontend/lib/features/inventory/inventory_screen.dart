@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -28,6 +29,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   static const int _pageSize = 20;
 
   final TextEditingController _searchController = TextEditingController();
+  Timer? _searchDebounce;
   final CatalogClient _catalogClient = CatalogClient();
 
   late final Stream<List<Product>> _productsStream;
@@ -41,12 +43,15 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     super.initState();
     _productsStream = ref.read(databaseProvider).watchAllProducts();
     _searchController.addListener(() {
-      if (mounted) {
-        setState(() {
-          _searchQuery = _searchController.text.trim().toLowerCase();
-          _page = 0;
-        });
-      }
+      _searchDebounce?.cancel();
+      _searchDebounce = Timer(const Duration(milliseconds: 150), () {
+        if (mounted) {
+          setState(() {
+            _searchQuery = _searchController.text.trim().toLowerCase();
+            _page = 0;
+          });
+        }
+      });
     });
   }
 
@@ -79,6 +84,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }

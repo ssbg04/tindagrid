@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -48,8 +49,13 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
 
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
+  Timer? _searchDebounce;
   List<Product> _predictiveSearchResults = [];
   ({String name, double price})? _matchedPlu;
+
+  late final Stream<List<Sale>> _todaySalesStream;
+  late final Stream<List<Product>> _topSellingStream;
+  late final Stream<List<Product>> _allProductsStream;
 
   static const Map<String, ({String name, double price})> _pluShortcuts = {
     '01': (name: 'Itlog (Fresh Egg)', price: 10.0),
@@ -67,6 +73,11 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
   @override
   void initState() {
     super.initState();
+    final db = ref.read(databaseProvider);
+    _todaySalesStream = db.watchTodaySales();
+    _topSellingStream = db.watchTopSellingProducts(limit: 12);
+    _allProductsStream = db.watchAllProducts();
+
     _hardwareKeyboardListener = BarcodeKeyboardListener(
       shouldIgnore: () => !mounted || !(ModalRoute.of(context)?.isCurrent ?? true),
       onBarcodeScanned: (barcode) {
@@ -80,6 +91,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _hardwareKeyboardListener.stop();
     _searchController.removeListener(_onSearchChanged);
     _searchController.dispose();
@@ -87,36 +99,42 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
     super.dispose();
   }
 
-  void _onSearchChanged() async {
+  void _onSearchChanged() {
     final query = _searchController.text.trim();
-    if (_catalogPage != 0 && mounted) {
-      setState(() => _catalogPage = 0);
+
+    // Instant O(1) PLU shortcut check (zero debounce so 2-digit PLU + Enter is immediate)
+    final matchedPlu = query.length == 2 ? _pluShortcuts[query] : null;
+    if (matchedPlu != _matchedPlu && mounted) {
+      setState(() => _matchedPlu = matchedPlu);
     }
+
+    _searchDebounce?.cancel();
     if (query.isEmpty) {
-      if (mounted) {
+      if ((_predictiveSearchResults.isNotEmpty || _catalogPage != 0) && mounted) {
         setState(() {
           _predictiveSearchResults = [];
-          _matchedPlu = null;
+          _catalogPage = 0;
         });
       }
       return;
     }
 
-    if (query.length == 2 && _pluShortcuts.containsKey(query)) {
-      setState(() => _matchedPlu = _pluShortcuts[query]);
-    } else if (_matchedPlu != null) {
-      setState(() => _matchedPlu = null);
-    }
-
-    if (query.length >= 2) {
-      final db = ref.read(databaseProvider);
-      final results = await db.searchProducts(query);
-      if (mounted) {
-        setState(() => _predictiveSearchResults = results);
+    _searchDebounce = Timer(const Duration(milliseconds: 150), () async {
+      if (!mounted) return;
+      final latestQuery = _searchController.text.trim();
+      if (_catalogPage != 0) {
+        setState(() => _catalogPage = 0);
       }
-    } else if (_predictiveSearchResults.isNotEmpty) {
-      setState(() => _predictiveSearchResults = []);
-    }
+      if (latestQuery.length >= 2) {
+        final db = ref.read(databaseProvider);
+        final results = await db.searchProducts(latestQuery);
+        if (mounted && _searchController.text.trim() == latestQuery) {
+          setState(() => _predictiveSearchResults = results);
+        }
+      } else if (_predictiveSearchResults.isNotEmpty) {
+        setState(() => _predictiveSearchResults = []);
+      }
+    });
   }
 
   double get _totalPrice => _cart.fold(0.0, (sum, item) => sum + item.subtotal);
@@ -874,11 +892,10 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
   }
 
   Widget _buildTodaySummaryStrip(AppStrings tr, Color borderColor) {
-    final db = ref.watch(databaseProvider);
     final isLight = Theme.of(context).brightness == Brightness.light;
 
     return StreamBuilder<List<Sale>>(
-      stream: db.watchTodaySales(),
+      stream: _todaySalesStream,
       builder: (context, snapshot) {
         final todaySales = snapshot.data ?? const <Sale>[];
         final revenue = todaySales.fold<double>(0.0, (s, e) => s + e.totalAmount);
@@ -1398,13 +1415,12 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
   }
 
   Widget _buildTopSellersCatalog(AppStrings tr, Color borderColor) {
-    final db = ref.watch(databaseProvider);
     final isLight = Theme.of(context).brightness == Brightness.light;
     final subTextColor =
         isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
 
     return StreamBuilder<List<Product>>(
-      stream: db.watchTopSellingProducts(limit: 12),
+      stream: _topSellingStream,
       builder: (context, snapshot) {
         final topProducts = snapshot.data ?? const <Product>[];
         if (topProducts.isEmpty) {
@@ -1551,14 +1567,13 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
   }
 
   Widget _buildPaginatedInventoryCatalog(AppStrings tr, Color borderColor) {
-    final db = ref.watch(databaseProvider);
     final isLight = Theme.of(context).brightness == Brightness.light;
     final subTextColor =
         isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
     final query = _searchController.text.trim().toLowerCase();
 
     return StreamBuilder<List<Product>>(
-      stream: db.watchAllProducts(),
+      stream: _allProductsStream,
       builder: (context, snapshot) {
         final allProducts = snapshot.data ?? const <Product>[];
         if (allProducts.isEmpty) {
