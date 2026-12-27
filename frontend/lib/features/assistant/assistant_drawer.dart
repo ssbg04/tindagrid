@@ -66,23 +66,37 @@ class _AssistantDrawerState extends ConsumerState<AssistantDrawer> {
   final List<ChatMessage> _messages = [];
   bool _isLoading = false;
 
-  final List<String> _quickChips = [
-    '👥 Sino may utang?',
-    '📦 Kulang na stock',
-    '💰 Benta ngayon',
-    '📱 Tubo sa GCash',
-    '🚚 Utang sa bodega',
-  ];
+  bool _welcomeAdded = false;
+
+  List<String> _quickChips(bool isTaglish) => isTaglish
+      ? const [
+          '📊 Kumusta tindahan?',
+          '💰 Benta ngayon',
+          '🔥 Pinakamabenta',
+          '🐢 Matumal',
+          '📦 Kulang na stock',
+          '⏳ Malapit ma-expire',
+          '💎 Halaga ng stock',
+          '👥 Sino may utang?',
+          '📱 Tubo sa GCash',
+          '🚚 Utang sa bodega',
+        ]
+      : const [
+          '📊 Store overview',
+          '💰 Sales today',
+          '🔥 Top sellers',
+          '🐢 Slow movers',
+          '📦 Low stock',
+          '⏳ Expiring items',
+          '💎 Stock value',
+          '👥 Top debtors',
+          '📱 E-Wallet fees',
+          '🚚 Supplier payables',
+        ];
 
   @override
   void initState() {
     super.initState();
-    _messages.add(
-      ChatMessage(
-        isUser: false,
-        text: 'Kumusta! Ako si TindaBot, ang iyong offline store assistant. Pindutin ang isa sa mga tanong sa ibaba o mag-type ng nais mong malaman.',
-      ),
-    );
   }
 
   @override
@@ -116,8 +130,9 @@ class _AssistantDrawerState extends ConsumerState<AssistantDrawer> {
     _scrollToBottom();
 
     final db = ref.read(databaseProvider);
+    final isTaglish = ref.read(stringsProvider).isTaglish;
     final engine = OfflineAssistantEngine(db: db);
-    final response = await engine.ask(clean);
+    final response = await engine.ask(clean, isTaglish: isTaglish);
 
     await FeedbackHelper.triggerSuccessFeedback();
 
@@ -139,6 +154,18 @@ class _AssistantDrawerState extends ConsumerState<AssistantDrawer> {
   @override
   Widget build(BuildContext context) {
     final tr = ref.watch(stringsProvider);
+    if (!_welcomeAdded) {
+      _welcomeAdded = true;
+      _messages.add(
+        ChatMessage(
+          isUser: false,
+          text: tr.isTaglish
+              ? 'Kumusta! Ako si TindaBot, ang iyong offline store assistant. Pindutin ang isa sa mga quick analytics sa itaas o mag-type sa Taglish o Ingles.'
+              : 'Hi! I’m TindaBot, your offline store assistant. Tap any quick analytics chip above or ask in English or Filipino.',
+        ),
+      );
+    }
+    final chips = _quickChips(tr.isTaglish);
     final isLight = Theme.of(context).brightness == Brightness.light;
     final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
     final surfaceColor = isLight ? AppColors.surfaceLight : AppColors.surfaceDark;
@@ -275,10 +302,10 @@ class _AssistantDrawerState extends ConsumerState<AssistantDrawer> {
                   child: ListView.separated(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     scrollDirection: Axis.horizontal,
-                    itemCount: _quickChips.length,
+                    itemCount: chips.length,
                     separatorBuilder: (_, _) => const SizedBox(width: 8),
                     itemBuilder: (context, index) {
-                      final chip = _quickChips[index];
+                      final chip = chips[index];
                       return ActionChip(
                         label: Text(
                           chip,
