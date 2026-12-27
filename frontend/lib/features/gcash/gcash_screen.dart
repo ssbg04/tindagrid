@@ -29,16 +29,8 @@ class _GcashScreenState extends ConsumerState<GcashScreen> {
   int _activeTab = 0;
   static const _uuid = Uuid();
 
-  String _formatPeso(double amount, {int decimals = 2}) {
-    final isNeg = amount < 0;
-    final parts = amount.abs().toStringAsFixed(decimals).split('.');
-    final intPart = parts[0].replaceAllMapped(
-      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
-      (m) => '${m[1]},',
-    );
-    final formatted = decimals > 0 ? '$intPart.${parts[1]}' : intPart;
-    return '${isNeg ? '-' : ''}₱$formatted';
-  }
+  String _formatPeso(double amount, {int decimals = 2}) =>
+      TindaFormat.peso(amount, decimals: decimals);
 
   final TextEditingController _ledgerSearchCtrl = TextEditingController();
   Timer? _ledgerSearchDebounce;
@@ -588,22 +580,25 @@ class _GcashScreenState extends ConsumerState<GcashScreen> {
             Expanded(
               child: transactions.isEmpty
                   ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.history_toggle_off_rounded, size: 48, color: Colors.grey.shade400),
-                          const SizedBox(height: 10),
-                          Text(
-                            allTransactions.isEmpty
-                                ? (tr.isTaglish
-                                    ? 'Wala pang naitalang E-Wallet transaction.'
-                                    : 'No E-Wallet transactions recorded yet.')
-                                : (tr.isTaglish
-                                    ? 'Walang tumugmang transaksyon.'
-                                    : 'No matching transactions.'),
-                            style: AppTheme.body(color: Colors.grey.shade600, fontSize: 13),
-                          ),
-                        ],
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: TindaEmptyState(
+                          icon: Icons.receipt_long_outlined,
+                          title: allTransactions.isEmpty
+                              ? (tr.isTaglish
+                                  ? 'Wala pang E-Wallet transaction'
+                                  : 'No E-Wallet transactions yet')
+                              : (tr.isTaglish
+                                  ? 'Walang tumugmang transaksyon'
+                                  : 'No matching transactions'),
+                          subtitle: allTransactions.isEmpty
+                              ? (tr.isTaglish
+                                  ? 'Gumamit ng Cash-In, Cash-Out, o E-Load sa itaas.'
+                                  : 'Record a Cash-In, Cash-Out, or E-Load above.')
+                              : (tr.isTaglish
+                                  ? 'Subukang palitan ang filter o search keyword.'
+                                  : 'Try changing the filter chips or search term.'),
+                        ),
                       ),
                     )
                   : CustomScrollView(

@@ -1154,7 +1154,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
                                 controller: _payableSearchCtrl,
                                 decoration: InputDecoration(
                                   prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                                  hintText: tr.isTaglish ? 'Hanapin ang supplier o bodega...' : 'Search supplier, phone, or invoice...',
+                                  hintText: tr.isTaglish ? 'Hanapin supplier...' : 'Search supplier...',
                                   isDense: true,
                                   suffixIcon: _payableQuery.isNotEmpty
                                       ? IconButton(
@@ -1195,6 +1195,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
                         Row(
                           children: [
                             ChoiceChip(
+                              showCheckmark: false,
                               label: Text(
                                 '${tr.isTaglish ? 'Aktibo' : 'Active'} (${activePayables.length})',
                               ),
@@ -1206,6 +1207,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
                             ),
                             const SizedBox(width: 8),
                             ChoiceChip(
+                              showCheckmark: false,
                               label: Text(
                                 '${tr.isTaglish ? 'Bayad na' : 'Paid'} (${paidPayables.length})',
                               ),

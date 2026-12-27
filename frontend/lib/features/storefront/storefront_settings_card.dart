@@ -192,6 +192,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                             state.photoUrl!,
                             fit: BoxFit.cover,
                             cacheWidth: 800,
+                            gaplessPlayback: true,
                             errorBuilder: (context, error, stackTrace) =>
                                 _buildPhotoPlaceholder(isLight, tr),
                           )
@@ -1254,6 +1255,8 @@ class _OsmPinpointMap extends StatelessWidget {
                                 ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/$zoom/${centerTileY + dy}/${centerTileX + dx}'
                                 : 'https://tile.openstreetmap.org/$zoom/${centerTileX + dx}/${centerTileY + dy}.png',
                             fit: BoxFit.cover,
+                            cacheWidth: 256,
+                            cacheHeight: 256,
                             gaplessPlayback: true,
                             headers: const {'User-Agent': 'TindaGrid/1.0 (https://tindagrid.us.ci)'},
                             errorBuilder: (_, _, _) => const SizedBox.shrink(),

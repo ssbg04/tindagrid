@@ -310,7 +310,9 @@ class _AppSecurityGateState extends ConsumerState<_AppSecurityGate>
 
   @override
   Widget build(BuildContext context) {
-    final sec = ref.watch(securityProvider);
+    final shouldShowLock = ref.watch(
+      securityProvider.select((s) => s.hasPin && s.isLocked),
+    );
 
     ref.listen<SecurityState>(securityProvider, (prev, next) {
       if (!next.hasPin || next.isLocked || next.timeoutMinutes <= 0) {
@@ -325,11 +327,11 @@ class _AppSecurityGateState extends ConsumerState<_AppSecurityGate>
 
     return Listener(
       behavior: HitTestBehavior.translucent,
-      onPointerDown: (_) => _resetInactivityTimer(sec),
+      onPointerDown: (_) => _resetInactivityTimer(ref.read(securityProvider)),
       child: Stack(
         children: [
           widget.child,
-          if (sec.hasPin && sec.isLocked)
+          if (shouldShowLock)
             const Positioned.fill(
               child: PinLockScreen(),
             ),

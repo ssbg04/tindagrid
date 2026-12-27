@@ -30,6 +30,11 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   int _selectedTab = 0; // 0: General, 1: Storefront, 2: System
+  Future<Map<String, int>>? _localStatsFuture;
+
+  Future<Map<String, int>> _getLocalStatsFuture(AppDatabase db) {
+    return _localStatsFuture ??= db.getLocalTableCounts();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -849,7 +854,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             FutureBuilder<Map<String, int>>(
-              future: _loadLocalStats(db),
+              future: _getLocalStatsFuture(db),
               builder: (context, snap) {
                 final stats = snap.data ?? const {'products': 0, 'sales': 0, 'debts': 0, 'ewallet': 0};
                 Widget pill(String label, int count) => Expanded(
@@ -1243,19 +1248,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         },
       ),
     );
-  }
-
-  Future<Map<String, int>> _loadLocalStats(AppDatabase db) async {
-    final products = await db.watchAllProducts().first;
-    final sales = await db.select(db.sales).get();
-    final debts = await db.watchAllDebts().first;
-    final ewallet = await db.watchGcashTransactions().first;
-    return {
-      'products': products.length,
-      'sales': sales.length,
-      'debts': debts.length,
-      'ewallet': ewallet.length,
-    };
   }
 
   Future<void> _showImportLocalBackupModal(

@@ -1384,6 +1384,43 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
+  /// Fast scalar row counts for Settings Local Data overview (avoids loading all rows into RAM).
+  Future<Map<String, int>> getLocalTableCounts() async {
+    Future<int> countQuery(String sql) async {
+      final row = await customSelect(sql).getSingle();
+      return row.read<int>('c');
+    }
+
+    final results = await Future.wait([
+      countQuery('SELECT COUNT(*) AS c FROM products WHERE is_deleted = 0'),
+      countQuery('SELECT COUNT(*) AS c FROM sales'),
+      countQuery('SELECT COUNT(*) AS c FROM debts'),
+      countQuery('SELECT COUNT(*) AS c FROM gcash_ledger'),
+    ]);
+
+    return {
+      'products': results[0],
+      'sales': results[1],
+      'debts': results[2],
+      'ewallet': results[3],
+    };
+  }
+
+  /// Fetch paginated/filtered POS sales history (newest first).
+  Future<List<Sale>> getSalesHistory({
+    DateTime? startDate,
+    int limit = 200,
+  }) {
+    final q = select(sales);
+    if (startDate != null) {
+      q.where((s) => s.timestamp.isBiggerOrEqualValue(startDate));
+    }
+    q
+      ..orderBy([(s) => OrderingTerm(expression: s.timestamp, mode: OrderingMode.desc)])
+      ..limit(limit);
+    return q.get();
+  }
+
   /// Unified read-only Store Overview & Reports snapshot for a date window.
   Future<StoreReportSnapshot> getStoreReportSnapshot({required DateTime startDate}) async {
     final salesList = await (select(sales)

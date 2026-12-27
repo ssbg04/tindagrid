@@ -352,21 +352,49 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
   Future<void> _showTodayReceiptsSheet(List<Sale> sales, AppStrings tr) async {
     final db = ref.read(databaseProvider);
     final profile = ref.read(storeProfileProvider);
-    final mutableSales = List<Sale>.from(sales);
+    List<Sale> mutableSales = List<Sale>.from(sales);
     String methodFilter = 'ALL';
+    int rangeIndex = 0; // 0: Today, 1: 7 Days, 2: 30 Days, 3: All Time
+    bool isLoadingRange = false;
+
+    Future<void> loadRange(int idx, void Function(VoidCallback) setSheetState) async {
+      setSheetState(() {
+        rangeIndex = idx;
+        isLoadingRange = true;
+      });
+      final now = DateTime.now();
+      DateTime? startDate;
+      if (idx == 0) {
+        startDate = DateTime(now.year, now.month, now.day);
+      } else if (idx == 1) {
+        startDate = DateTime(now.year, now.month, now.day).subtract(const Duration(days: 6));
+      } else if (idx == 2) {
+        startDate = DateTime(now.year, now.month, now.day).subtract(const Duration(days: 29));
+      }
+      final fetched = await db.getSalesHistory(startDate: startDate, limit: 250);
+      setSheetState(() {
+        mutableSales = fetched;
+        isLoadingRange = false;
+      });
+    }
 
     await showTindaAdaptiveModal<void>(
       context,
-      maxWidth: 540,
+      maxWidth: 560,
       builder: (ctx, isDialog) => StatefulBuilder(
         builder: (ctx, setSheetState) {
           final isLight = Theme.of(ctx).brightness == Brightness.light;
           final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
+          final subColor = isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
           final visibleSales = methodFilter == 'ALL'
               ? mutableSales
               : mutableSales.where((s) => s.paymentMethod == methodFilter).toList();
           final totalRev = visibleSales.fold<double>(0.0, (s, e) => s + e.totalAmount);
           final totalProf = visibleSales.fold<double>(0.0, (s, e) => s + e.totalProfit);
+
+          final rangeTitles = tr.isTaglish
+              ? const ['Ngayon', '7 Araw', '30 Araw', 'Lahat']
+              : const ['Today', '7 Days', '30 Days', 'All'];
 
           Widget filterPill(String key, String label) {
             final selected = methodFilter == key;
@@ -395,20 +423,22 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        tr.isTaglish
-                            ? 'Mga Resibo Ngayon (${visibleSales.length})'
-                            : "Today's Receipts (${visibleSales.length})",
-                        style: AppTheme.heading(fontSize: 16, fontWeight: FontWeight.w700),
-                      ),
-                      Text(
-                        '₱${totalRev.toStringAsFixed(2)} • ${tr.isTaglish ? 'Tubo' : 'Profit'}: ₱${totalProf.toStringAsFixed(2)}',
-                        style: AppTheme.body(fontSize: 12),
-                      ),
-                    ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tr.isTaglish
+                              ? 'Kasaysayan ng Benta (${visibleSales.length})'
+                              : 'POS Sales History (${visibleSales.length})',
+                          style: AppTheme.heading(fontSize: 16, fontWeight: FontWeight.w700),
+                        ),
+                        Text(
+                          '${TindaFormat.peso(totalRev)} • ${tr.isTaglish ? 'Tubo' : 'Profit'}: ${TindaFormat.peso(totalProf)}',
+                          style: AppTheme.body(fontSize: 12, color: subColor),
+                        ),
+                      ],
+                    ),
                   ),
                   Row(
                     mainAxisSize: MainAxisSize.min,
@@ -444,6 +474,14 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                 ],
               ),
               const SizedBox(height: 10),
+              TindaLiquidSegmentedBar(
+                selectedIndex: rangeIndex,
+                onSelected: (idx) => loadRange(idx, setSheetState),
+                items: [
+                  for (final label in rangeTitles) TindaSegmentItem(label: label),
+                ],
+              ),
+              const SizedBox(height: 8),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -461,19 +499,28 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
               const SizedBox(height: 10),
               Divider(color: borderColor, height: 1),
               const SizedBox(height: 8),
-              if (visibleSales.isEmpty)
+              if (isLoadingRange)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20),
+                  child: TindaListSkeleton(count: 3),
+                )
+              else if (visibleSales.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 28),
-                  child: Text(
-                    tr.isTaglish ? 'Wala pang benta sa filter na ito.' : 'No matching sales today.',
-                    textAlign: TextAlign.center,
-                    style: AppTheme.body(fontSize: 13),
+                  padding: const EdgeInsets.symmetric(vertical: 18),
+                  child: TindaEmptyState(
+                    icon: Icons.receipt_long_outlined,
+                    title: tr.isTaglish ? 'Wala pang benta sa napiling petsa' : 'No sales in this range',
+                    subtitle: rangeIndex == 0
+                        ? (tr.isTaglish
+                            ? 'Pindutin ang 7 Araw, 30 Araw, o Lahat para makita ang mga nakaraang benta.'
+                            : 'Tap 7 Days, 30 Days, or All above to browse past receipts.')
+                        : null,
                   ),
                 )
               else
                 ConstrainedBox(
                   constraints: BoxConstraints(
-                    maxHeight: MediaQuery.of(ctx).size.height * 0.52,
+                    maxHeight: MediaQuery.of(ctx).size.height * 0.50,
                   ),
                   child: ListView.separated(
                     shrinkWrap: true,
@@ -481,8 +528,12 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                     separatorBuilder: (_, _) => const SizedBox(height: 8),
                     itemBuilder: (_, idx) {
                       final sale = visibleSales[idx];
-                      final hh = sale.createdAt.hour.toString().padLeft(2, '0');
-                      final mm = sale.createdAt.minute.toString().padLeft(2, '0');
+                      final dt = sale.timestamp;
+                      final hh = dt.hour.toString().padLeft(2, '0');
+                      final mm = dt.minute.toString().padLeft(2, '0');
+                      final timeStr = rangeIndex == 0
+                          ? '$hh:$mm'
+                          : '${dt.month}/${dt.day} $hh:$mm';
                       final methodLabel =
                           sale.paymentMethod == 'GCASH' ? 'E-WALLET' : sale.paymentMethod;
                       final badgeColor = sale.paymentMethod == 'GCASH'
@@ -520,7 +571,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    '₱${sale.totalAmount.toStringAsFixed(2)}',
+                                    TindaFormat.peso(sale.totalAmount),
                                     style: AppTheme.heading(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w800,
@@ -528,8 +579,8 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                                     ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
                                   ),
                                   Text(
-                                    '$hh:$mm • ${tr.isTaglish ? 'Tubo' : 'Profit'}: ₱${sale.totalProfit.toStringAsFixed(2)}',
-                                    style: AppTheme.body(fontSize: 11),
+                                    '$timeStr • ${tr.isTaglish ? 'Tubo' : 'Profit'}: ${TindaFormat.peso(sale.totalProfit)}',
+                                    style: AppTheme.body(fontSize: 11, color: subColor),
                                   ),
                                 ],
                               ),
@@ -1593,7 +1644,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                       ),
                       const SizedBox(width: 10),
                       Text(
-                        '₱${p.sellingPrice.toStringAsFixed(2)}',
+                        TindaFormat.peso(p.sellingPrice),
                         style: AppTheme.heading(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w800,
@@ -1888,7 +1939,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                '₱${p.sellingPrice.toStringAsFixed(2)}',
+                                TindaFormat.peso(p.sellingPrice),
                                 style: AppTheme.heading(
                                   fontSize: 14.5,
                                   fontWeight: FontWeight.w800,
@@ -2037,7 +2088,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                                 ),
                                 const SizedBox(width: 10),
                                 Text(
-                                  '₱${p.sellingPrice.toStringAsFixed(2)}',
+                                  TindaFormat.peso(p.sellingPrice),
                                   style: AppTheme.heading(
                                     fontSize: 14.5,
                                     fontWeight: FontWeight.w800,
@@ -2255,7 +2306,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        '₱${p.sellingPrice.toStringAsFixed(2)}',
+                        TindaFormat.peso(p.sellingPrice),
                         style: AppTheme.heading(
                           fontWeight: FontWeight.w700,
                           color: accentColor,

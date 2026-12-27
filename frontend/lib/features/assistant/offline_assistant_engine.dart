@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../core/database/app_database.dart';
+import '../../core/widgets/tinda_ui.dart';
 
 enum AssistantIntent {
   storeOverview,
@@ -43,16 +44,8 @@ class OfflineAssistantEngine {
 
   OfflineAssistantEngine({required this.db});
 
-  static String _peso(double value, {int decimals = 2}) {
-    final isNeg = value < 0;
-    final parts = value.abs().toStringAsFixed(decimals).split('.');
-    final intPart = parts[0].replaceAllMapped(
-      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
-      (m) => '${m[1]},',
-    );
-    final formatted = decimals > 0 ? '$intPart.${parts[1]}' : intPart;
-    return '${isNeg ? '-' : ''}₱$formatted';
-  }
+  static String _peso(double value, {int decimals = 2}) =>
+      TindaFormat.peso(value, decimals: decimals);
 
   static bool _matchesAny(String text, List<String> keywords) {
     for (final k in keywords) {

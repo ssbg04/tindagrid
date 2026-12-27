@@ -1058,3 +1058,19 @@ Future<T?> showTindaAdaptiveModal<T>(
     },
   );
 }
+
+
+/// Shared zero-allocation currency formatter (hoisted RegExp instead of per-row compilation).
+class TindaFormat {
+  TindaFormat._();
+
+  static final RegExp _thousandsRegex = RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))');
+
+  static String peso(double value, {int decimals = 2}) {
+    final isNeg = value < 0;
+    final parts = value.abs().toStringAsFixed(decimals).split('.');
+    final intPart = parts[0].replaceAllMapped(_thousandsRegex, (m) => '${m[1]},');
+    final formatted = decimals > 0 ? '$intPart.${parts[1]}' : intPart;
+    return '${isNeg ? '-' : ''}₱$formatted';
+  }
+}
