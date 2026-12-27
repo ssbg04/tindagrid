@@ -8,17 +8,85 @@ const API_BASE_URL =
     : 'https://api.tindagrid.us.ci';
 
 const PAGE_SIZE = 25;
+const RECENT_STORES_KEY = 'tindagrid_recent_stores_v1';
 
 let allProducts = [];
 let currentCategory = 'all';
+let currentSort = 'name';
 let currentPage = 0;
+let currentStore = null;
+let currentStorePhone = '';
+
+// Suki lightweight in-memory order list: Map<productKey, { product, qty }>
+const orderCart = new Map();
+
 let mapInstance = null;
 let storeMapBaseGroup = null;
 let phMapBaseGroup = null;
 let mapStyleMode = 'street'; // 'street' (lightweight OSM) | 'satellite' (Esri)
+let toastTimer = null;
 
-function isDarkThemeActive() {
-  return document.documentElement.getAttribute('data-theme') === 'dark';
+function showToast(message) {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = message;
+  el.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+}
+
+async function copyText(text, successMsg) {
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast(successMsg);
+  } catch (_) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+      showToast(successMsg);
+    } catch (_e) {
+      showToast('Copy failed — please copy manually.');
+    }
+    document.body.removeChild(ta);
+  }
+}
+
+function saveRecentStore(slug, name) {
+  if (!slug) return;
+  try {
+    const raw = localStorage.getItem(RECENT_STORES_KEY);
+    const list = Array.isArray(JSON.parse(raw || '[]')) ? JSON.parse(raw || '[]') : [];
+    const filtered = list.filter((item) => item && item.slug !== slug);
+    filtered.unshift({ slug, name: name || slug });
+    localStorage.setItem(RECENT_STORES_KEY, JSON.stringify(filtered.slice(0, 4)));
+  } catch (_) {}
+}
+
+function renderRecentStores() {
+  const row = document.getElementById('recent-stores-row');
+  const chips = document.getElementById('recent-stores-chips');
+  if (!row || !chips) return;
+  try {
+    const list = JSON.parse(localStorage.getItem(RECENT_STORES_KEY) || '[]');
+    if (!Array.isArray(list) || list.length === 0) return;
+    chips.replaceChildren();
+    for (const item of list.slice(0, 4)) {
+      if (!item || !item.slug) continue;
+      const a = document.createElement('a');
+      a.className = 'recent-chip';
+      a.href = `/${encodeURIComponent(item.slug)}`;
+      a.textContent = `/${item.slug}`;
+      chips.appendChild(a);
+    }
+    if (chips.childElementCount > 0) {
+      row.classList.remove('hidden');
+    }
+  } catch (_) {}
 }
 
 function buildBaseTileGroup(styleMode) {
@@ -26,17 +94,11 @@ function buildBaseTileGroup(styleMode) {
   if (styleMode === 'satellite') {
     const imagery = L.tileLayer(
       'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-      {
-        attribution: 'Tiles &copy; Esri',
-        maxZoom: 19,
-      },
+      { attribution: 'Tiles &copy; Esri', maxZoom: 19 },
     );
     const labels = L.tileLayer(
       'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-      {
-        maxZoom: 19,
-        opacity: 0.9,
-      },
+      { maxZoom: 19, opacity: 0.9 },
     );
     return L.layerGroup([imagery, labels]);
   }
@@ -65,6 +127,7 @@ function applyMapBaseLayers() {
     storeMapBaseGroup = buildBaseTileGroup(mapStyleMode);
     if (storeMapBaseGroup) storeMapBaseGroup.addTo(mapInstance);
   }
+
   const label = mapStyleMode === 'satellite' ? 'Map' : 'Satellite';
   const phBtn = document.getElementById('btn-ph-map-style');
   if (phBtn) phBtn.textContent = label;
@@ -120,7 +183,9 @@ function initTheme() {
 
 function initLandingPage() {
   document.getElementById('landing-view').classList.remove('hidden');
+  document.getElementById('landing-nav-links')?.classList.remove('hidden');
   document.getElementById('live-indicator').textContent = 'Offline-first POS';
+  renderRecentStores();
 
   const lookupForm = document.getElementById('store-lookup-form');
   const slugInput = document.getElementById('store-slug-input');
@@ -154,20 +219,29 @@ function initLandingPage() {
   const nearbyBtn = document.getElementById('btn-find-nearby');
   nearbyBtn.addEventListener('click', () => findNearbyStores(nearbyBtn));
 
-  const exploreMapBtn = document.getElementById('btn-explore-map');
-  if (exploreMapBtn) {
-    exploreMapBtn.addEventListener('click', () => openPhilippinesMap());
-  }
+  const openAndScrollMap = () => {
+    openPhilippinesMap();
+    document.getElementById('ph-map-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
-  const phMapGpsBtn = document.getElementById('btn-ph-map-gps');
-  if (phMapGpsBtn) {
-    phMapGpsBtn.addEventListener('click', () => findNearbyStores(nearbyBtn));
-  }
+  document.getElementById('btn-explore-map')?.addEventListener('click', openAndScrollMap);
+  document.getElementById('btn-cta-map')?.addEventListener('click', openAndScrollMap);
+  document.getElementById('nav-map-link')?.addEventListener('click', () => openPhilippinesMap());
 
-  const phMapStyleBtn = document.getElementById('btn-ph-map-style');
-  if (phMapStyleBtn) {
-    phMapStyleBtn.addEventListener('click', toggleMapStyle);
-  }
+  document.getElementById('btn-toggle-map-card')?.addEventListener('click', () => {
+    const section = document.getElementById('ph-map-section');
+    const toggleBtn = document.getElementById('btn-toggle-map-card');
+    if (!section) return;
+    if (section.classList.contains('hidden')) {
+      openPhilippinesMap();
+    } else {
+      section.classList.add('hidden');
+      if (toggleBtn) toggleBtn.textContent = 'Open Interactive Map';
+    }
+  });
+
+  document.getElementById('btn-ph-map-gps')?.addEventListener('click', () => findNearbyStores(nearbyBtn));
+  document.getElementById('btn-ph-map-style')?.addEventListener('click', toggleMapStyle);
 }
 
 let phMapInstance = null;
@@ -177,9 +251,11 @@ let phMapMoveTimer = null;
 async function openPhilippinesMap(options = {}) {
   const section = document.getElementById('ph-map-section');
   const statusEl = document.getElementById('ph-map-status');
+  const toggleBtn = document.getElementById('btn-toggle-map-card');
   if (!section) return;
 
   section.classList.remove('hidden');
+  if (toggleBtn) toggleBtn.textContent = 'Hide Map';
   statusEl.textContent = 'Loading Philippines map...';
 
   try {
@@ -192,15 +268,9 @@ async function openPhilippinesMap(options = {}) {
   if (typeof L === 'undefined') return;
 
   if (!phMapInstance) {
-    phMapInstance = L.map('ph-map', {
-      minZoom: 5,
-      maxZoom: 19,
-    }).setView([12.8797, 121.7740], 6);
-
+    phMapInstance = L.map('ph-map', { minZoom: 5, maxZoom: 19 }).setView([12.8797, 121.7740], 6);
     applyMapBaseLayers();
-
     phMapMarkersLayer = L.layerGroup().addTo(phMapInstance);
-
     phMapInstance.on('moveend', () => {
       clearTimeout(phMapMoveTimer);
       phMapMoveTimer = setTimeout(() => refreshPhilippinesMapPins(), 350);
@@ -349,13 +419,13 @@ async function findNearbyStores(btn) {
         status.textContent = 'Could not load nearby stores';
       } finally {
         btn.disabled = false;
-        labelEl.textContent = 'Find nearby stores using GPS';
+        labelEl.textContent = 'Find nearby via GPS';
       }
     },
     (err) => {
       status.textContent = err.message || 'Location permission denied';
       btn.disabled = false;
-      labelEl.textContent = 'Find nearby stores using GPS';
+      labelEl.textContent = 'Find nearby via GPS';
     },
     { enableHighAccuracy: true, timeout: 12000 },
   );
@@ -377,8 +447,10 @@ async function loadStorefront(slug) {
     }
 
     const store = await storeRes.json();
-    let products = [];
+    currentStore = store;
+    saveRecentStore(slug, store.name);
 
+    let products = [];
     try {
       const prodRes = await fetch(
         `${API_BASE_URL}/storefront/${encodeURIComponent(slug)}/products`,
@@ -402,6 +474,7 @@ async function loadStorefront(slug) {
     allProducts = products;
     buildCategoryChips(products);
     renderProducts();
+    updateOrderBar();
   } catch (_err) {
     showNotFound(slug, 'Unable to reach TindaGrid servers right now. Please try again.');
   }
@@ -423,6 +496,26 @@ function renderStoreHero(store) {
   document.getElementById('store-name').textContent = safeName;
   document.getElementById('store-monogram-letter').textContent = safeName.trim().charAt(0).toUpperCase() || 'T';
   document.getElementById('store-address').textContent = store.address || 'Neighborhood Sari-Sari Store';
+
+  if (store.address) {
+    const copyAddrBtn = document.getElementById('btn-copy-address');
+    copyAddrBtn.classList.remove('hidden');
+    copyAddrBtn.onclick = () => copyText(store.address, 'Store address copied!');
+  }
+
+  const shareBtn = document.getElementById('btn-share-store');
+  if (shareBtn) {
+    shareBtn.onclick = async () => {
+      const url = window.location.href;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: safeName, text: `Check live prices at ${safeName}`, url });
+          return;
+        } catch (_) {}
+      }
+      copyText(url, 'Store link copied!');
+    };
+  }
 
   if (store.receiptFooter) {
     const noteEl = document.getElementById('store-footer-note');
@@ -451,14 +544,74 @@ function renderStoreHero(store) {
     }
   }
 
-  const rawPhone = (store.contactPhone || store.phone || '').replace(/[^0-9+]/g, '');
-  if (rawPhone) {
+  currentStorePhone = (store.contactPhone || store.phone || '').replace(/[^0-9+]/g, '');
+  if (currentStorePhone) {
     const ctaBox = document.getElementById('cta-actions');
     ctaBox.classList.remove('hidden');
-    document.getElementById('btn-call').href = `tel:${rawPhone}`;
+    document.getElementById('btn-call').href = `tel:${currentStorePhone}`;
     document.getElementById('btn-sms').href =
-      `sms:${rawPhone}?body=${encodeURIComponent(`Hi ${safeName}, available pa po ba ito?`)}`;
+      `sms:${currentStorePhone}?body=${encodeURIComponent(`Hi ${safeName}, available pa po ba ito?`)}`;
   }
+}
+
+function buildOrderMessage() {
+  const storeName = currentStore?.name || 'Store';
+  const lines = [`Hi ${storeName}, pa-order po:`];
+  let total = 0;
+  for (const { product, qty } of orderCart.values()) {
+    const price = Number(product.sellingPrice || 0);
+    const sub = price * qty;
+    total += sub;
+    lines.push(`- ${qty}x ${product.name} (₱${sub.toFixed(2)})`);
+  }
+  lines.push(`Total: ₱${total.toFixed(2)}`);
+  return lines.join('\n');
+}
+
+function updateOrderBar() {
+  const bar = document.getElementById('order-bar');
+  const countEl = document.getElementById('order-bar-count');
+  const totalEl = document.getElementById('order-bar-total');
+  const smsBtn = document.getElementById('btn-order-sms');
+  if (!bar) return;
+
+  let itemCount = 0;
+  let total = 0;
+  for (const { product, qty } of orderCart.values()) {
+    itemCount += qty;
+    total += Number(product.sellingPrice || 0) * qty;
+  }
+
+  if (itemCount === 0) {
+    bar.classList.add('hidden');
+    document.body.classList.remove('has-order-bar');
+    return;
+  }
+
+  bar.classList.remove('hidden');
+  document.body.classList.add('has-order-bar');
+  countEl.textContent = `${itemCount} ${itemCount === 1 ? 'item' : 'items'}`;
+  totalEl.textContent = `₱${total.toFixed(2)}`;
+
+  if (currentStorePhone) {
+    smsBtn.classList.remove('hidden');
+    smsBtn.href = `sms:${currentStorePhone}?body=${encodeURIComponent(buildOrderMessage())}`;
+  } else {
+    smsBtn.classList.add('hidden');
+  }
+}
+
+function adjustCartItem(product, delta) {
+  const key = product.id || `${product.name}_${product.sellingPrice}`;
+  const existing = orderCart.get(key);
+  const nextQty = (existing ? existing.qty : 0) + delta;
+  if (nextQty <= 0) {
+    orderCart.delete(key);
+  } else {
+    orderCart.set(key, { product, qty: nextQty });
+  }
+  renderProducts();
+  updateOrderBar();
 }
 
 let leafletLoadPromise = null;
@@ -582,6 +735,16 @@ function renderProducts() {
     return (p.category || '').toLowerCase() === currentCategory;
   });
 
+  filtered.sort((a, b) => {
+    if (currentSort === 'price-asc') {
+      return Number(a.sellingPrice || 0) - Number(b.sellingPrice || 0);
+    }
+    if (currentSort === 'price-desc') {
+      return Number(b.sellingPrice || 0) - Number(a.sellingPrice || 0);
+    }
+    return (a.name || '').localeCompare(b.name || '');
+  });
+
   document.getElementById('item-counter').textContent =
     `${filtered.length} ${filtered.length === 1 ? 'item' : 'items'}`;
 
@@ -603,8 +766,15 @@ function renderProducts() {
   const pageItems = filtered.slice(start, start + PAGE_SIZE);
 
   for (const p of pageItems) {
+    const hasStockField = p.currentStock != null;
+    const stockNum = Number(p.currentStock ?? 1);
+    const isOut = hasStockField && stockNum <= 0;
+    const isLow = hasStockField && stockNum > 0 && stockNum <= 5;
+    const key = p.id || `${p.name}_${p.sellingPrice}`;
+    const inCartQty = orderCart.get(key)?.qty || 0;
+
     const row = document.createElement('li');
-    row.className = 'product-row';
+    row.className = `product-row${isOut ? ' is-out' : ''}`;
 
     const main = document.createElement('div');
     main.className = 'product-main';
@@ -624,12 +794,26 @@ function renderProducts() {
       nameLine.appendChild(tag);
     }
 
-    const cat = document.createElement('div');
+    const subLine = document.createElement('div');
+    subLine.className = 'product-sub-line';
+
+    const cat = document.createElement('span');
     cat.className = 'product-cat';
     cat.textContent = p.category || 'General';
+    subLine.appendChild(cat);
+
+    if (hasStockField) {
+      const badge = document.createElement('span');
+      badge.className = `stock-badge ${isOut ? 'stock-out' : isLow ? 'stock-low' : 'stock-in'}`;
+      badge.textContent = isOut ? 'Out of Stock' : isLow ? 'Low Stock' : 'In Stock';
+      subLine.appendChild(badge);
+    }
 
     main.appendChild(nameLine);
-    main.appendChild(cat);
+    main.appendChild(subLine);
+
+    const rightCol = document.createElement('div');
+    rightCol.className = 'product-right';
 
     const priceCol = document.createElement('div');
     priceCol.className = 'product-price-col';
@@ -644,9 +828,41 @@ function renderProducts() {
 
     priceCol.appendChild(price);
     priceCol.appendChild(unit);
+    rightCol.appendChild(priceCol);
+
+    if (!isOut) {
+      const qtyWrap = document.createElement('div');
+      qtyWrap.className = 'qty-control';
+
+      if (inCartQty > 0) {
+        const minusBtn = document.createElement('button');
+        minusBtn.type = 'button';
+        minusBtn.className = 'qty-btn';
+        minusBtn.setAttribute('aria-label', `Remove one ${p.name}`);
+        minusBtn.textContent = '−';
+        minusBtn.addEventListener('click', () => adjustCartItem(p, -1));
+
+        const qtySpan = document.createElement('span');
+        qtySpan.className = 'qty-val';
+        qtySpan.textContent = String(inCartQty);
+
+        qtyWrap.appendChild(minusBtn);
+        qtyWrap.appendChild(qtySpan);
+      }
+
+      const plusBtn = document.createElement('button');
+      plusBtn.type = 'button';
+      plusBtn.className = `qty-btn${inCartQty > 0 ? ' qty-add-active' : ''}`;
+      plusBtn.setAttribute('aria-label', `Add ${p.name} to order list`);
+      plusBtn.textContent = '+';
+      plusBtn.addEventListener('click', () => adjustCartItem(p, 1));
+
+      qtyWrap.appendChild(plusBtn);
+      rightCol.appendChild(qtyWrap);
+    }
 
     row.appendChild(main);
-    row.appendChild(priceCol);
+    row.appendChild(rightCol);
     list.appendChild(row);
   }
 
@@ -666,6 +882,12 @@ document.getElementById('search-input').addEventListener('input', () => {
   renderProducts();
 });
 
+document.getElementById('sort-select').addEventListener('change', (e) => {
+  currentSort = e.target.value;
+  currentPage = 0;
+  renderProducts();
+});
+
 document.getElementById('btn-prev-page').addEventListener('click', () => {
   if (currentPage > 0) {
     currentPage--;
@@ -678,6 +900,16 @@ document.getElementById('btn-next-page').addEventListener('click', () => {
   currentPage++;
   renderProducts();
   window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
+document.getElementById('btn-order-clear').addEventListener('click', () => {
+  orderCart.clear();
+  renderProducts();
+  updateOrderBar();
+});
+
+document.getElementById('btn-order-copy').addEventListener('click', () => {
+  copyText(buildOrderMessage(), 'Order list copied!');
 });
 
 window.addEventListener('DOMContentLoaded', () => {
