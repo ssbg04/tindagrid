@@ -367,18 +367,22 @@ function renderStoreHero(store) {
   if (store.photoUrl) {
     const img = document.getElementById('store-photo');
     const fallback = document.getElementById('store-photo-fallback');
-    img.loading = 'lazy';
-    img.decoding = 'async';
-    img.src = store.photoUrl;
-    img.alt = `${safeName} storefront`;
-    img.onload = () => {
+    const showPhoto = () => {
       img.classList.remove('hidden');
       fallback.classList.add('hidden');
     };
+    img.loading = 'eager';
+    img.decoding = 'async';
+    img.alt = `${safeName} storefront`;
+    img.onload = showPhoto;
     img.onerror = () => {
       img.classList.add('hidden');
       fallback.classList.remove('hidden');
     };
+    img.src = store.photoUrl;
+    if (img.complete && img.naturalWidth > 0) {
+      showPhoto();
+    }
   }
 
   const rawPhone = (store.contactPhone || store.phone || '').replace(/[^0-9+]/g, '');
