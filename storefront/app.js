@@ -877,18 +877,18 @@ function renderProducts() {
   }
 }
 
-document.getElementById('search-input').addEventListener('input', () => {
+document.getElementById('search-input')?.addEventListener('input', () => {
   currentPage = 0;
   renderProducts();
 });
 
-document.getElementById('sort-select').addEventListener('change', (e) => {
+document.getElementById('sort-select')?.addEventListener('change', (e) => {
   currentSort = e.target.value;
   currentPage = 0;
   renderProducts();
 });
 
-document.getElementById('btn-prev-page').addEventListener('click', () => {
+document.getElementById('btn-prev-page')?.addEventListener('click', () => {
   if (currentPage > 0) {
     currentPage--;
     renderProducts();
@@ -896,19 +896,19 @@ document.getElementById('btn-prev-page').addEventListener('click', () => {
   }
 });
 
-document.getElementById('btn-next-page').addEventListener('click', () => {
+document.getElementById('btn-next-page')?.addEventListener('click', () => {
   currentPage++;
   renderProducts();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 });
 
-document.getElementById('btn-order-clear').addEventListener('click', () => {
+document.getElementById('btn-order-clear')?.addEventListener('click', () => {
   orderCart.clear();
   renderProducts();
   updateOrderBar();
 });
 
-document.getElementById('btn-order-copy').addEventListener('click', () => {
+document.getElementById('btn-order-copy')?.addEventListener('click', () => {
   copyText(buildOrderMessage(), 'Order list copied!');
 });
 
