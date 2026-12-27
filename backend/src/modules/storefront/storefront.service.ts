@@ -107,6 +107,49 @@ export function createStorefrontService(db: DatabaseClient, r2: R2Storage) {
       };
     },
 
+    async findPublicStoresInBounds(params: {
+      minLat: number;
+      maxLat: number;
+      minLng: number;
+      maxLng: number;
+      limit?: number;
+    }) {
+      const lowLat = Math.min(params.minLat, params.maxLat);
+      const highLat = Math.max(params.minLat, params.maxLat);
+      const lowLng = Math.min(params.minLng, params.maxLng);
+      const highLng = Math.max(params.minLng, params.maxLng);
+
+      const stores = await db.store.findMany({
+        where: {
+          isPublic: true,
+          latitude: { gte: lowLat, lte: highLat },
+          longitude: { gte: lowLng, lte: highLng },
+        },
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          address: true,
+          latitude: true,
+          longitude: true,
+          photoUrl: true,
+        },
+        take: params.limit ?? 150,
+      });
+
+      return stores
+        .filter((s) => s.latitude !== null && s.longitude !== null)
+        .map((s) => ({
+          id: s.id,
+          name: s.name,
+          slug: s.slug,
+          address: s.address,
+          latitude: Number(s.latitude),
+          longitude: Number(s.longitude),
+          photoUrl: s.photoUrl,
+        }));
+    },
+
     async findNearbyStores(
       lat: number,
       lng: number,

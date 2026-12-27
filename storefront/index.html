@@ -11,10 +11,10 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&display=swap" rel="stylesheet" /></noscript>
 
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-  <link rel="stylesheet" href="/styles.css?v=6" />
+  <link rel="stylesheet" href="/styles.css?v=7" />
 </head>
 <body>
   <a href="#main-content" class="skip-link">Skip to main content</a>
@@ -69,12 +69,28 @@
         </form>
         <p id="lookup-error" class="field-error hidden" role="alert"></p>
 
-        <div class="hero-secondary-row">
+        <div class="hero-secondary-row" style="display:flex;flex-wrap:wrap;gap:18px;align-items:center;">
+          <button type="button" id="btn-explore-map" class="text-action">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" x2="9" y1="3" y2="18"/><line x1="15" x2="15" y1="6" y2="21"/></svg>
+            <span>Explore Philippines Store Map</span>
+          </button>
           <button type="button" id="btn-find-nearby" class="text-action">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
             <span id="btn-nearby-label">Find nearby stores using GPS</span>
           </button>
         </div>
+      </div>
+
+      <!-- Interactive Philippines Public Store Map (lazy-loaded on click) -->
+      <div id="ph-map-section" class="container map-section hidden">
+        <div class="section-bar">
+          <div>
+            <h2>Philippines Public Stores Map</h2>
+            <p id="ph-map-status" class="section-sub">Zoom in to discover public sari-sari stores and tap any pin to open.</p>
+          </div>
+          <button type="button" id="btn-ph-map-gps" class="btn btn-outline btn-sm">Near Me</button>
+        </div>
+        <div id="ph-map" class="map-container" style="height:360px;"></div>
       </div>
 
       <!-- Nearby Stores Directory (populated on GPS lookup) -->
@@ -257,7 +273,6 @@
     </div>
   </footer>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="/app.js?v=6"></script>
+  <script src="/app.js?v=8" defer></script>
 </body>
 </html>

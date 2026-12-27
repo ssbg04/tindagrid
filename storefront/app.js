@@ -89,6 +89,128 @@ function initLandingPage() {
 
   const nearbyBtn = document.getElementById('btn-find-nearby');
   nearbyBtn.addEventListener('click', () => findNearbyStores(nearbyBtn));
+
+  const exploreMapBtn = document.getElementById('btn-explore-map');
+  if (exploreMapBtn) {
+    exploreMapBtn.addEventListener('click', () => openPhilippinesMap());
+  }
+
+  const phMapGpsBtn = document.getElementById('btn-ph-map-gps');
+  if (phMapGpsBtn) {
+    phMapGpsBtn.addEventListener('click', () => findNearbyStores(nearbyBtn));
+  }
+}
+
+let phMapInstance = null;
+let phMapMarkersLayer = null;
+let phMapMoveTimer = null;
+
+async function openPhilippinesMap(options = {}) {
+  const section = document.getElementById('ph-map-section');
+  const statusEl = document.getElementById('ph-map-status');
+  if (!section) return;
+
+  section.classList.remove('hidden');
+  statusEl.textContent = 'Loading Philippines map...';
+
+  try {
+    await ensureLeafletLoaded();
+  } catch (_) {
+    statusEl.textContent = 'Unable to load map tiles right now.';
+    return;
+  }
+
+  if (typeof L === 'undefined') return;
+
+  if (!phMapInstance) {
+    phMapInstance = L.map('ph-map', {
+      minZoom: 5,
+      maxZoom: 19,
+    }).setView([12.8797, 121.7740], 6);
+
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 19,
+    }).addTo(phMapInstance);
+
+    phMapMarkersLayer = L.layerGroup().addTo(phMapInstance);
+
+    phMapInstance.on('moveend', () => {
+      clearTimeout(phMapMoveTimer);
+      phMapMoveTimer = setTimeout(() => refreshPhilippinesMapPins(), 350);
+    });
+  }
+
+  if (options.flyTo && Number.isFinite(options.flyTo.lat) && Number.isFinite(options.flyTo.lng)) {
+    phMapInstance.flyTo([options.flyTo.lat, options.flyTo.lng], 15, { duration: 0.7 });
+  } else {
+    setTimeout(() => {
+      phMapInstance.invalidateSize();
+      refreshPhilippinesMapPins();
+    }, 60);
+  }
+}
+
+async function refreshPhilippinesMapPins() {
+  if (!phMapInstance || !phMapMarkersLayer) return;
+  const statusEl = document.getElementById('ph-map-status');
+  const bounds = phMapInstance.getBounds();
+  const minLat = bounds.getSouth().toFixed(5);
+  const maxLat = bounds.getNorth().toFixed(5);
+  const minLng = bounds.getWest().toFixed(5);
+  const maxLng = bounds.getEast().toFixed(5);
+
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/storefront/map?minLat=${minLat}&maxLat=${maxLat}&minLng=${minLng}&maxLng=${maxLng}&limit=150`,
+    );
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const stores = await res.json();
+
+    phMapMarkersLayer.clearLayers();
+    if (!Array.isArray(stores) || stores.length === 0) {
+      statusEl.textContent = '0 public stores pinned in this area — pan or zoom out to explore.';
+      return;
+    }
+
+    statusEl.textContent = `${stores.length} public ${stores.length === 1 ? 'store' : 'stores'} in view — tap any pin to open.`;
+
+    for (const s of stores) {
+      if (!Number.isFinite(s.latitude) || !Number.isFinite(s.longitude)) continue;
+
+      const popup = document.createElement('div');
+      popup.style.minWidth = '160px';
+
+      const title = document.createElement('strong');
+      title.textContent = s.name || s.slug;
+      title.style.display = 'block';
+      title.style.marginBottom = '3px';
+      popup.appendChild(title);
+
+      if (s.address) {
+        const addr = document.createElement('div');
+        addr.textContent = s.address;
+        addr.style.fontSize = '12px';
+        addr.style.opacity = '0.75';
+        addr.style.marginBottom = '8px';
+        popup.appendChild(addr);
+      }
+
+      const link = document.createElement('a');
+      link.href = `/${encodeURIComponent(s.slug)}`;
+      link.textContent = 'Open Store →';
+      link.style.display = 'inline-block';
+      link.style.fontWeight = '700';
+      link.style.fontSize = '12.5px';
+      link.style.color = '#123C7C';
+      link.style.textDecoration = 'none';
+      popup.appendChild(link);
+
+      L.marker([s.latitude, s.longitude]).bindPopup(popup).addTo(phMapMarkersLayer);
+    }
+  } catch (_) {
+    statusEl.textContent = 'Could not load store pins right now.';
+  }
 }
 
 async function findNearbyStores(btn) {
@@ -113,6 +235,7 @@ async function findNearbyStores(btn) {
     async (pos) => {
       try {
         const { latitude, longitude } = pos.coords;
+        openPhilippinesMap({ flyTo: { lat: latitude, lng: longitude } });
         const res = await fetch(
           `${API_BASE_URL}/storefront/nearby?lat=${encodeURIComponent(latitude)}&lng=${encodeURIComponent(longitude)}&radiusMeters=5000&limit=12`,
         );
@@ -244,6 +367,8 @@ function renderStoreHero(store) {
   if (store.photoUrl) {
     const img = document.getElementById('store-photo');
     const fallback = document.getElementById('store-photo-fallback');
+    img.loading = 'lazy';
+    img.decoding = 'async';
     img.src = store.photoUrl;
     img.alt = `${safeName} storefront`;
     img.onload = () => {
@@ -266,13 +391,49 @@ function renderStoreHero(store) {
   }
 }
 
-function renderMap(lat, lng, storeName, address) {
+let leafletLoadPromise = null;
+
+function ensureLeafletLoaded() {
+  if (typeof L !== 'undefined') return Promise.resolve();
+  if (leafletLoadPromise) return leafletLoadPromise;
+
+  leafletLoadPromise = new Promise((resolve, reject) => {
+    const css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+    css.integrity = 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=';
+    css.crossOrigin = '';
+    document.head.appendChild(css);
+
+    const script = document.createElement('script');
+    script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+    script.integrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
+    script.crossOrigin = '';
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = (err) => {
+      leafletLoadPromise = null;
+      reject(err);
+    };
+    document.body.appendChild(script);
+  });
+
+  return leafletLoadPromise;
+}
+
+async function renderMap(lat, lng, storeName, address) {
   const section = document.getElementById('map-section');
   section.classList.remove('hidden');
 
   document.getElementById('map-address-label').textContent = address || 'Neighborhood store pin';
   document.getElementById('btn-directions').href =
     `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${lat},${lng}`)}`;
+
+  try {
+    await ensureLeafletLoaded();
+  } catch (_) {
+    return;
+  }
 
   if (typeof L === 'undefined') return;
   if (!mapInstance) {

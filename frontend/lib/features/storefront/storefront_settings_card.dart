@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -866,26 +867,43 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                     onPressed: st.isLoading
                         ? null
                         : () async {
-                            final scaffold = ScaffoldMessenger.of(context);
                             try {
-                              final coords = await modalRef
+                              final detected = await modalRef
                                   .read(storefrontProvider.notifier)
-                                  .detectAndSaveCurrentGps();
-                              scaffold.showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    'GPS updated: ${coords.lat.toStringAsFixed(5)}, ${coords.lng.toStringAsFixed(5)}',
-                                  ),
-                                  backgroundColor: AppColors.primary,
-                                ),
+                                  .detectCurrentGps();
+                              if (!ctx.mounted) return;
+                              final confirmed = await _showGpsPinpointModal(
+                                ctx,
+                                initialLat: detected.lat,
+                                initialLng: detected.lng,
+                                accuracyMeters: detected.accuracy,
+                                isTaglish: tr.isTaglish,
                               );
+                              if (confirmed == null) return;
+                              final ok = await modalRef
+                                  .read(storefrontProvider.notifier)
+                                  .updateGpsCoordinates(confirmed.lat, confirmed.lng);
+                              if (context.mounted) {
+                                showTindaToast(
+                                  context,
+                                  ok
+                                      ? (tr.isTaglish
+                                          ? 'Na-save ang eksaktong lokasyon: ${confirmed.lat.toStringAsFixed(5)}, ${confirmed.lng.toStringAsFixed(5)}'
+                                          : 'Store pinpoint saved: ${confirmed.lat.toStringAsFixed(5)}, ${confirmed.lng.toStringAsFixed(5)}')
+                                      : (tr.isTaglish
+                                          ? 'Hindi ma-save ang GPS lokasyon.'
+                                          : 'Failed to save GPS pinpoint.'),
+                                  type: ok ? TindaToastType.success : TindaToastType.error,
+                                );
+                              }
                             } catch (e) {
-                              scaffold.showSnackBar(
-                                SnackBar(
-                                  content: Text(e.toString().replaceFirst('Exception: ', '')),
-                                  backgroundColor: AppColors.alert,
-                                ),
-                              );
+                              if (context.mounted) {
+                                showTindaToast(
+                                  context,
+                                  e.toString().replaceFirst('Exception: ', ''),
+                                  type: TindaToastType.error,
+                                );
+                              }
                             }
                           },
                     icon: st.isLoading
@@ -937,6 +955,294 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
           ),
         ],
       ),
+    );
+  }
+
+  Future<({double lat, double lng})?> _showGpsPinpointModal(
+    BuildContext context, {
+    required double initialLat,
+    required double initialLng,
+    required double accuracyMeters,
+    required bool isTaglish,
+  }) async {
+    double lat = initialLat;
+    double lng = initialLng;
+    int zoom = 17;
+
+    return showTindaAdaptiveModal<({double lat, double lng})>(
+      context,
+      maxWidth: 480,
+      builder: (ctx, isDialog) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final isLight = Theme.of(ctx).brightness == Brightness.light;
+          final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;
+          final textPrimary = isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark;
+          final subColor = isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
+          final accentColor = isLight ? AppColors.primary : AppColors.primaryDark;
+
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      isTaglish ? 'Kumpirmahin ang Eksaktong Lokasyon' : 'Confirm Exact Store Pinpoint',
+                      style: AppTheme.heading(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: textPrimary,
+                      ),
+                    ),
+                  ),
+                  if (isDialog)
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                isTaglish
+                    ? 'I-drag ang mapa para itapat ang pulang pin sa eksaktong pwesto ng tindahan.'
+                    : 'Drag the map to fine-tune the red pin right over your store.',
+                style: AppTheme.body(fontSize: 12, color: subColor),
+              ),
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  height: 230,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: borderColor, width: 1.0),
+                    borderRadius: BorderRadius.circular(12),
+                    color: isLight ? AppColors.surfaceMutedLight : AppColors.surfaceMutedDark,
+                  ),
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: _OsmPinpointMap(
+                          lat: lat,
+                          lng: lng,
+                          zoom: zoom,
+                          onMoved: (newLat, newLng) => setModalState(() {
+                            lat = newLat;
+                            lng = newLng;
+                          }),
+                        ),
+                      ),
+                      // Fixed center store pinpoint marker
+                      IgnorePointer(
+                        child: Center(
+                          child: Transform.translate(
+                            offset: const Offset(0, -16),
+                            child: Icon(
+                              Icons.location_pin,
+                              size: 38,
+                              color: AppColors.alert,
+                            ),
+                          ),
+                        ),
+                      ),
+                      // Zoom & Reset controls
+                      Positioned(
+                        right: 8,
+                        bottom: 8,
+                        child: Column(
+                          children: [
+                            _mapControlBtn(
+                              icon: Icons.add_rounded,
+                              isLight: isLight,
+                              borderColor: borderColor,
+                              onTap: zoom < 19 ? () => setModalState(() => zoom++) : null,
+                            ),
+                            const SizedBox(height: 4),
+                            _mapControlBtn(
+                              icon: Icons.remove_rounded,
+                              isLight: isLight,
+                              borderColor: borderColor,
+                              onTap: zoom > 13 ? () => setModalState(() => zoom--) : null,
+                            ),
+                            const SizedBox(height: 4),
+                            _mapControlBtn(
+                              icon: Icons.my_location_rounded,
+                              isLight: isLight,
+                              borderColor: borderColor,
+                              onTap: () => setModalState(() {
+                                lat = initialLat;
+                                lng = initialLng;
+                              }),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}',
+                    style: AppTheme.mono(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: accentColor,
+                    ),
+                  ),
+                  if (accuracyMeters > 0)
+                    Text(
+                      'GPS ±${accuracyMeters.round()}m',
+                      style: AppTheme.body(fontSize: 11, color: subColor),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: Text(isTaglish ? 'Kanselahin' : 'Cancel'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 2,
+                    child: ElevatedButton.icon(
+                      onPressed: () => Navigator.pop(ctx, (lat: lat, lng: lng)),
+                      icon: const Icon(Icons.check_rounded, size: 17),
+                      label: Text(
+                        isTaglish ? 'Kumpirmahin ang Pin' : 'Confirm Pinpoint',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _mapControlBtn({
+    required IconData icon,
+    required bool isLight,
+    required Color borderColor,
+    required VoidCallback? onTap,
+  }) {
+    return Material(
+      color: isLight ? Colors.white : AppColors.surfaceDark,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(color: borderColor),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: SizedBox(
+          width: 32,
+          height: 32,
+          child: Icon(
+            icon,
+            size: 17,
+            color: onTap == null
+                ? Colors.grey
+                : (isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Lightweight zero-dependency OpenStreetMap slippy-tile pinpoint preview with drag-to-adjust.
+class _OsmPinpointMap extends StatelessWidget {
+  final double lat;
+  final double lng;
+  final int zoom;
+  final void Function(double lat, double lng) onMoved;
+
+  const _OsmPinpointMap({
+    required this.lat,
+    required this.lng,
+    required this.zoom,
+    required this.onMoved,
+  });
+
+  static double _lngToTileX(double lng, int z) => (lng + 180.0) / 360.0 * math.pow(2, z);
+
+  static double _latToTileY(double lat, int z) {
+    final rad = lat * math.pi / 180.0;
+    final n = math.pow(2, z);
+    return (1.0 - math.log(math.tan(rad) + 1.0 / math.cos(rad)) / math.pi) / 2.0 * n;
+  }
+
+  static double _tileXToLng(double x, int z) => x / math.pow(2, z) * 360.0 - 180.0;
+
+  static double _tileYToLat(double y, int z) {
+    final n = math.pi - 2.0 * math.pi * y / math.pow(2, z);
+    return 180.0 / math.pi * math.atan(0.5 * (math.exp(n) - math.exp(-n)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const double tileSize = 256.0;
+    final xExact = _lngToTileX(lng, zoom);
+    final yExact = _latToTileY(lat, zoom);
+    final centerTileX = xExact.floor();
+    final centerTileY = yExact.floor();
+    final fracX = xExact - centerTileX;
+    final fracY = yExact - centerTileY;
+    final maxTile = (1 << zoom) - 1;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final halfW = constraints.maxWidth / 2;
+        final halfH = constraints.maxHeight / 2;
+
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onPanUpdate: (details) {
+            final nextX = (xExact - details.delta.dx / tileSize).clamp(0.0, maxTile + 0.999);
+            final nextY = (yExact - details.delta.dy / tileSize).clamp(0.0, maxTile + 0.999);
+            onMoved(
+              _tileYToLat(nextY, zoom).clamp(-85.0, 85.0),
+              _tileXToLng(nextX, zoom).clamp(-180.0, 180.0),
+            );
+          },
+          child: Stack(
+            clipBehavior: Clip.hardEdge,
+            children: [
+              for (int dy = -1; dy <= 1; dy++)
+                for (int dx = -1; dx <= 1; dx++)
+                  if (centerTileX + dx >= 0 &&
+                      centerTileX + dx <= maxTile &&
+                      centerTileY + dy >= 0 &&
+                      centerTileY + dy <= maxTile)
+                    Positioned(
+                      left: halfW + (dx - fracX) * tileSize,
+                      top: halfH + (dy - fracY) * tileSize,
+                      width: tileSize,
+                      height: tileSize,
+                      child: Image.network(
+                        'https://tile.openstreetmap.org/$zoom/${centerTileX + dx}/${centerTileY + dy}.png',
+                        fit: BoxFit.cover,
+                        gaplessPlayback: true,
+                        headers: const {'User-Agent': 'TindaGrid/1.0 (https://tindagrid.us.ci)'},
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                    ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

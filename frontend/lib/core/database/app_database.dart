@@ -90,6 +90,37 @@ class AppDatabase extends _$AppDatabase {
   @override
   int get schemaVersion => 1;
 
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        beforeOpen: (details) async {
+          // Optimize SQLite for fast concurrent POS writes and low-jank reads on eMMC flash
+          try {
+            await customStatement('PRAGMA journal_mode = WAL;');
+            await customStatement('PRAGMA synchronous = NORMAL;');
+            await customStatement('PRAGMA temp_store = MEMORY;');
+          } catch (_) {
+            // Ignore pragma failures on web/in-memory executors
+          }
+
+          // Idempotent indexes for hot POS, Inventory, Reports, Debts, E-Wallet, and Sync queries
+          const indexes = <String>[
+            'CREATE INDEX IF NOT EXISTS idx_products_barcode ON products (barcode)',
+            'CREATE INDEX IF NOT EXISTS idx_products_active_stock ON products (is_deleted, current_stock)',
+            'CREATE INDEX IF NOT EXISTS idx_products_active_name ON products (is_deleted, name)',
+            'CREATE INDEX IF NOT EXISTS idx_sales_timestamp ON sales (timestamp)',
+            'CREATE INDEX IF NOT EXISTS idx_sale_items_sale_id ON sale_items (sale_id)',
+            'CREATE INDEX IF NOT EXISTS idx_debts_status_due ON debts (status, due_date)',
+            'CREATE INDEX IF NOT EXISTS idx_gcash_ledger_timestamp ON gcash_ledger (timestamp)',
+            'CREATE INDEX IF NOT EXISTS idx_sync_queue_status_created ON sync_queue (status, created_at)',
+          ];
+          for (final sql in indexes) {
+            try {
+              await customStatement(sql);
+            } catch (_) {}
+          }
+        },
+      );
+
   static QueryExecutor _openConnection() {
     return driftDatabase(
       name: 'tindagrid_db',

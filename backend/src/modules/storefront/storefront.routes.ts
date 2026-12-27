@@ -4,6 +4,7 @@ import { parseJsonBody, parseOptionalJsonBody, parseQuery } from '../../lib/http
 import { rateLimit } from '../../middleware/rate-limit.js';
 import type { AppDeps, AppEnv } from '../../types.js';
 import {
+  mapBoundsQuerySchema,
   nearbyQuerySchema,
   updateStorefrontSchema,
   uploadUrlSchema,
@@ -31,6 +32,13 @@ export function createStorefrontRoutes({ db, r2 }: AppDeps) {
   );
 
   app.get('/health', (c) => c.json({ status: 'ok', service: 'storefront' }));
+
+  app.get('/map', nearbyRateLimit, async (c) => {
+    const query = parseQuery(c, mapBoundsQuerySchema);
+    const stores = await storefrontService.findPublicStoresInBounds(query);
+    c.header('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+    return c.json(stores);
+  });
 
   app.get('/nearby', nearbyRateLimit, async (c) => {
     const query = parseQuery(c, nearbyQuerySchema);
@@ -67,11 +75,13 @@ export function createStorefrontRoutes({ db, r2 }: AppDeps) {
 
   app.get('/:slug/products', async (c) => {
     const result = await storefrontService.getStoreProducts(c.req.param('slug'));
+    c.header('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
     return c.json(result);
   });
 
   app.get('/:slug', async (c) => {
     const result = await storefrontService.getStoreBySlug(c.req.param('slug'));
+    c.header('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
     return c.json(result);
   });
 

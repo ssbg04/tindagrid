@@ -37,4 +37,12 @@ export const nearbyQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+export const mapBoundsQuerySchema = z.object({
+  minLat: z.coerce.number().min(-90).max(90).default(4.5),
+  maxLat: z.coerce.number().min(-90).max(90).default(21.5),
+  minLng: z.coerce.number().min(-180).max(180).default(116.0),
+  maxLng: z.coerce.number().min(-180).max(180).default(127.0),
+  limit: z.coerce.number().int().min(1).max(200).default(150),
+});
+
 export type UpdateStorefrontInput = z.infer<typeof updateStorefrontSchema>;

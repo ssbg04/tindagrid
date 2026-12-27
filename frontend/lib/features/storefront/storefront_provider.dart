@@ -268,8 +268,9 @@ class StorefrontNotifier extends Notifier<StorefrontState> {
     }
   }
 
-  /// Detects real device GPS coordinates (Android/iOS/Web) and saves them
-  Future<({double lat, double lng})> detectAndSaveCurrentGps() async {
+  /// Detects real device GPS coordinates (Android/iOS/Web) without saving yet
+  /// so the user can visually confirm/fine-tune the exact pinpoint first.
+  Future<({double lat, double lng, double accuracy})> detectCurrentGps() async {
     state = state.copyWith(isLoading: true, errorMessage: null);
     try {
       final serviceEnabled = await Geolocator.isLocationServiceEnabled();
@@ -295,12 +296,19 @@ class StorefrontNotifier extends Notifier<StorefrontState> {
         ),
       );
 
-      await updateGpsCoordinates(pos.latitude, pos.longitude);
-      return (lat: pos.latitude, lng: pos.longitude);
+      state = state.copyWith(isLoading: false);
+      return (lat: pos.latitude, lng: pos.longitude, accuracy: pos.accuracy);
     } catch (e) {
       state = state.copyWith(isLoading: false, errorMessage: e.toString());
       rethrow;
     }
+  }
+
+  /// Detects real device GPS coordinates (Android/iOS/Web) and saves them
+  Future<({double lat, double lng})> detectAndSaveCurrentGps() async {
+    final pos = await detectCurrentGps();
+    await updateGpsCoordinates(pos.lat, pos.lng);
+    return (lat: pos.lat, lng: pos.lng);
   }
 
   /// Updates GPS Coordinates
