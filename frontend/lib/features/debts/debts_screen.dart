@@ -168,7 +168,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
   Widget _buildCustomerDebtsTab(AppDatabase db, AppStrings tr, bool isLight, Color borderColor) {
     return StreamBuilder<List<Debt>>(
       stream: _debtsStream,
-      initialData: _lastDebts,
+      initialData: _lastDebts ?? ref.read(allDebtsStreamProvider).asData?.value,
       builder: (context, snapshot) {
         if (snapshot.hasData) _lastDebts = snapshot.data;
         if (snapshot.hasError) {
@@ -184,10 +184,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
           );
         }
         if (!snapshot.hasData && snapshot.connectionState == ConnectionState.waiting) {
-          return const Padding(
-            padding: EdgeInsets.all(16),
-            child: TindaListSkeleton(count: 5),
-          );
+          return const SizedBox.shrink();
         }
         final allDebts = snapshot.data ?? [];
         final now = DateTime.now();
@@ -1005,7 +1002,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
   Widget _buildSupplierPayablesTab(AppDatabase db, AppStrings tr, bool isLight, Color borderColor) {
     return StreamBuilder<List<Payable>>(
       stream: _payablesStream,
-      initialData: _lastPayables,
+      initialData: _lastPayables ?? ref.read(allPayablesStreamProvider).asData?.value,
       builder: (context, snapshot) {
         if (snapshot.hasData) _lastPayables = snapshot.data;
         if (snapshot.hasError) {
@@ -1021,10 +1018,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
           );
         }
         if (!snapshot.hasData && snapshot.connectionState == ConnectionState.waiting) {
-          return const Padding(
-            padding: EdgeInsets.all(16),
-            child: TindaListSkeleton(count: 5),
-          );
+          return const SizedBox.shrink();
         }
         final allPayables = snapshot.data ?? [];
         final activePayables = allPayables.where((p) => p.status != 'PAID').toList();

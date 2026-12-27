@@ -1644,3 +1644,29 @@ final databaseProvider = Provider<AppDatabase>((ref) {
   ref.onDispose(() => db.close());
   return db;
 });
+
+/// Pre-warmable Riverpod StreamProviders so tab switches render real SQLite data on frame 0
+/// with zero empty-state or 15ms skeleton flicker.
+final allProductsStreamProvider = StreamProvider<List<Product>>((ref) {
+  return ref.watch(databaseProvider).watchAllProducts();
+});
+
+final allDebtsStreamProvider = StreamProvider<List<Debt>>((ref) {
+  return ref.watch(databaseProvider).watchAllDebts();
+});
+
+final allPayablesStreamProvider = StreamProvider<List<Payable>>((ref) {
+  return ref.watch(databaseProvider).watchAllPayables();
+});
+
+final dualFloatBalanceStreamProvider = StreamProvider<DualFloatBalance>((ref) {
+  return ref.watch(databaseProvider).watchDualFloatBalance();
+});
+
+final gcashTransactionsStreamProvider = StreamProvider<List<GcashTransaction>>((ref) {
+  return ref.watch(databaseProvider).watchGcashTransactions();
+});
+
+final gcashFeeBracketsStreamProvider = StreamProvider<List<GcashFeeBracket>>((ref) {
+  return ref.watch(databaseProvider).watchFeeBrackets();
+});

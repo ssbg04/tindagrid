@@ -155,6 +155,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> {
       ),
       body: StreamBuilder<DualFloatBalance>(
         stream: _balanceStream,
+        initialData: ref.read(dualFloatBalanceStreamProvider).asData?.value,
         builder: (context, balanceSnapshot) {
           final balance = balanceSnapshot.data ??
               const DualFloatBalance(
@@ -448,14 +449,11 @@ class _GcashScreenState extends ConsumerState<GcashScreen> {
   ) {
     return StreamBuilder<List<GcashTransaction>>(
       stream: _transactionsStream,
-      initialData: _lastTransactions,
+      initialData: _lastTransactions ?? ref.read(gcashTransactionsStreamProvider).asData?.value,
       builder: (context, snapshot) {
         if (snapshot.hasData) _lastTransactions = snapshot.data;
         if (!snapshot.hasData && snapshot.connectionState == ConnectionState.waiting) {
-          return const Padding(
-            padding: EdgeInsets.all(16),
-            child: TindaListSkeleton(count: 5),
-          );
+          return const SizedBox.shrink();
         }
         final allTransactions = snapshot.data ?? [];
         final now = DateTime.now();
@@ -938,14 +936,11 @@ class _GcashScreenState extends ConsumerState<GcashScreen> {
   Widget _buildFeeScheduleView(AppDatabase db, AppStrings tr, bool isLight, Color borderColor) {
     return StreamBuilder<List<GcashFeeBracket>>(
       stream: _feeBracketsStream,
-      initialData: _lastFeeBrackets,
+      initialData: _lastFeeBrackets ?? ref.read(gcashFeeBracketsStreamProvider).asData?.value,
       builder: (context, snapshot) {
         if (snapshot.hasData) _lastFeeBrackets = snapshot.data;
         if (!snapshot.hasData && snapshot.connectionState == ConnectionState.waiting) {
-          return const Padding(
-            padding: EdgeInsets.all(16),
-            child: TindaListSkeleton(count: 5),
-          );
+          return const SizedBox.shrink();
         }
         final brackets = snapshot.data ?? [];
 

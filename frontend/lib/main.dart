@@ -506,6 +506,18 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell>
     _hasLowStockStream = db.watchHasLowStock();
     _hasOverdueDebtStream = db.watchHasOverdueDebt();
 
+    // Pre-warm SQLite streams after first POS frame so Inventory, Debts, and E-Wallet
+    // have real data in RAM on frame 0 (zero empty-state or skeleton flash on tab switch).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(allProductsStreamProvider);
+      ref.read(allDebtsStreamProvider);
+      ref.read(allPayablesStreamProvider);
+      ref.read(dualFloatBalanceStreamProvider);
+      ref.read(gcashTransactionsStreamProvider);
+      ref.read(gcashFeeBracketsStreamProvider);
+    });
+
     _tabAnimController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 160),

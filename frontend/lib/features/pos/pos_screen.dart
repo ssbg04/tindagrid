@@ -1525,10 +1525,7 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
       builder: (context, snapshot) {
         if (snapshot.hasData) _lastTopProducts = snapshot.data;
         if (!snapshot.hasData && snapshot.connectionState == ConnectionState.waiting) {
-          return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: TindaListSkeleton(count: 3),
-          );
+          return const SizedBox.shrink();
         }
         final topProducts = snapshot.data ?? const <Product>[];
         if (topProducts.isEmpty) {
@@ -1682,14 +1679,11 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
 
     return StreamBuilder<List<Product>>(
       stream: _allProductsStream,
-      initialData: _lastAllProducts,
+      initialData: _lastAllProducts ?? ref.read(allProductsStreamProvider).asData?.value,
       builder: (context, snapshot) {
         if (snapshot.hasData) _lastAllProducts = snapshot.data;
         if (!snapshot.hasData && snapshot.connectionState == ConnectionState.waiting) {
-          return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: TindaListSkeleton(count: 5),
-          );
+          return const SizedBox.shrink();
         }
         final allProducts = snapshot.data ?? const <Product>[];
         if (allProducts.isEmpty) {

@@ -193,11 +193,20 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                             fit: BoxFit.cover,
                             cacheWidth: 800,
                             gaplessPlayback: true,
+                            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                              if (wasSynchronouslyLoaded) return child;
+                              return AnimatedOpacity(
+                                opacity: frame == null ? 0.0 : 1.0,
+                                duration: const Duration(milliseconds: 160),
+                                curve: Curves.easeOut,
+                                child: child,
+                              );
+                            },
                             errorBuilder: (context, error, stackTrace) =>
                                 _buildPhotoPlaceholder(isLight, tr),
                           )
                         : (state.isLoading
-                            ? const TindaSkeletonBox(height: 140, radius: 12)
+                            ? const SizedBox.shrink()
                             : _buildPhotoPlaceholder(isLight, tr)),
                   ),
 

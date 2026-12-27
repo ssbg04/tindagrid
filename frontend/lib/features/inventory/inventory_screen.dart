@@ -881,6 +881,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
       ),
       body: StreamBuilder<List<Product>>(
         stream: _productsStream,
+        initialData: ref.read(allProductsStreamProvider).asData?.value,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return Center(
@@ -896,10 +897,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
           }
 
           if (!snapshot.hasData && snapshot.connectionState == ConnectionState.waiting) {
-            return const Padding(
-              padding: EdgeInsets.all(16),
-              child: TindaListSkeleton(count: 6),
-            );
+            return const SizedBox.shrink();
           }
 
           final allProducts = snapshot.data ?? const <Product>[];
