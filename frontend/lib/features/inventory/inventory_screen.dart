@@ -36,7 +36,6 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   Timer? _searchDebounce;
   final CatalogClient _catalogClient = CatalogClient();
 
-  late final Stream<List<Product>> _productsStream;
   String _searchQuery = '';
   String _activeFilter = 'ALL'; // 'ALL', 'OUT_OF_STOCK', 'LOW_STOCK', 'EXPIRING', 'TINGI', or category
   String _sortBy = 'NAME'; // 'NAME', 'STOCK_ASC', 'PRICE_DESC', 'MARGIN_DESC'
@@ -49,7 +48,6 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   @override
   void initState() {
     super.initState();
-    _productsStream = ref.read(databaseProvider).watchAllProducts();
     _loadExpiryDates();
     _searchController.addListener(() {
       _searchDebounce?.cancel();
@@ -833,10 +831,9 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
         ),
         actions: _isBulkMode
             ? [
-                StreamBuilder<List<Product>>(
-                  stream: _productsStream,
-                  builder: (_, snap) {
-                    final all = snap.data ?? const <Product>[];
+                Builder(
+                  builder: (_) {
+                    final all = ref.watch(allProductsStreamProvider).asData?.value ?? const <Product>[];
                     return Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -879,16 +876,15 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                 const SizedBox(width: 8),
               ],
       ),
-      body: StreamBuilder<List<Product>>(
-        stream: _productsStream,
-        initialData: ref.read(allProductsStreamProvider).asData?.value,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
+      body: Builder(
+        builder: (context) {
+          final productsAsync = ref.watch(allProductsStreamProvider);
+          if (productsAsync.hasError) {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  'Database error: ${snapshot.error}',
+                  'Database error: ${productsAsync.error}',
                   style: AppTheme.body(color: AppColors.alert),
                   textAlign: TextAlign.center,
                 ),
@@ -896,11 +892,11 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
             );
           }
 
-          if (!snapshot.hasData && snapshot.connectionState == ConnectionState.waiting) {
+          if (productsAsync.isLoading && !productsAsync.hasValue) {
             return const SizedBox.shrink();
           }
 
-          final allProducts = snapshot.data ?? const <Product>[];
+          final allProducts = productsAsync.asData?.value ?? const <Product>[];
           final outOfStockItems =
               allProducts.where((p) => p.currentStock <= 0).toList();
           final lowStockItems =

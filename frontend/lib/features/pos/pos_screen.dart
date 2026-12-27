@@ -54,12 +54,6 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
   List<Product> _predictiveSearchResults = [];
   ({String name, double price})? _matchedPlu;
 
-  late final Stream<List<Sale>> _todaySalesStream;
-  late final Stream<List<Product>> _topSellingStream;
-  late final Stream<List<Product>> _allProductsStream;
-  List<Product>? _lastTopProducts;
-  List<Product>? _lastAllProducts;
-
   static const Map<String, ({String name, double price})> _pluShortcuts = {
     '01': (name: 'Itlog (Fresh Egg)', price: 10.0),
     '02': (name: 'Yelo (Tube Ice)', price: 5.0),
@@ -76,11 +70,6 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
   @override
   void initState() {
     super.initState();
-    final db = ref.read(databaseProvider);
-    _todaySalesStream = db.watchTodaySales();
-    _topSellingStream = db.watchTopSellingProducts(limit: 12);
-    _allProductsStream = db.watchAllProducts();
-
     _hardwareKeyboardListener = BarcodeKeyboardListener(
       shouldIgnore: () => !mounted || !(ModalRoute.of(context)?.isCurrent ?? true),
       onBarcodeScanned: (barcode) {
@@ -1083,41 +1072,34 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
 
   Widget _buildTodaySummaryStrip(AppStrings tr, Color borderColor) {
     final isLight = Theme.of(context).brightness == Brightness.light;
+    final todaySalesAsync = ref.watch(todaySalesStreamProvider);
+    final todaySales = todaySalesAsync.asData?.value ?? const <Sale>[];
+    final revenue = todaySales.fold<double>(0.0, (s, e) => s + e.totalAmount);
+    final profit = todaySales.fold<double>(0.0, (s, e) => s + e.totalProfit);
+    final txCount = todaySales.length;
 
-    return StreamBuilder<List<Sale>>(
-      stream: _todaySalesStream,
-      initialData: ref.read(todaySalesStreamProvider).asData?.value,
-      builder: (context, snapshot) {
-        if (!snapshot.hasData && snapshot.connectionState == ConnectionState.waiting) {
-          return const SizedBox(height: 62);
-        }
-        final todaySales = snapshot.data ?? const <Sale>[];
-        final revenue = todaySales.fold<double>(0.0, (s, e) => s + e.totalAmount);
-        final profit = todaySales.fold<double>(0.0, (s, e) => s + e.totalProfit);
-        final txCount = todaySales.length;
-
-        return InkWell(
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => _showTodayReceiptsSheet(todaySales, tr),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: isLight ? AppColors.surfaceLight : AppColors.surfaceDark,
           borderRadius: BorderRadius.circular(14),
-          onTap: () => _showTodayReceiptsSheet(todaySales, tr),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: isLight ? AppColors.surfaceLight : AppColors.surfaceDark,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: borderColor, width: 0.8),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        tr.isTaglish ? 'Benta Ngayon ($txCount)' : "Today's Sales ($txCount)",
-                        style: AppTheme.body(
-                          fontSize: 11,
-                          color: isLight
-                              ? AppColors.textSecondaryLight
+          border: Border.all(color: borderColor, width: 0.8),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr.isTaglish ? 'Benta Ngayon ($txCount)' : "Today's Sales ($txCount)",
+                    style: AppTheme.body(
+                      fontSize: 11,
+                      color: isLight
+                          ? AppColors.textSecondaryLight
                               : AppColors.textSecondaryDark,
                         ),
                       ),
@@ -1197,8 +1179,6 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
             ),
           ),
         );
-      },
-    );
   }
 
   Widget _buildMobileLayout(AppStrings tr, Color borderColor) {
@@ -1523,41 +1503,37 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
     final subTextColor =
         isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
 
-    return StreamBuilder<List<Product>>(
-      stream: _topSellingStream,
-      initialData: _lastTopProducts,
-      builder: (context, snapshot) {
-        if (snapshot.hasData) _lastTopProducts = snapshot.data;
-        if (!snapshot.hasData && snapshot.connectionState == ConnectionState.waiting) {
-          return const SizedBox.shrink();
-        }
-        final topProducts = snapshot.data ?? const <Product>[];
-        if (topProducts.isEmpty) {
-          return Container(
-            padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
-            decoration: SoftDecorations.card(context, radius: 14),
-            child: Column(
-              children: [
-                Icon(Icons.local_fire_department_outlined, size: 32, color: subTextColor),
-                const SizedBox(height: 8),
-                Text(
-                  tr.isTaglish
-                      ? 'Wala pang top sellers. Magbenta muna sa POS.'
-                      : 'No top sellers yet. Complete a few sales first.',
-                  style: AppTheme.body(fontSize: 13, color: subTextColor),
-                ),
-              ],
+    final topAsync = ref.watch(topSellingProductsStreamProvider);
+    if (topAsync.isLoading && !topAsync.hasValue) {
+      return const SizedBox.shrink();
+    }
+    final topProducts = topAsync.asData?.value ?? const <Product>[];
+    if (topProducts.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+        decoration: SoftDecorations.card(context, radius: 14),
+        child: Column(
+          children: [
+            Icon(Icons.local_fire_department_outlined, size: 32, color: subTextColor),
+            const SizedBox(height: 8),
+            Text(
+              tr.isTaglish
+                  ? 'Wala pang top sellers. Magbenta muna sa POS.'
+                  : 'No top sellers yet. Complete a few sales first.',
+              style: AppTheme.body(fontSize: 13, color: subTextColor),
             ),
-          );
-        }
+          ],
+        ),
+      );
+    }
 
-        return TindaGroupedList(
-          itemCount: topProducts.length,
-          itemBuilder: (context, idx) {
-            final p = topProducts[idx];
-            final inCart = _cartQuantityMap[p.id] ?? _cartQuantityMap[p.name] ?? 0;
-            final isOut = p.currentStock <= 0;
-            final isLow = !isOut && p.currentStock <= 5;
+    return TindaGroupedList(
+      itemCount: topProducts.length,
+      itemBuilder: (context, idx) {
+        final p = topProducts[idx];
+        final inCart = _cartQuantityMap[p.id] ?? _cartQuantityMap[p.name] ?? 0;
+        final isOut = p.currentStock <= 0;
+        final isLow = !isOut && p.currentStock <= 5;
             final stockText = p.currentStock % 1 == 0
                 ? '${p.currentStock.toInt()} ${p.unit}'
                 : '${p.currentStock.toStringAsFixed(1)} ${p.unit}';
@@ -1671,8 +1647,6 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
             );
           },
         );
-      },
-    );
   }
 
   Widget _buildPaginatedInventoryCatalog(AppStrings tr, Color borderColor) {
@@ -1681,43 +1655,39 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
         isLight ? AppColors.textSecondaryLight : AppColors.textSecondaryDark;
     final query = _searchController.text.trim().toLowerCase();
 
-    return StreamBuilder<List<Product>>(
-      stream: _allProductsStream,
-      initialData: _lastAllProducts ?? ref.read(allProductsStreamProvider).asData?.value,
-      builder: (context, snapshot) {
-        if (snapshot.hasData) _lastAllProducts = snapshot.data;
-        if (!snapshot.hasData && snapshot.connectionState == ConnectionState.waiting) {
-          return const SizedBox.shrink();
-        }
-        final allProducts = snapshot.data ?? const <Product>[];
-        if (allProducts.isEmpty) {
-          return Container(
-            padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
-            decoration: SoftDecorations.card(context, radius: 14),
-            child: Column(
-              children: [
-                Icon(Icons.inventory_2_outlined, size: 32, color: subTextColor),
-                const SizedBox(height: 8),
-                Text(
-                  tr.isTaglish
-                      ? 'Wala pang paninda sa imbentaryo.'
-                      : 'No products in inventory yet.',
-                  style: AppTheme.body(fontSize: 13, color: subTextColor),
-                ),
-              ],
+    final productsAsync = ref.watch(allProductsStreamProvider);
+    if (productsAsync.isLoading && !productsAsync.hasValue) {
+      return const SizedBox.shrink();
+    }
+    final allProducts = productsAsync.asData?.value ?? const <Product>[];
+    if (allProducts.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+        decoration: SoftDecorations.card(context, radius: 14),
+        child: Column(
+          children: [
+            Icon(Icons.inventory_2_outlined, size: 32, color: subTextColor),
+            const SizedBox(height: 8),
+            Text(
+              tr.isTaglish
+                  ? 'Wala pang paninda sa imbentaryo.'
+                  : 'No products in inventory yet.',
+              style: AppTheme.body(fontSize: 13, color: subTextColor),
             ),
-          );
-        }
+          ],
+        ),
+      );
+    }
 
-        final categories = <String>{'All'};
-        for (final p in allProducts) {
-          if (p.category.trim().isNotEmpty) categories.add(p.category.trim());
-        }
-        final sortedCategories = ['All', ...categories.where((c) => c != 'All').toList()..sort()];
-        final activeCategory =
-            sortedCategories.contains(_catalogCategory) ? _catalogCategory : 'All';
+    final categories = <String>{'All'};
+    for (final p in allProducts) {
+      if (p.category.trim().isNotEmpty) categories.add(p.category.trim());
+    }
+    final sortedCategories = ['All', ...categories.where((c) => c != 'All').toList()..sort()];
+    final activeCategory =
+        sortedCategories.contains(_catalogCategory) ? _catalogCategory : 'All';
 
-        final filtered = allProducts.where((p) {
+    final filtered = allProducts.where((p) {
           if (activeCategory != 'All' && p.category.trim() != activeCategory) {
             return false;
           }
@@ -2141,8 +2111,6 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
             ],
           ],
         );
-      },
-    );
   }
 
   Widget _buildSearchBar(AppStrings tr) {

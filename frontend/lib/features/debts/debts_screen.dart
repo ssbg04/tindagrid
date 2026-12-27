@@ -49,19 +49,10 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
   String _payableFilter = 'ACTIVE'; // 'ACTIVE', 'PAID'
   String _payableSort = 'DUE_ASC'; // 'DUE_ASC', 'BALANCE_DESC', 'NEWEST'
   int _payablePage = 0;
-  late final Stream<List<Debt>> _debtsStream;
-  late final Stream<List<Payable>> _payablesStream;
-  late final Stream<List<Payable>> _urgentPayablesStream;
-  List<Debt>? _lastDebts;
-  List<Payable>? _lastPayables;
 
   @override
   void initState() {
     super.initState();
-    final db = ref.read(databaseProvider);
-    _debtsStream = db.watchAllDebts();
-    _payablesStream = db.watchAllPayables();
-    _urgentPayablesStream = db.watchPayablesDueSoon(threshold: const Duration(hours: 48));
     _debtSearchCtrl.addListener(() {
       _debtSearchDebounce?.cancel();
       _debtSearchDebounce = Timer(const Duration(milliseconds: 150), () {
@@ -166,27 +157,23 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
   // --------------------------------------------------------------------------
 
   Widget _buildCustomerDebtsTab(AppDatabase db, AppStrings tr, bool isLight, Color borderColor) {
-    return StreamBuilder<List<Debt>>(
-      stream: _debtsStream,
-      initialData: _lastDebts ?? ref.read(allDebtsStreamProvider).asData?.value,
-      builder: (context, snapshot) {
-        if (snapshot.hasData) _lastDebts = snapshot.data;
-        if (snapshot.hasError) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                'Database error: ${snapshot.error}',
-                style: AppTheme.body(color: AppColors.alert),
-                textAlign: TextAlign.center,
-              ),
-            ),
-          );
-        }
-        if (!snapshot.hasData && snapshot.connectionState == ConnectionState.waiting) {
-          return const SizedBox.shrink();
-        }
-        final allDebts = snapshot.data ?? [];
+    final debtsAsync = ref.watch(allDebtsStreamProvider);
+    if (debtsAsync.hasError) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            'Database error: ${debtsAsync.error}',
+            style: AppTheme.body(color: AppColors.alert),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    }
+    if (debtsAsync.isLoading && !debtsAsync.hasValue) {
+      return const SizedBox.shrink();
+    }
+    final allDebts = debtsAsync.asData?.value ?? const <Debt>[];
         final now = DateTime.now();
         final activeDebts = allDebts.where((d) => d.status != 'PAID').toList();
         final overdueCount = activeDebts
@@ -618,7 +605,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
                                                 );
                                               }
                                               await FeedbackHelper.triggerSuccessFeedback();
-                                              if (context.mounted) {
+                                              if (mounted) {
                                                 showTindaToast(
                                                   context,
                                                   tr.isTaglish
@@ -729,8 +716,6 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
             ),
           ),
         );
-      },
-    );
   }
 
   Widget _wrapLazyGroupedRow({
@@ -1000,27 +985,23 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
   // --------------------------------------------------------------------------
 
   Widget _buildSupplierPayablesTab(AppDatabase db, AppStrings tr, bool isLight, Color borderColor) {
-    return StreamBuilder<List<Payable>>(
-      stream: _payablesStream,
-      initialData: _lastPayables ?? ref.read(allPayablesStreamProvider).asData?.value,
-      builder: (context, snapshot) {
-        if (snapshot.hasData) _lastPayables = snapshot.data;
-        if (snapshot.hasError) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                'Database error: ${snapshot.error}',
-                style: AppTheme.body(color: AppColors.alert),
-                textAlign: TextAlign.center,
-              ),
-            ),
-          );
-        }
-        if (!snapshot.hasData && snapshot.connectionState == ConnectionState.waiting) {
-          return const SizedBox.shrink();
-        }
-        final allPayables = snapshot.data ?? [];
+    final payablesAsync = ref.watch(allPayablesStreamProvider);
+    if (payablesAsync.hasError) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            'Database error: ${payablesAsync.error}',
+            style: AppTheme.body(color: AppColors.alert),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    }
+    if (payablesAsync.isLoading && !payablesAsync.hasValue) {
+      return const SizedBox.shrink();
+    }
+    final allPayables = payablesAsync.asData?.value ?? const <Payable>[];
         final activePayables = allPayables.where((p) => p.status != 'PAID').toList();
         final paidPayables = allPayables.where((p) => p.status == 'PAID').toList();
         final payablesList = allPayables.where((p) {
@@ -1069,10 +1050,10 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         // 48-Hour Urgent Banner Alert
-                        StreamBuilder<List<Payable>>(
-                          stream: _urgentPayablesStream,
-                          builder: (context, alertSnapshot) {
-                            final urgentPayables = alertSnapshot.data ?? [];
+                        Builder(
+                          builder: (context) {
+                            final urgentPayables =
+                                ref.watch(urgentPayablesStreamProvider).asData?.value ?? const <Payable>[];
                             if (urgentPayables.isEmpty) return const SizedBox.shrink();
 
                             final urgentTotal = urgentPayables.fold(
@@ -1341,8 +1322,6 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
             ),
           ),
         );
-      },
-    );
   }
 
   Widget _buildSupplierPayableCard(

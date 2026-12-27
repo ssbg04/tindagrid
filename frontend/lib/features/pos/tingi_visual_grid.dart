@@ -60,7 +60,6 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
   int _selectedMultiplier = 1;
   bool _isEditMode = false;
   bool _isCompactGrid = false;
-  late final Stream<List<Product>> _tingiProductsStream;
 
   String _monogram(String name) {
     final parts = name.trim().split(RegExp(r'\s+')).where((s) => s.isNotEmpty).toList();
@@ -70,12 +69,6 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
       return w.length >= 2 ? w.substring(0, 2) : w;
     }
     return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _tingiProductsStream = ref.read(databaseProvider).watchTingiProducts();
   }
 
   static const String _emojiUnitPrefix = 'tingi:';
@@ -297,12 +290,10 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
         ),
         const SizedBox(height: 12),
 
-        // 2. StreamBuilder from SQLite Drift (Only Inventory Products with isTingi = true)
-        StreamBuilder<List<Product>>(
-          stream: _tingiProductsStream,
-          initialData: ref.read(tingiProductsStreamProvider).asData?.value,
-          builder: (context, snapshot) {
-            final dbProducts = snapshot.data ?? const <Product>[];
+        // 2. Shared Riverpod StreamProvider from SQLite Drift (Only Inventory Products with isTingi = true)
+        Builder(
+          builder: (context) {
+            final dbProducts = ref.watch(tingiProductsStreamProvider).asData?.value ?? const <Product>[];
             final List<TingiItemData> displayItems = [
               for (final p in dbProducts)
                 TingiItemData(

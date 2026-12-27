@@ -87,12 +87,15 @@ class StoreProfile {
 class StoreProfileNotifier extends Notifier<StoreProfile> {
   static const _storage = FlutterSecureStorage();
   static const _key = 'tg_store_profile_v1';
+  Future<void>? _loadFuture;
 
   @override
   StoreProfile build() {
-    _load();
+    _loadFuture = _load();
     return const StoreProfile();
   }
+
+  Future<void> ensureLoaded() => _loadFuture ??= _load();
 
   Future<void> _load() async {
     try {

@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'core/auth/auth_provider.dart';
 import 'core/auth/security_provider.dart';
 import 'core/constants/app_colors.dart';
 import 'core/database/app_database.dart';
@@ -539,11 +540,15 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell>
   Future<void> _hydrateStartupData() async {
     try {
       await Future.wait<Object?>([
+        ref.read(authProvider.notifier).ensureLoaded(),
+        ref.read(storeProfileProvider.notifier).ensureLoaded(),
         ref.read(allProductsStreamProvider.future),
         ref.read(tingiProductsStreamProvider.future),
+        ref.read(topSellingProductsStreamProvider.future),
         ref.read(todaySalesStreamProvider.future),
         ref.read(allDebtsStreamProvider.future),
         ref.read(allPayablesStreamProvider.future),
+        ref.read(urgentPayablesStreamProvider.future),
         ref.read(dualFloatBalanceStreamProvider.future),
         ref.read(gcashTransactionsStreamProvider.future),
         ref.read(gcashFeeBracketsStreamProvider.future),
@@ -721,6 +726,19 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell>
 
   @override
   Widget build(BuildContext context) {
+    // Keep all shared SQLite StreamProviders actively subscribed for the app lifetime
+    // without rebuilding MainNavigationShell, so every tab has synchronous AsyncData on frame 0.
+    ref.listen(allProductsStreamProvider, (_, _) {});
+    ref.listen(tingiProductsStreamProvider, (_, _) {});
+    ref.listen(topSellingProductsStreamProvider, (_, _) {});
+    ref.listen(todaySalesStreamProvider, (_, _) {});
+    ref.listen(allDebtsStreamProvider, (_, _) {});
+    ref.listen(allPayablesStreamProvider, (_, _) {});
+    ref.listen(urgentPayablesStreamProvider, (_, _) {});
+    ref.listen(dualFloatBalanceStreamProvider, (_, _) {});
+    ref.listen(gcashTransactionsStreamProvider, (_, _) {});
+    ref.listen(gcashFeeBracketsStreamProvider, (_, _) {});
+
     final tr = ref.watch(stringsProvider);
     final isLight = Theme.of(context).brightness == Brightness.light;
     final borderColor = isLight ? AppColors.borderLight : AppColors.borderDark;

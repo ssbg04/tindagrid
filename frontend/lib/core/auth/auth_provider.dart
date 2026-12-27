@@ -8,13 +8,17 @@ final authServiceProvider = Provider<AuthService>((ref) {
 });
 
 class AuthNotifier extends Notifier<AuthState> {
+  Future<void>? _loadFuture;
+
   @override
   AuthState build() {
-    _loadSession();
+    _loadFuture = _loadSession();
     return const AuthState(isLoading: false);
   }
 
   AuthService get _authService => ref.read(authServiceProvider);
+
+  Future<void> ensureLoaded() => _loadFuture ??= _loadSession();
 
   Future<void> _loadSession() async {
     try {

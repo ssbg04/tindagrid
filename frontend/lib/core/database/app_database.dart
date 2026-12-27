@@ -1679,6 +1679,14 @@ final tingiProductsStreamProvider = StreamProvider<List<Product>>((ref) {
   return ref.watch(databaseProvider).watchTingiProducts();
 });
 
+final topSellingProductsStreamProvider = StreamProvider<List<Product>>((ref) {
+  return ref.watch(databaseProvider).watchTopSellingProducts(limit: 12);
+});
+
+final urgentPayablesStreamProvider = StreamProvider<List<Payable>>((ref) {
+  return ref.watch(databaseProvider).watchPayablesDueSoon(threshold: const Duration(hours: 48));
+});
+
 final localTableCountsProvider = FutureProvider<Map<String, int>>((ref) {
   return ref.watch(databaseProvider).getLocalTableCounts();
 });

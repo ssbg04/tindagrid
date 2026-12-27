@@ -44,12 +44,6 @@ class _GcashScreenState extends ConsumerState<GcashScreen> {
   static const List<String> _walletProviders = ['GCash', 'Maya', 'Other'];
   static const List<String> _eloadNetworks = ['Smart', 'Globe', 'DITO', 'Other'];
 
-  late final Stream<DualFloatBalance> _balanceStream;
-  late final Stream<List<GcashTransaction>> _transactionsStream;
-  late final Stream<List<GcashFeeBracket>> _feeBracketsStream;
-  List<GcashTransaction>? _lastTransactions;
-  List<GcashFeeBracket>? _lastFeeBrackets;
-
   bool get _supportsMobileOcr =>
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.android ||
@@ -58,10 +52,6 @@ class _GcashScreenState extends ConsumerState<GcashScreen> {
   @override
   void initState() {
     super.initState();
-    final db = ref.read(databaseProvider);
-    _balanceStream = db.watchDualFloatBalance();
-    _transactionsStream = db.watchGcashTransactions();
-    _feeBracketsStream = db.watchFeeBrackets();
     _ledgerSearchCtrl.addListener(() {
       _ledgerSearchDebounce?.cancel();
       _ledgerSearchDebounce = Timer(const Duration(milliseconds: 150), () {
@@ -153,15 +143,13 @@ class _GcashScreenState extends ConsumerState<GcashScreen> {
           ),
         ],
       ),
-      body: StreamBuilder<DualFloatBalance>(
-        stream: _balanceStream,
-        initialData: ref.read(dualFloatBalanceStreamProvider).asData?.value,
-        builder: (context, balanceSnapshot) {
-          if (!balanceSnapshot.hasData &&
-              balanceSnapshot.connectionState == ConnectionState.waiting) {
+      body: Builder(
+        builder: (context) {
+          final balanceAsync = ref.watch(dualFloatBalanceStreamProvider);
+          if (balanceAsync.isLoading && !balanceAsync.hasValue) {
             return const SizedBox.shrink();
           }
-          final balance = balanceSnapshot.data ??
+          final balance = balanceAsync.asData?.value ??
               const DualFloatBalance(
                 gcashFloat: 0.0,
                 cashDrawer: 0.0,
@@ -451,15 +439,11 @@ class _GcashScreenState extends ConsumerState<GcashScreen> {
     Color borderColor,
     DualFloatBalance balance,
   ) {
-    return StreamBuilder<List<GcashTransaction>>(
-      stream: _transactionsStream,
-      initialData: _lastTransactions ?? ref.read(gcashTransactionsStreamProvider).asData?.value,
-      builder: (context, snapshot) {
-        if (snapshot.hasData) _lastTransactions = snapshot.data;
-        if (!snapshot.hasData && snapshot.connectionState == ConnectionState.waiting) {
-          return const SizedBox.shrink();
-        }
-        final allTransactions = snapshot.data ?? [];
+    final txAsync = ref.watch(gcashTransactionsStreamProvider);
+    if (txAsync.isLoading && !txAsync.hasValue) {
+      return const SizedBox.shrink();
+    }
+    final allTransactions = txAsync.asData?.value ?? const <GcashTransaction>[];
         final now = DateTime.now();
         final todayStart = DateTime(now.year, now.month, now.day);
         final todayTxns = allTransactions.where((t) => !t.timestamp.isBefore(todayStart)).toList();
@@ -905,8 +889,6 @@ class _GcashScreenState extends ConsumerState<GcashScreen> {
             ),
           ],
         );
-      },
-    );
   }
 
   Widget _buildLedgerFilterChip(String key, String label) {
@@ -938,15 +920,11 @@ class _GcashScreenState extends ConsumerState<GcashScreen> {
   // --------------------------------------------------------------------------
 
   Widget _buildFeeScheduleView(AppDatabase db, AppStrings tr, bool isLight, Color borderColor) {
-    return StreamBuilder<List<GcashFeeBracket>>(
-      stream: _feeBracketsStream,
-      initialData: _lastFeeBrackets ?? ref.read(gcashFeeBracketsStreamProvider).asData?.value,
-      builder: (context, snapshot) {
-        if (snapshot.hasData) _lastFeeBrackets = snapshot.data;
-        if (!snapshot.hasData && snapshot.connectionState == ConnectionState.waiting) {
-          return const SizedBox.shrink();
-        }
-        final brackets = snapshot.data ?? [];
+    final bracketsAsync = ref.watch(gcashFeeBracketsStreamProvider);
+    if (bracketsAsync.isLoading && !bracketsAsync.hasValue) {
+      return const SizedBox.shrink();
+    }
+    final brackets = bracketsAsync.asData?.value ?? const <GcashFeeBracket>[];
 
         return ListView(
           padding: const EdgeInsets.all(16),
@@ -1040,7 +1018,7 @@ class _GcashScreenState extends ConsumerState<GcashScreen> {
                             ),
                             onPressed: () async {
                               await db.deleteFeeBracket(b.id);
-                              if (context.mounted) {
+                              if (mounted) {
                                 showTindaToast(
                                   context,
                                   tr.isTaglish ? 'Naalis ang bracket!' : 'Bracket removed!',
@@ -1058,8 +1036,6 @@ class _GcashScreenState extends ConsumerState<GcashScreen> {
             ),
           ],
         );
-      },
-    );
   }
 
   // --------------------------------------------------------------------------
