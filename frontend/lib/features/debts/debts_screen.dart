@@ -52,6 +52,8 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
   late final Stream<List<Debt>> _debtsStream;
   late final Stream<List<Payable>> _payablesStream;
   late final Stream<List<Payable>> _urgentPayablesStream;
+  List<Debt>? _lastDebts;
+  List<Payable>? _lastPayables;
 
   @override
   void initState() {
@@ -166,7 +168,9 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
   Widget _buildCustomerDebtsTab(AppDatabase db, AppStrings tr, bool isLight, Color borderColor) {
     return StreamBuilder<List<Debt>>(
       stream: _debtsStream,
+      initialData: _lastDebts,
       builder: (context, snapshot) {
+        if (snapshot.hasData) _lastDebts = snapshot.data;
         if (snapshot.hasError) {
           return Center(
             child: Padding(
@@ -177,6 +181,12 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
                 textAlign: TextAlign.center,
               ),
             ),
+          );
+        }
+        if (!snapshot.hasData && snapshot.connectionState == ConnectionState.waiting) {
+          return const Padding(
+            padding: EdgeInsets.all(16),
+            child: TindaListSkeleton(count: 5),
           );
         }
         final allDebts = snapshot.data ?? [];
@@ -995,7 +1005,9 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
   Widget _buildSupplierPayablesTab(AppDatabase db, AppStrings tr, bool isLight, Color borderColor) {
     return StreamBuilder<List<Payable>>(
       stream: _payablesStream,
+      initialData: _lastPayables,
       builder: (context, snapshot) {
+        if (snapshot.hasData) _lastPayables = snapshot.data;
         if (snapshot.hasError) {
           return Center(
             child: Padding(
@@ -1006,6 +1018,12 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
                 textAlign: TextAlign.center,
               ),
             ),
+          );
+        }
+        if (!snapshot.hasData && snapshot.connectionState == ConnectionState.waiting) {
+          return const Padding(
+            padding: EdgeInsets.all(16),
+            child: TindaListSkeleton(count: 5),
           );
         }
         final allPayables = snapshot.data ?? [];

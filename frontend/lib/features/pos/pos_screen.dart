@@ -57,6 +57,8 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
   late final Stream<List<Sale>> _todaySalesStream;
   late final Stream<List<Product>> _topSellingStream;
   late final Stream<List<Product>> _allProductsStream;
+  List<Product>? _lastTopProducts;
+  List<Product>? _lastAllProducts;
 
   static const Map<String, ({String name, double price})> _pluShortcuts = {
     '01': (name: 'Itlog (Fresh Egg)', price: 10.0),
@@ -1519,7 +1521,15 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
 
     return StreamBuilder<List<Product>>(
       stream: _topSellingStream,
+      initialData: _lastTopProducts,
       builder: (context, snapshot) {
+        if (snapshot.hasData) _lastTopProducts = snapshot.data;
+        if (!snapshot.hasData && snapshot.connectionState == ConnectionState.waiting) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: TindaListSkeleton(count: 3),
+          );
+        }
         final topProducts = snapshot.data ?? const <Product>[];
         if (topProducts.isEmpty) {
           return Container(
@@ -1672,7 +1682,15 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
 
     return StreamBuilder<List<Product>>(
       stream: _allProductsStream,
+      initialData: _lastAllProducts,
       builder: (context, snapshot) {
+        if (snapshot.hasData) _lastAllProducts = snapshot.data;
+        if (!snapshot.hasData && snapshot.connectionState == ConnectionState.waiting) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: TindaListSkeleton(count: 5),
+          );
+        }
         final allProducts = snapshot.data ?? const <Product>[];
         if (allProducts.isEmpty) {
           return Container(

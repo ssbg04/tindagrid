@@ -196,7 +196,9 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                             errorBuilder: (context, error, stackTrace) =>
                                 _buildPhotoPlaceholder(isLight, tr),
                           )
-                        : _buildPhotoPlaceholder(isLight, tr),
+                        : (state.isLoading
+                            ? const TindaSkeletonBox(height: 140, radius: 12)
+                            : _buildPhotoPlaceholder(isLight, tr)),
                   ),
 
 

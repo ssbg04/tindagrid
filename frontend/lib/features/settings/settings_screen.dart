@@ -17,6 +17,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/frost_surface.dart';
 import '../../core/theme/theme_provider.dart';
 import '../../core/widgets/tinda_ui.dart';
+import '../storefront/storefront_provider.dart';
 import '../storefront/storefront_settings_card.dart';
 import 'store_profile_provider.dart';
 
@@ -31,6 +32,18 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   int _selectedTab = 0; // 0: General, 1: Storefront, 2: System
   Future<Map<String, int>>? _localStatsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _localStatsFuture ??= ref.read(databaseProvider).getLocalTableCounts();
+      if (ref.read(authProvider).isAuthenticated) {
+        ref.read(storefrontProvider.notifier).refreshFromCloud();
+      }
+    });
+  }
 
   Future<Map<String, int>> _getLocalStatsFuture(AppDatabase db) {
     return _localStatsFuture ??= db.getLocalTableCounts();

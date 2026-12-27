@@ -895,6 +895,13 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
             );
           }
 
+          if (!snapshot.hasData && snapshot.connectionState == ConnectionState.waiting) {
+            return const Padding(
+              padding: EdgeInsets.all(16),
+              child: TindaListSkeleton(count: 6),
+            );
+          }
+
           final allProducts = snapshot.data ?? const <Product>[];
           final outOfStockItems =
               allProducts.where((p) => p.currentStock <= 0).toList();
