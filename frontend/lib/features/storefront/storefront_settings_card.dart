@@ -1247,16 +1247,30 @@ class _OsmPinpointMap extends StatelessWidget {
                       top: halfH + (dy - fracY) * tileSize,
                       width: tileSize,
                       height: tileSize,
-                      child: Image.network(
-                        isSatellite
-                            ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/$zoom/${centerTileY + dy}/${centerTileX + dx}'
-                            : (isDark
-                                ? 'https://a.basemaps.cartocdn.com/dark_all/$zoom/${centerTileX + dx}/${centerTileY + dy}.png'
-                                : 'https://a.basemaps.cartocdn.com/rastertiles/voyager/$zoom/${centerTileX + dx}/${centerTileY + dy}.png'),
-                        fit: BoxFit.cover,
-                        gaplessPlayback: true,
-                        headers: const {'User-Agent': 'TindaGrid/1.0 (https://tindagrid.us.ci)'},
-                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      child: Builder(
+                        builder: (_) {
+                          final tileImg = Image.network(
+                            isSatellite
+                                ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/$zoom/${centerTileY + dy}/${centerTileX + dx}'
+                                : 'https://tile.openstreetmap.org/$zoom/${centerTileX + dx}/${centerTileY + dy}.png',
+                            fit: BoxFit.cover,
+                            gaplessPlayback: true,
+                            headers: const {'User-Agent': 'TindaGrid/1.0 (https://tindagrid.us.ci)'},
+                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                          );
+                          if (!isSatellite && isDark) {
+                            return ColorFiltered(
+                              colorFilter: const ColorFilter.matrix(<double>[
+                                -0.9, 0, 0, 0, 235,
+                                0, -0.9, 0, 0, 235,
+                                0, 0, -0.9, 0, 240,
+                                0, 0, 0, 1, 0,
+                              ]),
+                              child: tileImg,
+                            );
+                          }
+                          return tileImg;
+                        },
                       ),
                     ),
             ],

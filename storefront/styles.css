@@ -1042,3 +1042,8 @@ main {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* Dark mode OSM street tiles without API keys (keeps markers/popups crisp) */
+[data-theme="dark"] .map-street-mode .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+}

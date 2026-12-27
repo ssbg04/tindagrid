@@ -15,13 +15,13 @@ let currentPage = 0;
 let mapInstance = null;
 let storeMapBaseGroup = null;
 let phMapBaseGroup = null;
-let mapStyleMode = 'satellite'; // 'satellite' | 'street'
+let mapStyleMode = 'street'; // 'street' (lightweight OSM) | 'satellite' (Esri)
 
 function isDarkThemeActive() {
   return document.documentElement.getAttribute('data-theme') === 'dark';
 }
 
-function buildBaseTileGroup(styleMode, isDark) {
+function buildBaseTileGroup(styleMode) {
   if (typeof L === 'undefined') return null;
   if (styleMode === 'satellite') {
     const imagery = L.tileLayer(
@@ -41,30 +41,31 @@ function buildBaseTileGroup(styleMode, isDark) {
     return L.layerGroup([imagery, labels]);
   }
 
-  const url = isDark
-    ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-    : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-  return L.tileLayer(url, {
-    attribution: '&copy; OpenStreetMap &copy; CARTO',
-    subdomains: 'abcd',
+  return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors',
     maxZoom: 19,
   });
 }
 
 function applyMapBaseLayers() {
-  const isDark = isDarkThemeActive();
+  const isStreet = mapStyleMode === 'street';
+  const phEl = document.getElementById('ph-map');
+  const storeEl = document.getElementById('map');
+  if (phEl) phEl.classList.toggle('map-street-mode', isStreet);
+  if (storeEl) storeEl.classList.toggle('map-street-mode', isStreet);
+
   if (phMapInstance) {
     if (phMapBaseGroup) phMapInstance.removeLayer(phMapBaseGroup);
-    phMapBaseGroup = buildBaseTileGroup(mapStyleMode, isDark);
+    phMapBaseGroup = buildBaseTileGroup(mapStyleMode);
     if (phMapBaseGroup) phMapBaseGroup.addTo(phMapInstance);
     if (phMapMarkersLayer) phMapMarkersLayer.bringToFront?.();
   }
   if (mapInstance) {
     if (storeMapBaseGroup) mapInstance.removeLayer(storeMapBaseGroup);
-    storeMapBaseGroup = buildBaseTileGroup(mapStyleMode, isDark);
+    storeMapBaseGroup = buildBaseTileGroup(mapStyleMode);
     if (storeMapBaseGroup) storeMapBaseGroup.addTo(mapInstance);
   }
-  const label = mapStyleMode === 'satellite' ? 'Street View' : 'Satellite';
+  const label = mapStyleMode === 'satellite' ? 'Map' : 'Satellite';
   const phBtn = document.getElementById('btn-ph-map-style');
   if (phBtn) phBtn.textContent = label;
   const storeBtn = document.getElementById('btn-store-map-style');
