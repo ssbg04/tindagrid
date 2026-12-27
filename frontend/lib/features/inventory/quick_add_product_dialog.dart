@@ -8,6 +8,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/database/app_database.dart';
 import '../../core/utils/feedback_helper.dart';
 import '../../core/widgets/tinda_ui.dart';
+import '../settings/store_profile_provider.dart';
 
 class QuickAddProductDialog extends ConsumerStatefulWidget {
   final String barcode;
@@ -101,14 +102,17 @@ class _QuickAddProductDialogState extends ConsumerState<QuickAddProductDialog> {
       await db.saveProduct(companion);
       final saved = await db.getProductByBarcode(widget.barcode.trim());
 
-      // Crowdsource contribution in background if newly added
-      final catalogClient = CatalogClient();
-      catalogClient.contributeBarcode(
-        barcode: widget.barcode.trim(),
-        name: _nameController.text.trim(),
-        category: _categoryController.text.trim(),
-        defaultPrice: _sellingPrice,
-      );
+      // Anonymously contribute barcode only if store owner opted in (Settings -> Security)
+      if (ref.read(storeProfileProvider).shareAnonymousCatalog &&
+          widget.barcode.trim().isNotEmpty) {
+        final catalogClient = CatalogClient();
+        catalogClient.contributeBarcode(
+          barcode: widget.barcode.trim(),
+          name: _nameController.text.trim(),
+          category: _categoryController.text.trim(),
+          defaultPrice: _sellingPrice,
+        );
+      }
 
       await FeedbackHelper.triggerSuccessFeedback();
 

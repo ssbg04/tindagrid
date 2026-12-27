@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../database/app_database.dart';
+import '../../features/settings/store_profile_provider.dart';
 import 'sync_engine.dart';
 import 'sync_models.dart';
 
@@ -64,7 +65,8 @@ class SyncNotifier extends Notifier<SyncState> {
         return false;
       }
 
-      final success = await _engine.syncNow();
+      final shareCatalog = ref.read(storeProfileProvider).shareAnonymousCatalog;
+      final success = await _engine.syncNow(shareAnonymousCatalog: shareCatalog);
       final now = DateTime.now();
 
       state = state.copyWith(

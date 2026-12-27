@@ -136,13 +136,16 @@ model Product {
 }
 
 model GlobalBarcode {
-  barcode       String   @id
-  name          String
-  category      String?
-  defaultPrice  Float?
-  verifiedCount Int      @default(1)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  barcode          String   @id
+  name             String
+  category         String?
+  defaultPrice     Float?
+  minPrice         Float?
+  maxPrice         Float?
+  priceSampleCount Int      @default(0)
+  verifiedCount    Int      @default(1)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   @@map("global_barcodes")
 }
@@ -206,4 +209,35 @@ model B2bApiKey {
   createdAt   DateTime @default(now())
 
   @@map("b2b_api_keys")
+}
+
+model DeveloperApiKey {
+  id           String            @id @default(uuid())
+  merchantId   String
+  name         String
+  keyPrefix    String
+  keyHash      String            @unique
+  tier         String            @default("FREE") // FREE, PRO, ENTERPRISE
+  monthlyQuota Int               @default(1000)
+  isActive     Boolean           @default(true)
+  lastUsedAt   DateTime?
+  createdAt    DateTime          @default(now())
+
+  usage ApiUsageMonthly[]
+
+  @@index([merchantId])
+  @@map("developer_api_keys")
+}
+
+model ApiUsageMonthly {
+  id           String          @id @default(uuid())
+  apiKeyId     String
+  month        String          // YYYY-MM
+  requestCount Int             @default(0)
+  updatedAt    DateTime        @updatedAt
+
+  apiKey DeveloperApiKey @relation(fields: [apiKeyId], references: [id], onDelete: Cascade)
+
+  @@unique([apiKeyId, month])
+  @@map("api_usage_monthly")
 }

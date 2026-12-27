@@ -135,4 +135,21 @@ class CatalogClient {
       return false;
     }
   }
+
+  /// Crowdsource batch: anonymously share opted-in barcoded products during cloud sync
+  Future<bool> contributeBarcodesBatch(List<Map<String, dynamic>> items) async {
+    if (items.isEmpty) return true;
+    try {
+      final response = await _client.post(
+        Uri.parse('$baseUrl/catalog/barcode/contribute-batch'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'items': items.take(100).toList()}),
+      ).timeout(const Duration(seconds: 6));
+
+      return response.statusCode == 200 || response.statusCode == 201;
+    } catch (e) {
+      debugPrint('Batch barcode crowdsource error: $e');
+      return false;
+    }
+  }
 }

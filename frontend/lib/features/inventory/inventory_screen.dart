@@ -17,6 +17,7 @@ import '../../core/utils/feedback_helper.dart';
 import '../../core/widgets/tinda_ui.dart';
 import '../pos/scanner_screen.dart';
 import '../pos/webcam_scanner_dialog.dart';
+import '../settings/store_profile_provider.dart';
 import 'quick_add_product_dialog.dart';
 
 class InventoryScreen extends ConsumerStatefulWidget {
@@ -547,6 +548,18 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                             isDeleted: const drift.Value(false),
                           ),
                         );
+
+                        if (barcode.isNotEmpty &&
+                            ref.read(storeProfileProvider).shareAnonymousCatalog) {
+                          unawaited(
+                            _catalogClient.contributeBarcode(
+                              barcode: barcode,
+                              name: nameCtrl.text.trim(),
+                              category: category,
+                              defaultPrice: price,
+                            ),
+                          );
+                        }
 
                         await FeedbackHelper.triggerSuccessFeedback();
                         if (ctx.mounted) Navigator.of(ctx).pop();

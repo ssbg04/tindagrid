@@ -6,6 +6,10 @@ import { requestLogger } from './middleware/logger.js';
 import { createAuthRoutes } from './modules/auth/auth.routes.js';
 import { createB2bRoutes } from './modules/b2b/b2b.routes.js';
 import { createCatalogRoutes } from './modules/catalog/catalog.routes.js';
+import {
+  createDeveloperPortalRoutes,
+  createPublicCatalogV1Routes,
+} from './modules/developer/developer.routes.js';
 import { createStorefrontRoutes } from './modules/storefront/storefront.routes.js';
 import { createSyncRoutes } from './modules/sync/sync.routes.js';
 import type { AppDeps, AppEnv } from './types.js';
@@ -24,6 +28,7 @@ export function createApp(deps: AppDeps) {
       exposeHeaders: [
         'X-RateLimit-Limit',
         'X-RateLimit-Remaining',
+        'X-RateLimit-Month',
         'Retry-After',
         'set-auth-token',
       ],
@@ -57,6 +62,7 @@ export function createApp(deps: AppDeps) {
         catalog: 'active (/catalog)',
         storefront: 'active (/storefront)',
         b2b: 'active (/b2b)',
+        developer: 'active (/developer/keys, /v1/catalog)',
       },
       timestamp: new Date().toISOString(),
     });
@@ -70,6 +76,8 @@ export function createApp(deps: AppDeps) {
   app.route('/catalog', createCatalogRoutes(resolvedDeps));
   app.route('/storefront', createStorefrontRoutes(resolvedDeps));
   app.route('/b2b', createB2bRoutes(resolvedDeps));
+  app.route('/developer', createDeveloperPortalRoutes(resolvedDeps));
+  app.route('/v1/catalog', createPublicCatalogV1Routes(resolvedDeps));
 
   app.notFound((c) =>
     c.json(

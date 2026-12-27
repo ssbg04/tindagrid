@@ -4,6 +4,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+import '../catalog/catalog_client.dart';
 import '../constants/api_constants.dart';
 import '../database/app_database.dart';
 
@@ -83,7 +84,7 @@ class SyncEngine {
   /// Main Delta Synchronization Engine
   /// 1. Pushes local mutations to Neon cloud (with Last-Write-Wins and additive idempotency)
   /// 2. Pulls remote deltas since lastSyncTimestamp and updates local SQLite
-  Future<bool> syncNow({String? storeId}) async {
+  Future<bool> syncNow({String? storeId, bool shareAnonymousCatalog = false}) async {
     if (_isSyncing) return false;
     _isSyncing = true;
 
@@ -134,6 +135,32 @@ class SyncEngine {
                   .toList() ??
               [];
           await db.markSyncSuccessBatch(syncedIds);
+
+          // Anonymously share opted-in barcoded products to global registry (non-blocking)
+          if (shareAnonymousCatalog) {
+            final sharedItems = <Map<String, dynamic>>[];
+            for (final m in mutations) {
+              if (m['entityTable'] != 'products' || m['operation'] == 'DELETE') continue;
+              final p = m['payload'];
+              if (p is! Map) continue;
+              final code = (p['barcode'] ?? '').toString().trim();
+              final name = (p['name'] ?? '').toString().trim();
+              if (code.isEmpty || name.isEmpty) continue;
+              final price = (p['sellingPrice'] as num?)?.toDouble();
+              sharedItems.add({
+                'barcode': code,
+                'name': name,
+                'category': (p['category'] ?? 'General').toString(),
+                if (price != null && price > 0) 'defaultPrice': price,
+              });
+            }
+            if (sharedItems.isNotEmpty) {
+              unawaited(
+                CatalogClient(baseUrl: baseUrl, client: _client)
+                    .contributeBarcodesBatch(sharedItems),
+              );
+            }
+          }
         } else {
           debugPrint('Sync Push Warning: ${pushResponse.statusCode} - ${pushResponse.body}');
         }

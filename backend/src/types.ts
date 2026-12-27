@@ -11,11 +11,22 @@ export interface B2bClientContext {
   rateLimit: number;
 }
 
+export interface DeveloperApiClientContext {
+  id: string;
+  merchantId: string;
+  name: string;
+  tier: string;
+  monthlyQuota: number;
+  usedThisMonth: number;
+  month: string;
+}
+
 export interface AppEnv {
   Variables: {
     merchant: MerchantTokenPayload;
     authUser?: BetterAuthUser;
     b2bClient: B2bClientContext;
+    developerClient: DeveloperApiClientContext;
   };
 }
 
