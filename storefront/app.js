@@ -13,6 +13,68 @@ let allProducts = [];
 let currentCategory = 'all';
 let currentPage = 0;
 let mapInstance = null;
+let storeMapBaseGroup = null;
+let phMapBaseGroup = null;
+let mapStyleMode = 'satellite'; // 'satellite' | 'street'
+
+function isDarkThemeActive() {
+  return document.documentElement.getAttribute('data-theme') === 'dark';
+}
+
+function buildBaseTileGroup(styleMode, isDark) {
+  if (typeof L === 'undefined') return null;
+  if (styleMode === 'satellite') {
+    const imagery = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      {
+        attribution: 'Tiles &copy; Esri',
+        maxZoom: 19,
+      },
+    );
+    const labels = L.tileLayer(
+      'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+      {
+        maxZoom: 19,
+        opacity: 0.9,
+      },
+    );
+    return L.layerGroup([imagery, labels]);
+  }
+
+  const url = isDark
+    ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+    : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+  return L.tileLayer(url, {
+    attribution: '&copy; OpenStreetMap &copy; CARTO',
+    subdomains: 'abcd',
+    maxZoom: 19,
+  });
+}
+
+function applyMapBaseLayers() {
+  const isDark = isDarkThemeActive();
+  if (phMapInstance) {
+    if (phMapBaseGroup) phMapInstance.removeLayer(phMapBaseGroup);
+    phMapBaseGroup = buildBaseTileGroup(mapStyleMode, isDark);
+    if (phMapBaseGroup) phMapBaseGroup.addTo(phMapInstance);
+    if (phMapMarkersLayer) phMapMarkersLayer.bringToFront?.();
+  }
+  if (mapInstance) {
+    if (storeMapBaseGroup) mapInstance.removeLayer(storeMapBaseGroup);
+    storeMapBaseGroup = buildBaseTileGroup(mapStyleMode, isDark);
+    if (storeMapBaseGroup) storeMapBaseGroup.addTo(mapInstance);
+  }
+  const label = mapStyleMode === 'satellite' ? 'Street View' : 'Satellite';
+  const phBtn = document.getElementById('btn-ph-map-style');
+  if (phBtn) phBtn.textContent = label;
+  const storeBtn = document.getElementById('btn-store-map-style');
+  if (storeBtn) storeBtn.textContent = label;
+}
+
+function toggleMapStyle() {
+  mapStyleMode = mapStyleMode === 'satellite' ? 'street' : 'satellite';
+  applyMapBaseLayers();
+}
 
 function getStoreSlug() {
   const urlParams = new URLSearchParams(window.location.search);
@@ -37,6 +99,7 @@ function initTheme() {
     moonIcon.classList.toggle('hidden', isDark);
     sunIcon.classList.toggle('hidden', !isDark);
     toggleBtn.setAttribute('aria-label', isDark ? 'Switch to light theme' : 'Switch to dark theme');
+    applyMapBaseLayers();
   }
 
   const saved = localStorage.getItem('tindagrid_theme');
@@ -99,6 +162,11 @@ function initLandingPage() {
   if (phMapGpsBtn) {
     phMapGpsBtn.addEventListener('click', () => findNearbyStores(nearbyBtn));
   }
+
+  const phMapStyleBtn = document.getElementById('btn-ph-map-style');
+  if (phMapStyleBtn) {
+    phMapStyleBtn.addEventListener('click', toggleMapStyle);
+  }
 }
 
 let phMapInstance = null;
@@ -128,10 +196,7 @@ async function openPhilippinesMap(options = {}) {
       maxZoom: 19,
     }).setView([12.8797, 121.7740], 6);
 
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
-      maxZoom: 19,
-    }).addTo(phMapInstance);
+    applyMapBaseLayers();
 
     phMapMarkersLayer = L.layerGroup().addTo(phMapInstance);
 
@@ -442,10 +507,12 @@ async function renderMap(lat, lng, storeName, address) {
   if (typeof L === 'undefined') return;
   if (!mapInstance) {
     mapInstance = L.map('map').setView([lat, lng], 16);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
-      maxZoom: 19,
-    }).addTo(mapInstance);
+    applyMapBaseLayers();
+    const storeStyleBtn = document.getElementById('btn-store-map-style');
+    if (storeStyleBtn && !storeStyleBtn.dataset.bound) {
+      storeStyleBtn.dataset.bound = '1';
+      storeStyleBtn.addEventListener('click', toggleMapStyle);
+    }
   } else {
     mapInstance.setView([lat, lng], 16);
   }

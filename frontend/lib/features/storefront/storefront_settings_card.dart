@@ -968,6 +968,7 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
     double lat = initialLat;
     double lng = initialLng;
     int zoom = 17;
+    bool isSatellite = true;
 
     return showTindaAdaptiveModal<({double lat, double lng})>(
       context,
@@ -1028,6 +1029,8 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                           lat: lat,
                           lng: lng,
                           zoom: zoom,
+                          isSatellite: isSatellite,
+                          isDark: !isLight,
                           onMoved: (newLat, newLng) => setModalState(() {
                             lat = newLat;
                             lng = newLng;
@@ -1047,12 +1050,21 @@ class _StorefrontSettingsCardState extends ConsumerState<StorefrontSettingsCard>
                           ),
                         ),
                       ),
-                      // Zoom & Reset controls
+                      // Zoom, Layer & Reset controls
                       Positioned(
                         right: 8,
                         bottom: 8,
                         child: Column(
                           children: [
+                            _mapControlBtn(
+                              icon: isSatellite
+                                  ? Icons.map_outlined
+                                  : Icons.satellite_alt_rounded,
+                              isLight: isLight,
+                              borderColor: borderColor,
+                              onTap: () => setModalState(() => isSatellite = !isSatellite),
+                            ),
+                            const SizedBox(height: 4),
                             _mapControlBtn(
                               icon: Icons.add_rounded,
                               isLight: isLight,
@@ -1167,12 +1179,16 @@ class _OsmPinpointMap extends StatelessWidget {
   final double lat;
   final double lng;
   final int zoom;
+  final bool isSatellite;
+  final bool isDark;
   final void Function(double lat, double lng) onMoved;
 
   const _OsmPinpointMap({
     required this.lat,
     required this.lng,
     required this.zoom,
+    required this.isSatellite,
+    required this.isDark,
     required this.onMoved,
   });
 
@@ -1232,7 +1248,11 @@ class _OsmPinpointMap extends StatelessWidget {
                       width: tileSize,
                       height: tileSize,
                       child: Image.network(
-                        'https://tile.openstreetmap.org/$zoom/${centerTileX + dx}/${centerTileY + dy}.png',
+                        isSatellite
+                            ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/$zoom/${centerTileY + dy}/${centerTileX + dx}'
+                            : (isDark
+                                ? 'https://a.basemaps.cartocdn.com/dark_all/$zoom/${centerTileX + dx}/${centerTileY + dy}.png'
+                                : 'https://a.basemaps.cartocdn.com/rastertiles/voyager/$zoom/${centerTileX + dx}/${centerTileY + dy}.png'),
                         fit: BoxFit.cover,
                         gaplessPlayback: true,
                         headers: const {'User-Agent': 'TindaGrid/1.0 (https://tindagrid.us.ci)'},
