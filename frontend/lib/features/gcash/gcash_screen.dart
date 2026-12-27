@@ -157,6 +157,10 @@ class _GcashScreenState extends ConsumerState<GcashScreen> {
         stream: _balanceStream,
         initialData: ref.read(dualFloatBalanceStreamProvider).asData?.value,
         builder: (context, balanceSnapshot) {
+          if (!balanceSnapshot.hasData &&
+              balanceSnapshot.connectionState == ConnectionState.waiting) {
+            return const SizedBox.shrink();
+          }
           final balance = balanceSnapshot.data ??
               const DualFloatBalance(
                 gcashFloat: 0.0,

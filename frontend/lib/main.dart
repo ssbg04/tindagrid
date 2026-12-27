@@ -480,7 +480,7 @@ class MainNavigationShell extends ConsumerStatefulWidget {
 }
 
 class _MainNavigationShellState extends ConsumerState<MainNavigationShell>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   int _currentIndex = 0;
   double _navDirection = 1.0;
 
@@ -495,6 +495,9 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell>
   late final Animation<double> _tabCurve;
   late final Animation<double> _tabFade;
   final ValueNotifier<int> _pillHoverNotifier = ValueNotifier<int>(0);
+  late final AnimationController _splashController;
+  bool _showSplash = true;
+  bool _splashOpaque = true;
 
   @override
   void initState() {
@@ -506,16 +509,20 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell>
     _hasLowStockStream = db.watchHasLowStock();
     _hasOverdueDebtStream = db.watchHasOverdueDebt();
 
-    // Pre-warm SQLite streams after first POS frame so Inventory, Debts, and E-Wallet
-    // have real data in RAM on frame 0 (zero empty-state or skeleton flash on tab switch).
+    _splashController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 480),
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted && _splashOpaque) {
+          setState(() => _splashOpaque = false);
+        }
+      });
+
+    // Hydrate all core SQLite StreamProviders while the 96x96 logo fills smoothly bottom-to-top.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ref.read(allProductsStreamProvider);
-      ref.read(allDebtsStreamProvider);
-      ref.read(allPayablesStreamProvider);
-      ref.read(dualFloatBalanceStreamProvider);
-      ref.read(gcashTransactionsStreamProvider);
-      ref.read(gcashFeeBracketsStreamProvider);
+      _splashController.forward();
+      _hydrateStartupData();
     });
 
     _tabAnimController = AnimationController(
@@ -529,8 +536,124 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell>
     _tabFade = Tween<double>(begin: 0.45, end: 1.0).animate(_tabCurve);
   }
 
+  Future<void> _hydrateStartupData() async {
+    try {
+      await Future.wait<Object?>([
+        ref.read(allProductsStreamProvider.future),
+        ref.read(tingiProductsStreamProvider.future),
+        ref.read(todaySalesStreamProvider.future),
+        ref.read(allDebtsStreamProvider.future),
+        ref.read(allPayablesStreamProvider.future),
+        ref.read(dualFloatBalanceStreamProvider.future),
+        ref.read(gcashTransactionsStreamProvider.future),
+        ref.read(gcashFeeBracketsStreamProvider.future),
+        ref.read(localTableCountsProvider.future),
+      ]);
+    } catch (_) {}
+  }
+
+  static const ColorFilter _grayscaleFilter = ColorFilter.matrix(<double>[
+    0.2126, 0.7152, 0.0722, 0, 0,
+    0.2126, 0.7152, 0.0722, 0, 0,
+    0.2126, 0.7152, 0.0722, 0, 0,
+    0,      0,      0,      1, 0,
+  ]);
+
+  Widget _withStartupSplash(Widget child, bool isLight) {
+    if (!_showSplash) return child;
+    final bg = isLight ? AppColors.backgroundLight : AppColors.backgroundDark;
+    final textPrimary = isLight ? AppColors.textPrimaryLight : AppColors.textPrimaryDark;
+
+    final logoImage = ClipRRect(
+      borderRadius: BorderRadius.circular(22),
+      child: Image.asset(
+        'assets/logo.png',
+        width: 96,
+        height: 96,
+        cacheWidth: 288,
+      ),
+    );
+
+    return Stack(
+      children: [
+        child,
+        Positioned.fill(
+          child: IgnorePointer(
+            ignoring: !_splashOpaque,
+            child: AnimatedOpacity(
+              opacity: _splashOpaque ? 1.0 : 0.0,
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              onEnd: () {
+                if (!_splashOpaque && mounted) {
+                  setState(() => _showSplash = false);
+                }
+              },
+              child: Material(
+                color: bg,
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AnimatedBuilder(
+                        animation: _splashController,
+                        builder: (_, _) {
+                          final fill = Curves.easeOutCubic.transform(_splashController.value);
+                          final scale = 0.94 + (0.06 * fill);
+                          return Transform.scale(
+                            scale: scale,
+                            child: SizedBox(
+                              width: 96,
+                              height: 96,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  Opacity(
+                                    opacity: 0.35,
+                                    child: ColorFiltered(
+                                      colorFilter: _grayscaleFilter,
+                                      child: logoImage,
+                                    ),
+                                  ),
+                                  Align(
+                                    alignment: Alignment.bottomCenter,
+                                    child: ClipRect(
+                                      child: Align(
+                                        alignment: Alignment.bottomCenter,
+                                        heightFactor: fill.clamp(0.0, 1.0),
+                                        child: logoImage,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'TindaGrid',
+                        style: AppTheme.heading(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: textPrimary,
+                        ).copyWith(decoration: TextDecoration.none),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   void dispose() {
+    _splashController.dispose();
     _tabAnimController.dispose();
     _pillHoverNotifier.dispose();
     super.dispose();
@@ -612,8 +735,9 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell>
     final isExtendedRail = MediaQuery.of(context).size.width >= 1280 && !isShortScreen;
 
     if (useRail) {
-      return Scaffold(
-        body: Row(
+      return _withStartupSplash(
+        Scaffold(
+          body: Row(
           children: [
             FrostSurface(
               border: Border(right: BorderSide(color: borderColor, width: 1.0)),
@@ -751,14 +875,17 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell>
             ),
           ],
         ),
+        ),
+        isLight,
       );
     }
 
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 100;
     final accentColor = isLight ? AppColors.primary : AppColors.primaryDark;
 
-    return Scaffold(
-      body: RepaintBoundary(child: _buildBody()),
+    return _withStartupSplash(
+      Scaffold(
+        body: RepaintBoundary(child: _buildBody()),
       bottomNavigationBar: keyboardOpen
           ? null
           : RepaintBoundary(
@@ -925,6 +1052,8 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell>
                 ),
               ),
             ),
+      ),
+      isLight,
     );
   }
 }

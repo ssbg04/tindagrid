@@ -300,6 +300,7 @@ class _TingiVisualGridState extends ConsumerState<TingiVisualGrid> {
         // 2. StreamBuilder from SQLite Drift (Only Inventory Products with isTingi = true)
         StreamBuilder<List<Product>>(
           stream: _tingiProductsStream,
+          initialData: ref.read(tingiProductsStreamProvider).asData?.value,
           builder: (context, snapshot) {
             final dbProducts = snapshot.data ?? const <Product>[];
             final List<TingiItemData> displayItems = [

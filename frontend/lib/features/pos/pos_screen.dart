@@ -1086,7 +1086,11 @@ class _PosDashboardScreenState extends ConsumerState<PosDashboardScreen> {
 
     return StreamBuilder<List<Sale>>(
       stream: _todaySalesStream,
+      initialData: ref.read(todaySalesStreamProvider).asData?.value,
       builder: (context, snapshot) {
+        if (!snapshot.hasData && snapshot.connectionState == ConnectionState.waiting) {
+          return const SizedBox(height: 62);
+        }
         final todaySales = snapshot.data ?? const <Sale>[];
         final revenue = todaySales.fold<double>(0.0, (s, e) => s + e.totalAmount);
         final profit = todaySales.fold<double>(0.0, (s, e) => s + e.totalProfit);

@@ -1670,3 +1670,15 @@ final gcashTransactionsStreamProvider = StreamProvider<List<GcashTransaction>>((
 final gcashFeeBracketsStreamProvider = StreamProvider<List<GcashFeeBracket>>((ref) {
   return ref.watch(databaseProvider).watchFeeBrackets();
 });
+
+final todaySalesStreamProvider = StreamProvider<List<Sale>>((ref) {
+  return ref.watch(databaseProvider).watchTodaySales();
+});
+
+final tingiProductsStreamProvider = StreamProvider<List<Product>>((ref) {
+  return ref.watch(databaseProvider).watchTingiProducts();
+});
+
+final localTableCountsProvider = FutureProvider<Map<String, int>>((ref) {
+  return ref.watch(databaseProvider).getLocalTableCounts();
+});

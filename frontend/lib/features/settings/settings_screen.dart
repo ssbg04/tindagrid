@@ -31,22 +31,17 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   int _selectedTab = 0; // 0: General, 1: Storefront, 2: System
-  Future<Map<String, int>>? _localStatsFuture;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _localStatsFuture ??= ref.read(databaseProvider).getLocalTableCounts();
+      ref.invalidate(localTableCountsProvider);
       if (ref.read(authProvider).isAuthenticated) {
         ref.read(storefrontProvider.notifier).refreshFromCloud();
       }
     });
-  }
-
-  Future<Map<String, int>> _getLocalStatsFuture(AppDatabase db) {
-    return _localStatsFuture ??= db.getLocalTableCounts();
   }
 
   @override
@@ -777,7 +772,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     required Color borderColor,
     required Color subColor,
   }) {
-    final db = ref.read(databaseProvider);
     final sec = ref.watch(securityProvider);
     final isLight = Theme.of(context).brightness == Brightness.light;
     final accentColor = isLight ? AppColors.primary : AppColors.primaryDark;
@@ -866,11 +860,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            FutureBuilder<Map<String, int>>(
-              future: _getLocalStatsFuture(db),
-              builder: (context, snap) {
-                final stats = snap.data ?? const {'products': 0, 'sales': 0, 'debts': 0, 'ewallet': 0};
-                Widget pill(String label, int count) => Expanded(
+            Builder(
+              builder: (context) {
+                final statsAsync = ref.watch(localTableCountsProvider);
+                final stats = statsAsync.asData?.value;
+                Widget pill(String label, int? count) => Expanded(
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
                         decoration: BoxDecoration(
@@ -880,7 +874,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         child: Column(
                           children: [
                             Text(
-                              '$count',
+                              count == null ? '—' : '$count',
                               style: AppTheme.heading(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w800,
@@ -899,13 +893,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
                 return Row(
                   children: [
-                    pill(tr.isTaglish ? 'Paninda' : 'Products', stats['products'] ?? 0),
+                    pill(tr.isTaglish ? 'Paninda' : 'Products', stats?['products']),
                     const SizedBox(width: 6),
-                    pill(tr.isTaglish ? 'Benta' : 'Sales', stats['sales'] ?? 0),
+                    pill(tr.isTaglish ? 'Benta' : 'Sales', stats?['sales']),
                     const SizedBox(width: 6),
-                    pill(tr.isTaglish ? 'Utang' : 'Debts', stats['debts'] ?? 0),
+                    pill(tr.isTaglish ? 'Utang' : 'Debts', stats?['debts']),
                     const SizedBox(width: 6),
-                    pill('E-Wallet', stats['ewallet'] ?? 0),
+                    pill('E-Wallet', stats?['ewallet']),
                   ],
                 );
               },
